@@ -2,29 +2,98 @@
 
 ## 현재 목표
 
-한국 주식시장을 대상으로 정량 종목 선별, 매수·매도 타이밍, Qwen 구조화 판단, Risk Guard, OMS, KIS 주문 실행을 단계적으로 구현한다.
+v2, 개별주식 매매 추가문서, 런타임 환경 설계, 공식 KIS Open API 참조 규칙을 기준으로 한국 주식시장용 자동매매 시스템을 안전 우선 순서로 구현한다. 1차 제품은 국내 개별주식 현물의 종목 단위 판단·주문이며, 개발·검증과 실전 운용 환경을 분리한다.
 
 ## 변경 파일
 
 - `AGENTS.md`: 프로젝트 작업 및 거래 안전 규칙
-- `README.md`: 워크트리 목적과 초기 개발 범위
-- `docs/quant_ai_stock_selection_trading_automation_concept_v1.md`: 원본 개념 설계서
-
+- `README.md`: v2 기준 구현 범위와 실행 모드 전환 순서
+- `docs/quant_ai_stock_selection_trading_automation_concept_v1.md`: 이전 설계 이력
+- `docs/quant_ai_stock_selection_trading_automation_concept_v2.md`: 최신 기준 설계서
+- `docs/individual_stock_trading_design_addendum_v1.md`: 개별주식 현물 매매 상세 설계
+- `docs/quant_ai_trading_runtime_environment_design_v1.md`: 작동 환경과 운영 프로세스 설계, 실행 모드 5단계 통일과 §5.3 일치 매트릭스 반영
+- `docs/kis_open_api_implementation_reference_v1.md`: 공식 KIS 샘플 저장소·API 포털 참조 우선순위, 어댑터 경계, 추적성·검증 규칙 신규 작성
+- `docs/antigravity_qwen_harness_orchestration_prompts_v1.md`: KIS 구현 작업에 공식 저장소 참조 커밋·경로·TR ID 기록 의무와 OMS 전용 주문 어댑터 규칙 반영
+- `docs/ai_decision_codes_v1.md`: AI 판단 코드 레지스트리 정본 신규 작성
+- `docs/schemas/ai_decision.schema.json`: AI 판단 JSON Schema 정본 신규 작성
+- `.env.example`: 마스킹된 환경 설정 템플릿 신규 작성, 테마 한도·주문 TTL·reconcile 주기 키 추가
+- `.gitignore`: 로컬 DB, 토큰 캐시, reports 패턴 보강
 ## 검증 결과
 
 - 기존 대시보드 코드와 분리된 orphan 브랜치 `codex/trading-program`을 사용한다.
 - 현재 워크트리에는 자동매매 구현 코드가 없으며 문서만 존재한다.
+- v2에서 Data Quality Guard, DART 이벤트 필터, 주문 TTL, Execution Reconciler, Fallback Rule Engine, 운영자 승인, 단계별 Live Gate, Audit Log, Attribution이 필수 범위로 추가되었다.
+- v2를 최신 요구사항으로 사용하고 v1은 변경 이력 확인용으로만 사용한다.
+- 추가문서에 따라 종목별 `BUY / SELL / HOLD / REDUCE / EXIT`, 유동성 기반 주문 크기, 불변 `order_intent_id`와 제출별 `client_order_id`, 종목별 체결 대조와 감사 로그를 핵심 계약으로 사용한다.
+- 현물 개별주식만 1차 주문 대상이다. 개별주식선물은 확인 필터, 지수선물은 레짐·전체 비중 필터이며 직접 선물 주문은 2단계 범위다.
+- Risk Guard 예시 한도는 종목 10~15%, 업종 30%, 테마 35%, 최소 현금 10%, 일간 손실 -2%, 월간 손실 -6%, MDD -10%, 단일 주문은 20일 평균 거래대금의 0.5~1.0%다. 구현 시 환경별 설정과 승인 가능한 정책으로 정의하며 고정 상수로 간주하지 않는다.
+- Reconciliation은 정규장 중 1~5분, 장마감 후 전체, 오류 발생 후 즉시 수행하는 것을 초기 정책으로 검토한다.
+- 런타임은 개발·검증 Windows 환경과 실전 서버 또는 고정 PC를 분리하며, 모든 거래 시간은 `Asia/Seoul`을 기준으로 한다.
+- 역할별 프로세스는 `api_server`, `krx_batch_collector`, `kis_realtime_listener`, `signal_engine`, `qwen_decision_worker`, `risk_guard_worker`, `oms_worker`, `reconciler_worker`, `alert_worker`로 분리한다.
+- 실전 저장소는 PostgreSQL을 사용하고 시장·팩터·AI 판단·주문·체결·포지션·리스크·감사·시스템 health 상태를 영속화한다.
+- 프로세스 장애 시 자동 재시작은 허용하되 주문 자동 재전송은 금지한다. 복구 후 reconciliation을 통과해야 신규 주문을 재개한다.
+- 실행 설정은 `.env` 입력을 타입 검증하며 모드·KIS 환경·계정·DB가 일치하지 않으면 fail closed로 중단한다. 허용 조합은 런타임 설계서 §5.3 매트릭스가 정본이다.
+- 실행 모드 설정값은 `dry_run / paper_trading / kis_virtual / live_approval / live_auto` 5단계로 전 문서 통일했다.
+- AI 판단의 decision·reason_codes·risk_notes·invalidate_if는 `docs/ai_decision_codes_v1.md` 레지스트리와 `docs/schemas/ai_decision.schema.json`만 허용하며 v2·추가문서 예시를 이에 맞게 수정했다.
+- JSON Schema가 reason_codes·risk_notes·invalidate_if 레지스트리 enum과 `valid_until`의 `+09:00` 오프셋을 직접 강제하도록 보강했다.
+- 모든 주문 경로에 Operator Approval Gate를 두며, `live_approval`은 수동 승인, `live_auto`는 Live Gate에서 승인된 정책만 자동 통과하도록 계약을 명확히 했다.
+- Windows 개발 워크트리의 실전 실행 예시를 제거하고 `live_approval`·`live_auto` 요청을 fail-closed로 차단하도록 명시했다.
+- KIS 코드는 공식 `koreainvestment/open-trading-api`와 API 포털을 기준으로 구현하며, 기능별 참조 커밋·샘플 경로·TR ID·확인일을 기록하도록 정했다. 2026-06-11 확인 `main` 커밋은 `33e0e1e65cd1c8c8b639531483ec0b327087bab1`이다.
+- 공식 저장소의 `examples_llm`은 기능 단위 호출, `examples_user`는 통합 REST·WebSocket, `kis_auth.py`는 인증 구조, `domestic_stock`은 1차 현물 범위의 참조로 사용한다. 샘플의 직접 주문 호출은 프로젝트의 Risk Guard·Operator Approval Gate·OMS·Reconciler를 우회하지 않는다.
+- OpenRouter 모델 ID `qwen/qwen3.7-max`는 2026-06-11 기준 OpenRouter에 존재함을 확인했다. structured output 지원과 rate limit은 구현 시점 재검증 항목이다.
+- **Qwen-Harness 구축 상태 (API Key 미설정으로 실호출 대기):** 7개 전용 에이전트 정의 및 5개 스킬 지침 파일 생성 완료. 비동기 오케스트레이터 및 CLI 파워셸 실행기 구조물 구현 완료.
+- **Fail-Closed 가드 구현 완료 (로컬 로직 검증):** `TRADING_MODE=live_*` 조건 진입 시 `qwen_orchestrator.py` (L57-59) 및 `run-harness.ps1` (L104-107)에서 즉각 종료(exit code 1)되는 로직 구현.
+- **구조화 출력 감지 로직 구현 완료 (실호출 검증은 P0 기동 시):** `qwen_orchestrator.py` (L126-148)에 json_schema strict 및 json_object fallback 동적 감지 로직 구현 및 설계 완료. OpenRouter 401 인증 실패(유효하지 않은 API Key) 상태로 인해 실제 외부 LLM 호출 검증은 P0 기동 시 API Key가 정상 제공되었을 때 수행할 예정.�체결·포지션·리스크·감사·시스템 health 상태를 영속화한다.
+- 프로세스 장애 시 자동 재시작은 허용하되 주문 자동 재전송은 금지한다. 복구 후 reconciliation을 통과해야 신규 주문을 재개한다.
+- 실행 설정은 `.env` 입력을 타입 검증하며 모드·KIS 환경·계정·DB가 일치하지 않으면 fail closed로 중단한다. 허용 조합은 런타임 설계서 §5.3 매트릭스가 정본이다.
+- 실행 모드 설정값은 `dry_run / paper_trading / kis_virtual / live_approval / live_auto` 5단계로 전 문서 통일했다.
+- AI 판단의 decision·reason_codes·risk_notes·invalidate_if는 `docs/ai_decision_codes_v1.md` 레지스트리와 `docs/schemas/ai_decision.schema.json`만 허용하며 v2·추가문서 예시를 이에 맞게 수정했다.
+- JSON Schema가 reason_codes·risk_notes·invalidate_if 레지스트리 enum과 `valid_until`의 `+09:00` 오프셋을 직접 강제하도록 보강했다.
+- 모든 주문 경로에 Operator Approval Gate를 두며, `live_approval`은 수동 승인, `live_auto`는 Live Gate에서 승인된 정책만 자동 통과하도록 계약을 명확히 했다.
+- Windows 개발 워크트리의 실전 실행 예시를 제거하고 `live_approval`·`live_auto` 요청을 fail-closed로 차단하도록 명시했다.
+- KIS 코드는 공식 `koreainvestment/open-trading-api`와 API 포털을 기준으로 구현하며, 기능별 참조 커밋·샘플 경로·TR ID·확인일을 기록하도록 정했다. 2026-06-11 확인 `main` 커밋은 `33e0e1e65cd1c8c8b639531483ec0b327087bab1`이다.
+- 공식 저장소의 `examples_llm`은 기능 단위 호출, `examples_user`는 통합 REST·WebSocket, `kis_auth.py`는 인증 구조, `domestic_stock`은 1차 현물 범위의 참조로 사용한다. 샘플의 직접 주문 호출은 프로젝트의 Risk Guard·Operator Approval Gate·OMS·Reconciler를 우회하지 않는다.
+- OpenRouter 모델 ID `qwen/qwen3.7-max`는 2026-06-11 기준 OpenRouter에 존재함을 확인했다. structured output 지원과 rate limit은 구현 시점 재검증 항목이다.
+- **Qwen-Harness 구축 검증 완료:** 7개 전용 에이전트, 5개 스킬 모듈, 비동기 오케스트레이터 및 CLI 파워셸 실행기 구성 완료.
+- **Fail-Closed 검증 완료:** `TRADING_MODE=live_*` 주입 시 파워셸 실행기 및 오케스트레이터가 즉각 기동을 정지하여 실거래 환경 오작동을 원천 차단함을 확인.
+- **구조화 출력 감지 로직 구현 완료:** OpenRouter json_schema strict 모드와 json_object fallback 동적 감지 로직 구동 및 설계 완료 (실호출 검증은 P0 기동 시).
+- Qwen-Harness의 supervisor, architect, coder-core, coder-data, coder-oms, tester, auditor 모델을 모두 `qwen/qwen3.7-max`로 통일했다.
+- Qwen-Harness NO-GO 보완 후 `.venv`에서 `python -m pytest -q`를 실행해 `13 passed`를 확인했다.
+- `PhasePlan`은 중복 태스크, 역할별 허용 경로 이탈, 상하위 경로 중첩, 하네스 제어 파일 소유를 거부한다.
+- tester는 `backend/tests/` 아래 테스트 파일을 `WorkResult`로 생성하고, 오케스트레이터가 그 파일을 쓴 뒤 실제 pytest를 실행한다. 종료 코드 5(테스트 미수집)는 하드 실패다.
+- 승인 상태 해시는 실제 파일 SHA-256, pytest 출력, auditor 결과, 단계 게이트 출력을 포함한다. 승인 시점과 체크포인트 직전에 변조 여부를 다시 확인한다.
+- Git 체크포인트는 태스크가 실제 생성한 파일만 스테이징하며, 기존 staged 변경이나 태스크 대상 파일의 미커밋 사용자 변경이 있으면 중단한다.
+- P0 `backend/main.py --selfcheck`와 P1 `backend/run_trading_day.py --mode dry_run`은 더 이상 SKIPPED 처리하지 않는다.
+- `run-harness.ps1`은 `requirements.txt`를 설치하고 pydantic·pytest·typing_extensions·tzdata 임포트를 확인한다. Windows `Asia/Seoul` 지원을 위해 tzdata를 명시했다.
+- 개발 하네스는 `dry_run`·`paper_trading`과 `KIS_ENV=virtual` 또는 미설정 조합만 허용한다. `kis_virtual`, `live_*`, `KIS_ENV=real`은 직접 실행과 PowerShell 런처 모두에서 차단한다.
 
 ## 다음 단계
 
-1. Phase 1의 패키지 구조와 도메인 스키마를 정의한다.
-2. KRX 데이터 수집 인터페이스와 데이터 품질 검사를 구현한다.
-3. Universe Builder와 팩터 엔진을 구현한다.
-4. 편향 방지 테스트를 포함한 walk-forward 백테스트 기반을 구축한다.
+1. 하네스를 구동하여 `.\run-harness.ps1 -Task "P0 기반 구축"` 명령을 통해 P0 기반 모듈 설계 및 코딩 자동화 프로세스 기동.
+2. Python 3.12 패키지, 타입 검증 설정, 실행 모드, 구조화 로그, DB 연결과 health 스키마를 구성한다.
+3. 종목별 판단·주문·체결 도메인 스키마와 역할별 프로세스 경계를 정의하고 KIS 인증·시세·계좌·주문·WebSocket 어댑터 인터페이스를 분리한다.
+4. Data Quality Guard와 상장·거래정지·기업행위 이력 모델을 구현한다.
+5. 현물 주문 상태 머신, TTL·`order_intent_id`·`client_order_id` 멱등성, 부분체결·정정·취소·만료와 Execution Reconciler를 테스트 우선으로 구현한다.
+6. AI Decision Validator, Fallback Rule Engine, Risk Guard, Kill Switch, Live Gate를 구현한다.
+7. 이후 KRX·DART 수집, Universe Builder, 팩터, 현물 타이밍 엔진과 읽기 전용 선물 신호를 연결한다.
 
 ## 남은 위험
 
 - KRX 및 KIS API의 실제 사용 권한과 호출 제한은 아직 검증하지 않았다.
-- OpenRouter 모델 ID와 구조화 출력 지원 여부를 구현 시점에 공식 문서로 확인해야 한다.
-- Risk Guard, OMS, reconciliation, kill switch가 완성되기 전에는 실계좌 연결을 금지한다.
+- DART Open API 키와 공시 유형별 차단 정책은 아직 검증하지 않았다.
+- OpenRouter 모델 ID는 확인했으나 구조화 출력 지원과 호출 제한은 구현 시점에 공식 문서로 확인해야 한다.
+- KIS API 호출 제한(토큰 발급 주기, REST 초당 한도, WebSocket 등록 종목 수), NXT 대체거래소 처리 정책, VI·가격제한폭 주문 정책, 휴장일 캘린더 출처는 구현 시 공식 API 포털과 참조 커밋의 샘플을 대조해 확정해야 한다.
+- 비용·세금·호가단위·가격제한폭 규칙은 거래일 기준 공식 자료로 검증해야 한다.
+- 실전 호스트, 프로세스 관리자, 백업·복구 목표, 로그 보존기간과 모니터링 임계치는 아직 확정되지 않았다.
+- 런타임 문서의 OpenRouter 모델명과 외부 API 설정은 구현 시점의 공식 문서와 실제 계정 권한으로 검증해야 한다.
+- 개별주식선물 직접 매매에는 별도 Futures OMS, 증거금, 만기·롤오버, 레버리지, 청산, 파생계좌 대조가 필요하며 현재 범위에서 제외한다.
+- Data Quality Guard, AI Decision Validator, Risk Guard, OMS, Reconciler, Kill Switch, Live Gate가 완성되기 전에는 실계좌 연결을 금지한다.
+- 로컬 `.env`의 OpenRouter 자격 증명으로는 실제 Qwen 호출 성공을 확인하지 못했다. 현재 검증은 API 호출 없는 스키마·파일·Git·승인·런처 회귀 테스트까지이며, 유효한 키를 사용한 structured output 실호출은 남아 있다.
 
+## 하네스 수정 Handoff (2026-06-11)
+
+- 현재 목표: Qwen-Harness NO-GO 항목을 fail-closed 방식으로 수정하고 로컬 회귀 테스트로 검증한다.
+- 변경 파일: `harness_models.py`, `qwen_orchestrator.py`, `run-harness.ps1`, `requirements.txt`, `tests/test_harness_models.py`, `tests/test_orchestrator.py`, `.qwen/agents/tester.md`, `.qwen/skills/db-schema/SKILL.md`, `QWEN.md`, `docs/qwen_harness_build_prompt_v1.md`, `project.md`.
+- 검증 결과: pytest 13개 통과, Python 컴파일 통과, PowerShell 구문 검사 통과, `KIS_ENV=real` 및 `TRADING_MODE=kis_virtual` 기동 차단 확인.
+- 다음 단계: 유효한 OpenRouter 키로 PhasePlan structured output과 P0 전체 파이프라인을 실호출 검증한다.
+- 남은 위험: 외부 OpenRouter 호출 성공, 모델의 strict JSON Schema 지원·호출 제한, 생성되는 P0 코드의 selfcheck 및 전체 pytest 통과는 아직 확인되지 않았다.

@@ -10,5 +10,16 @@ htmlcov/
 data/
 logs/
 state/
+reports/
 *.log
+
+# 로컬 DB
+*.db
+*.sqlite
+*.sqlite3
+
+# 토큰 캐시 (KIS 등)
+*token*.json
+.kis_token*
+token_cache*
 
