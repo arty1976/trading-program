@@ -1,147 +1,101 @@
 import pytest
 import sys
-import builtins
-import asyncio
-from datetime import date, datetime
+import argparse
+from unittest.mock import patch, AsyncMock, MagicMock
+from datetime import datetime
 from zoneinfo import ZoneInfo
-from unittest.mock import patch, MagicMock, AsyncMock
 
-from backend.main import parse_args, main, SEOUL_TZ
+from backend.main import parse_args, async_main, main
 
-def test_parse_args_defaults():
+
+@pytest.fixture(autouse=True)
+def isolate_env(monkeypatch):
+    env_vars = [
+        "TRADING_MODE", "KIS_ENV", "KIS_APP_KEY", "KIS_APP_SECRET", 
+        "KIS_ACCOUNT_NO", "DATABASE_URL", "DAILY_LOSS_LIMIT"
+    ]
+    for var in env_vars:
+        monkeypatch.delenv(var, raising=False)
+
+
+def test_parse_args_default():
     with patch('sys.argv', ['main.py']):
         args = parse_args()
-        assert args.mode is None
         assert args.date is None
 
-def test_parse_args_with_mode_and_date():
-    with patch('sys.argv', ['main.py', '--mode', 'paper_trading', '--date', '2023-10-10']):
+
+def test_parse_args_with_date():
+    with patch('sys.argv', ['main.py', '--date', '2023-10-10']):
         args = parse_args()
-        assert args.mode == 'paper_trading'
         assert args.date == '2023-10-10'
 
-@pytest.mark.asyncio
-async def test_main_success_default_date():
-    with patch('backend.main.parse_args') as mock_parse_args, \
-         patch('backend.main.get_settings') as mock_get_settings, \
-         patch('backend.main.get_logger') as mock_get_logger, \
-         patch('backend.db.init_db', new_callable=AsyncMock) as mock_init_db, \
-         patch('backend.main.run_trading_day', new_callable=AsyncMock) as mock_run_trading_day:
-        
-        mock_parse_args.return_value = MagicMock(mode=None, date=None)
-        mock_settings = MagicMock()
-        mock_get_settings.return_value = mock_settings
-        mock_logger = MagicMock()
-        mock_get_logger.return_value = mock_logger
-        
-        await main()
-        
-        mock_init_db.assert_awaited_once()
-        mock_run_trading_day.assert_awaited_once()
-        args, kwargs = mock_run_trading_day.await_args
-        assert kwargs['settings'] == mock_settings
-        assert kwargs['target_date'] == datetime.now(SEOUL_TZ).date()
 
 @pytest.mark.asyncio
-async def test_main_success_with_date():
-    with patch('backend.main.parse_args') as mock_parse_args, \
-         patch('backend.main.get_settings') as mock_get_settings, \
+async def test_async_main_valid_date():
+    args = argparse.Namespace(date='2023-10-10')
+    with patch('backend.main.Settings') as mock_settings_cls, \
          patch('backend.main.get_logger') as mock_get_logger, \
-         patch('backend.db.init_db', new_callable=AsyncMock) as mock_init_db, \
-         patch('backend.main.run_trading_day', new_callable=AsyncMock) as mock_run_trading_day:
+         patch('backend.main.run_trading_day', new_callable=AsyncMock) as mock_run:
         
-        mock_parse_args.return_value = MagicMock(mode=None, date='2023-10-10')
         mock_settings = MagicMock()
-        mock_get_settings.return_value = mock_settings
-        mock_logger = MagicMock()
-        mock_get_logger.return_value = mock_logger
-        
-        await main()
-        
-        mock_init_db.assert_awaited_once()
-        mock_run_trading_day.assert_awaited_once()
-        args, kwargs = mock_run_trading_day.await_args
-        assert kwargs['target_date'] == date(2023, 10, 10)
-
-@pytest.mark.asyncio
-async def test_main_invalid_date_format():
-    with patch('backend.main.parse_args') as mock_parse_args, \
-         patch('backend.main.get_settings') as mock_get_settings, \
-         patch('backend.main.get_logger') as mock_get_logger, \
-         patch('backend.db.init_db', new_callable=AsyncMock):
-        
-        mock_parse_args.return_value = MagicMock(mode=None, date='invalid-date')
-        mock_get_settings.return_value = MagicMock()
+        mock_settings.TRADING_MODE = "PAPER"
+        mock_settings.KIS_ENV = "mock"
+        mock_settings_cls.return_value = mock_settings
         mock_get_logger.return_value = MagicMock()
+        
+        await async_main(args)
+        mock_run.assert_called_once()
+        call_kwargs = mock_run.call_args.kwargs
+        assert call_kwargs['target_date'].year == 2023
+        assert call_kwargs['target_date'].month == 10
+        assert call_kwargs['target_date'].day == 10
+
+
+@pytest.mark.asyncio
+async def test_async_main_invalid_date():
+    args = argparse.Namespace(date='invalid-date')
+    with patch('backend.main.Settings') as mock_settings_cls, \
+         patch('backend.main.get_logger') as mock_get_logger, \
+         patch('backend.main.run_trading_day', new_callable=AsyncMock) as mock_run:
+        
+        mock_settings_cls.return_value = MagicMock()
+        mock_logger = MagicMock()
+        mock_get_logger.return_value = mock_logger
         
         with pytest.raises(SystemExit) as exc_info:
-            await main()
+            await async_main(args)
         assert exc_info.value.code == 1
+        mock_run.assert_not_called()
+        mock_logger.error.assert_called_once()
+
 
 @pytest.mark.asyncio
-async def test_main_db_init_failure():
-    with patch('backend.main.parse_args') as mock_parse_args, \
-         patch('backend.main.get_settings') as mock_get_settings, \
+async def test_async_main_no_date():
+    args = argparse.Namespace(date=None)
+    with patch('backend.main.Settings') as mock_settings_cls, \
          patch('backend.main.get_logger') as mock_get_logger, \
-         patch('backend.db.init_db', new_callable=AsyncMock) as mock_init_db:
+         patch('backend.main.run_trading_day', new_callable=AsyncMock) as mock_run:
         
-        mock_parse_args.return_value = MagicMock(mode=None, date=None)
-        mock_get_settings.return_value = MagicMock()
-        mock_get_logger.return_value = MagicMock()
-        mock_init_db.side_effect = Exception("DB connection failed")
-        
-        with pytest.raises(Exception, match="DB connection failed"):
-            await main()
-
-@pytest.mark.asyncio
-async def test_main_db_import_error():
-    real_import = builtins.__import__
-    def mock_import(name, *args, **kwargs):
-        if name == 'backend.db' or name.startswith('backend.db.'):
-            raise ImportError("Mocked import error")
-        return real_import(name, *args, **kwargs)
-        
-    with patch('backend.main.parse_args') as mock_parse_args, \
-         patch('backend.main.get_settings'), \
-         patch('backend.main.get_logger') as mock_get_logger, \
-         patch('builtins.__import__', side_effect=mock_import):
-        
-        mock_parse_args.return_value = MagicMock(mode=None, date=None)
-        mock_logger = MagicMock()
-        mock_get_logger.return_value = mock_logger
-        
-        with pytest.raises(ImportError):
-            await main()
-
-@pytest.mark.asyncio
-async def test_main_sync_init_db():
-    with patch('backend.main.parse_args') as mock_parse_args, \
-         patch('backend.main.get_settings') as mock_get_settings, \
-         patch('backend.main.get_logger') as mock_get_logger, \
-         patch('backend.db.init_db', new_callable=MagicMock) as mock_init_db, \
-         patch('backend.main.run_trading_day', new_callable=AsyncMock), \
-         patch('asyncio.iscoroutinefunction', return_value=False):
-        
-        mock_parse_args.return_value = MagicMock(mode=None, date=None)
-        mock_get_settings.return_value = MagicMock()
+        mock_settings_cls.return_value = MagicMock()
         mock_get_logger.return_value = MagicMock()
         
-        await main()
-            
-        mock_init_db.assert_called_once()
+        await async_main(args)
+        mock_run.assert_called_once()
+        call_kwargs = mock_run.call_args.kwargs
+        assert call_kwargs['target_date'] is None
 
-@pytest.mark.asyncio
-async def test_main_run_trading_day_failure():
-    with patch('backend.main.parse_args') as mock_parse_args, \
-         patch('backend.main.get_settings') as mock_get_settings, \
-         patch('backend.main.get_logger') as mock_get_logger, \
-         patch('backend.db.init_db', new_callable=AsyncMock), \
-         patch('backend.main.run_trading_day', new_callable=AsyncMock) as mock_run_trading_day:
-        
-        mock_parse_args.return_value = MagicMock(mode=None, date=None)
-        mock_get_settings.return_value = MagicMock()
-        mock_get_logger.return_value = MagicMock()
-        mock_run_trading_day.side_effect = Exception("Trading day failed")
-        
-        with pytest.raises(Exception, match="Trading day failed"):
-            await main()
+
+def test_main_keyboard_interrupt():
+    with patch('backend.main.parse_args') as mock_parse, \
+         patch('asyncio.run', side_effect=KeyboardInterrupt):
+        with pytest.raises(SystemExit) as exc_info:
+            main()
+        assert exc_info.value.code == 0
+
+
+def test_main_generic_exception():
+    with patch('backend.main.parse_args') as mock_parse, \
+         patch('asyncio.run', side_effect=Exception("Fatal")):
+        with pytest.raises(SystemExit) as exc_info:
+            main()
+        assert exc_info.value.code == 1

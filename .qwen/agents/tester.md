@@ -30,3 +30,19 @@ Return `WorkResult` JSON from `harness_models.py`.
 - For `DONE`, `changed_files` must be non-empty and exactly match `file_contents` keys.
 - Every output path must be below `backend/tests/`.
 - For `BLOCKED` or `FAILED`, provide `blocking_reason` and do not claim success.
+
+## Crucial Test Writing Tips
+
+- **Testing Settings Defaults & Env Isolation:** Pydantic `BaseSettings` loads configuration from the root `.env` file and from the process environment variables (`os.environ`), which overrides defaults during tests. To test defaults properly, (1) instantiate `Settings` with `_env_file=None`, and (2) use an autouse pytest fixture with `monkeypatch` to delete all configuration environment variables (like `TRADING_MODE`, `KIS_ENV`, `KIS_APP_KEY`, `KIS_APP_SECRET`, `KIS_ACCOUNT_NO`, `DATABASE_URL`, `DAILY_LOSS_LIMIT`, `MAX_POSITION_WEIGHT`, `MAX_PORTFOLIO_ITEMS`, `LOG_LEVEL`, `TZ`) from `os.environ` before each test.
+- **Settings configuration tests:** Assert `get_settings()` returns a valid `Settings` singleton instance. Verify fields `MAX_PORTFOLIO_ITEMS`, `KIS_ACCOUNT_PASSWORD`, and `TZ` specifically. Test validation error messages matching `"strictly requires ... but got ..."` and `"is required"`.
+- **Decorators naming & testing (backend/utils/decorators.py):**
+  * The decorator names are exactly: `strict_types` (do not use `validate_types`) and `retry` (both exported/available from `backend.utils.decorators`).
+  * Test `retry` decorator using arguments `max_retries: int = 3`, `delay: float = 1.0`, `backoff: float = 2.0`, `exceptions: tuple[type[Exception], ...] = (Exception,)`.
+  * Do NOT import or test `async_retry` or `RetryExhausted` as they do not exist. On failure, `retry` propagates the original raised exception.
+- **Imports:** Ensure tests import from the correct paths. For example, logging utility functions are in `backend.logging.logger` or `backend.logging`, not `backend.logger` or `backend.logger.logger`.
+- **Logger Tests:** The pytest environment configures the root logger, so `logger.hasHandlers()` will return `True` even if the target logger has no handlers. If testing `get_logger()` behavior, assert `len(logger.handlers) > 0` or check `logger.handlers` specifically instead of relying on `hasHandlers()`.
+- **SQLite In-Memory Testing:** When using an in-memory SQLite database (`sqlite+aiosqlite:///:memory:`) for pytest fixtures, do NOT use `NullPool` as it destroys the database when connections close. Instead, use `StaticPool` (from `sqlalchemy.pool`) to keep the database and its tables alive across sessions.
+- **DAILY_LOSS_LIMIT validation:** Note that `.env` configures `DAILY_LOSS_LIMIT` (and potentially other loss limits) as a negative value (e.g., `-0.02`). Therefore, settings validation and its tests should expect and support negative values (e.g. `ge=-1.0, le=1.0`).
+- **Utility functions naming (backend/utils/datetime_utils.py):** The function names are exactly: `now_kst()`, `today_kst()`, `to_kst(dt)`, `is_trading_day(d=None)`, and `is_market_open(dt=None)` (do not use `is_market_hours`).
+- **Exceptions naming (backend/utils/exceptions.py):** The exception classes are exactly, inheriting from `TradingSystemError`: `TradingSystemError`, `ConfigurationError`, `DataQualityError`, `BrokerAPIError`, `RiskLimitExceededError`, `OrderValidationError`.
+- **Database helper naming (backend/db/session.py):** The database session context helper is exactly `get_db_session` (do not use `get_session` or `get_db`).

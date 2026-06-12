@@ -1,29 +1,29 @@
 import pytest
 from backend.utils.exceptions import (
-    BaseAppError,
-    ConfigError,
-    DataError,
+    TradingSystemError,
+    ConfigurationError,
+    DataQualityError,
     BrokerAPIError,
-    RiskLimitExceeded,
-    OrderRejected,
-    RetryExhausted,
+    RiskLimitExceededError,
+    OrderValidationError,
 )
 
 def test_exception_hierarchy():
-    assert issubclass(ConfigError, BaseAppError)
-    assert issubclass(DataError, BaseAppError)
-    assert issubclass(BrokerAPIError, BaseAppError)
-    assert issubclass(RiskLimitExceeded, BaseAppError)
-    assert issubclass(OrderRejected, BaseAppError)
-    assert issubclass(RetryExhausted, BaseAppError)
+    assert issubclass(ConfigurationError, TradingSystemError)
+    assert issubclass(DataQualityError, TradingSystemError)
+    assert issubclass(BrokerAPIError, TradingSystemError)
+    assert issubclass(RiskLimitExceededError, TradingSystemError)
+    assert issubclass(OrderValidationError, TradingSystemError)
+    assert issubclass(TradingSystemError, Exception)
 
-def test_broker_api_error_attributes():
-    err = BrokerAPIError("API failed", status_code=500, response_body="Internal Server Error")
-    assert str(err) == "API failed"
-    assert err.status_code == 500
-    assert err.response_body == "Internal Server Error"
-
-def test_broker_api_error_defaults():
-    err = BrokerAPIError("API failed")
-    assert err.status_code is None
-    assert err.response_body is None
+def test_raise_exceptions():
+    with pytest.raises(TradingSystemError):
+        raise ConfigurationError("config error")
+    with pytest.raises(TradingSystemError):
+        raise DataQualityError("data error")
+    with pytest.raises(TradingSystemError):
+        raise BrokerAPIError("broker error")
+    with pytest.raises(TradingSystemError):
+        raise RiskLimitExceededError("risk error")
+    with pytest.raises(TradingSystemError):
+        raise OrderValidationError("order error")

@@ -1,35 +1,23 @@
-"""
-Custom exception hierarchy for the trading system.
-Ensures structured error handling without silent exceptions.
-"""
-
-class BaseAppError(Exception):
-    """Base exception for all application-specific errors."""
+class TradingSystemError(Exception):
+    """Base exception for all trading system errors."""
     pass
 
-class ConfigError(BaseAppError):
-    """Raised when configuration is invalid or missing."""
+class ConfigurationError(TradingSystemError):
+    """Raised when there is a configuration or settings error."""
     pass
 
-class DataError(BaseAppError):
-    """Raised on data fetching, parsing, or quality issues."""
+class DataQualityError(TradingSystemError):
+    """Raised when data quality issues are detected."""
     pass
 
-class BrokerAPIError(BaseAppError):
-    """Raised when an external broker API call fails."""
-    def __init__(self, message: str, status_code: int | None = None, response_body: str | None = None):
-        super().__init__(message)
-        self.status_code = status_code
-        self.response_body = response_body
-
-class RiskLimitExceeded(BaseAppError):
-    """Raised when a risk management limit is breached."""
+class BrokerAPIError(TradingSystemError):
+    """Raised when there is an error communicating with the broker API."""
     pass
 
-class OrderRejected(BaseAppError):
-    """Raised when an order is rejected by OMS or the broker."""
+class RiskLimitExceededError(TradingSystemError):
+    """Raised when a risk limit is exceeded."""
     pass
 
-class RetryExhausted(BaseAppError):
-    """Raised when a retry mechanism exhausts all allowed attempts."""
+class OrderValidationError(TradingSystemError):
+    """Raised when an order fails validation."""
     pass

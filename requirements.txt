@@ -1,3 +1,13 @@
 pydantic>=2.8,<3
 pytest>=8,<9
 tzdata>=2025.2
+sqlalchemy
+asyncpg
+httpx
+pandas
+psycopg[binary]
+python-dotenv
+pytest-asyncio
+holidays
+pydantic-settings
+aiosqlite

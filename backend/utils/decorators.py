@@ -1,55 +1,93 @@
-"""
-Type validation decorators using Pydantic v2.
-"""
 import functools
 import inspect
-from typing import Any, Callable, TypeVar, get_type_hints
-from pydantic import ValidationError, TypeAdapter
+import types
+import time
+import logging
+from typing import Callable, Any, TypeVar, cast, get_origin, get_args
+
+from .exceptions import TradingSystemError
+
+logger = logging.getLogger(__name__)
 
 F = TypeVar('F', bound=Callable[..., Any])
 
-def validate_types(func: F) -> F:
+def strict_types(func: F) -> F:
     """
-    Decorator to validate function arguments and return type using Pydantic TypeAdapter.
-    Supports both synchronous and asynchronous functions.
+    Decorator that validates function arguments against their type hints at runtime.
+    Supports Python 3.12 syntax including PEP 604 unions (X | Y).
     """
-    hints = get_type_hints(func)
     sig = inspect.signature(func)
-    is_async = inspect.iscoroutinefunction(func)
     
-    def _validate_args(bound: inspect.BoundArguments) -> None:
-        for name, value in bound.arguments.items():
-            if name in hints and name != 'return':
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        bound_args = sig.bind(*args, **kwargs)
+        bound_args.apply_defaults()
+        
+        for name, value in bound_args.arguments.items():
+            if name in sig.parameters:
+                param = sig.parameters[name]
+                if param.annotation is not inspect.Parameter.empty:
+                    expected_type = param.annotation
+                    
+                    origin = get_origin(expected_type)
+                    if origin is not None:
+                        # Skip deep validation for generic types like list[int], dict[str, int]
+                        # to avoid false positives and performance overhead.
+                        continue
+                        
+                    if isinstance(expected_type, type):
+                        if not isinstance(value, expected_type):
+                            raise TypeError(
+                                f"Argument '{name}' expected {expected_type.__name__}, "
+                                f"got {type(value).__name__}"
+                            )
+                    elif isinstance(expected_type, types.UnionType):
+                        # Handle PEP 604 unions (e.g., int | str | None)
+                        valid_types = tuple(
+                            t for t in get_args(expected_type) if isinstance(t, type)
+                        )
+                        if valid_types and not isinstance(value, valid_types):
+                            raise TypeError(
+                                f"Argument '{name}' expected one of {valid_types}, "
+                                f"got {type(value).__name__}"
+                            )
+        return func(*args, **kwargs)
+    
+    return cast(F, wrapper)
+
+def retry(
+    max_retries: int = 3,
+    delay: float = 1.0,
+    backoff: float = 2.0,
+    exceptions: tuple[type[Exception], ...] = (Exception,)
+) -> Callable[[F], F]:
+    """
+    Decorator that retries a function call with exponential backoff.
+    """
+    def decorator(func: F) -> F:
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            _delay = delay
+            last_exception: Exception | None = None
+            for attempt in range(max_retries + 1):
                 try:
-                    adapter = TypeAdapter(hints[name])
-                    bound.arguments[name] = adapter.validate_python(value)
-                except ValidationError as e:
-                    raise TypeError(f"Argument '{name}' validation failed: {e}") from e
-
-    def _validate_return(result: Any) -> Any:
-        if 'return' in hints:
-            try:
-                adapter = TypeAdapter(hints['return'])
-                return adapter.validate_python(result)
-            except ValidationError as e:
-                raise TypeError(f"Return value validation failed: {e}") from e
-        return result
-
-    if is_async:
-        @functools.wraps(func)
-        async def async_wrapper(*args, **kwargs):
-            bound = sig.bind(*args, **kwargs)
-            bound.apply_defaults()
-            _validate_args(bound)
-            result = await func(*bound.args, **bound.kwargs)
-            return _validate_return(result)
-        return async_wrapper # type: ignore
-    else:
-        @functools.wraps(func)
-        def sync_wrapper(*args, **kwargs):
-            bound = sig.bind(*args, **kwargs)
-            bound.apply_defaults()
-            _validate_args(bound)
-            result = func(*bound.args, **bound.kwargs)
-            return _validate_return(result)
-        return sync_wrapper # type: ignore
+                    return func(*args, **kwargs)
+                except exceptions as e:
+                    last_exception = e
+                    if attempt == max_retries:
+                        logger.error(
+                            f"Function {func.__name__} failed after {max_retries + 1} attempts. "
+                            f"Last error: {e}"
+                        )
+                        raise
+                    logger.warning(
+                        f"Function {func.__name__} failed on attempt {attempt + 1}. "
+                        f"Retrying in {_delay:.2f}s. Error: {e}"
+                    )
+                    time.sleep(_delay)
+                    _delay *= backoff
+            if last_exception:
+                raise last_exception
+            raise TradingSystemError("Retry loop exited unexpectedly")
+        return cast(F, wrapper)
+    return decorator

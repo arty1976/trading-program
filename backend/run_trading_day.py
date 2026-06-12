@@ -1,73 +1,53 @@
-import logging
+import asyncio
 from datetime import datetime
-from zoneinfo import ZoneInfo
 from typing import Optional
 
+from backend.config import Settings
+from backend.logging.logger import get_logger
+from backend.utils.datetime_utils import now_kst, is_trading_day
 
-def run_trading_day(target_date: Optional[datetime] = None) -> None:
-    """
-    Top-level orchestrator for the trading day lifecycle.
-    Phases:
-    1. Pre-market
-    2. Market-hours
-    3. Post-market
-    """
-    try:
-        from backend.logging.logger import get_logger
-        from backend.utils.datetime_utils import now_kst, is_trading_day
-    except ImportError:
-        logging.basicConfig(level=logging.INFO)
-        get_logger = lambda name: logging.getLogger(name)
-        def now_kst() -> datetime:
-            return datetime.now(ZoneInfo("Asia/Seoul"))
-        def is_trading_day(d: Optional[datetime] = None) -> bool:
-            return True
+logger = get_logger("orchestrator")
 
-    logger = get_logger("orchestrator")
-    
-    if target_date is None:
-        target_date = now_kst()
+
+async def pre_market_phase(settings: Settings) -> None:
+    """Pre-market phase: Data fetching, universe selection, AI decision."""
+    logger.info("Starting PRE-MARKET phase...")
+    # Placeholder for P1+ components
+    logger.info("PRE-MARKET phase completed.")
+
+
+async def market_hours_phase(settings: Settings) -> None:
+    """Market-hours phase: Order execution, monitoring, risk management."""
+    logger.info("Starting MARKET-HOURS phase...")
+    # Placeholder for P1+ components
+    logger.info("MARKET-HOURS phase completed.")
+
+
+async def post_market_phase(settings: Settings) -> None:
+    """Post-market phase: Reconciliation, portfolio snapshot, audit logging."""
+    logger.info("Starting POST-MARKET phase...")
+    # Placeholder for P1+ components
+    logger.info("POST-MARKET phase completed.")
+
+
+async def run_trading_day(target_date: Optional[datetime] = None, settings: Optional[Settings] = None) -> None:
+    """Top-level orchestrator for the trading day lifecycle."""
+    if settings is None:
+        settings = Settings()
         
-    # Ensure timezone-aware
-    if target_date.tzinfo is None:
-        target_date = target_date.replace(tzinfo=ZoneInfo("Asia/Seoul"))
-        
-    logger.info(f"Starting trading day orchestrator for {target_date.strftime('%Y-%m-%d')}")
+    current_time = target_date or now_kst()
     
-    # Check if trading day
-    if not is_trading_day(target_date):
-        logger.info(f"{target_date.strftime('%Y-%m-%d')} is not a trading day. Exiting.")
+    logger.info(f"Orchestrator started for trading day: {current_time.strftime('%Y-%m-%d')}")
+    
+    if not is_trading_day(current_time):
+        logger.info(f"{current_time.strftime('%Y-%m-%d')} is not a trading day. Exiting orchestrator.")
         return
 
     try:
-        logger.info("=== PHASE 1: PRE-MARKET ===")
-        _run_pre_market(target_date)
-        
-        logger.info("=== PHASE 2: MARKET-HOURS ===")
-        _run_market_hours(target_date)
-        
-        logger.info("=== PHASE 3: POST-MARKET ===")
-        _run_post_market(target_date)
-        
-        logger.info("Trading day orchestrator completed successfully.")
+        await pre_market_phase(settings)
+        await market_hours_phase(settings)
+        await post_market_phase(settings)
+        logger.info("Trading day lifecycle completed successfully.")
     except Exception as e:
-        logger.exception("Error during trading day execution. Failing closed.")
+        logger.exception(f"Trading day orchestrator failed: {e}")
         raise
-
-
-def _run_pre_market(target_date: datetime) -> None:
-    """Placeholder for pre-market operations (e.g., data fetching, AI analysis)."""
-    # P1+ components will be integrated here
-    pass
-
-
-def _run_market_hours(target_date: datetime) -> None:
-    """Placeholder for market-hours operations (e.g., order execution, monitoring)."""
-    # P1+ components will be integrated here
-    pass
-
-
-def _run_post_market(target_date: datetime) -> None:
-    """Placeholder for post-market operations (e.g., reconciliation, snapshot)."""
-    # P1+ components will be integrated here
-    pass

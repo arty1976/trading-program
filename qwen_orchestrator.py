@@ -671,8 +671,16 @@ class QwenOrchestrator:
                     {
                         "task_order": order.model_dump(),
                         "instruction": (
-                            "Implement the task. Return every changed file and its complete "
-                            "content. changed_files must exactly equal file_contents keys."
+                            f"Implement the task. In your return JSON structure:\n"
+                            f"1. The `task_id` MUST be exactly '{task_id}'.\n"
+                            f"2. The `agent` MUST be exactly '{coder_name}'.\n"
+                            f"3. The `status` MUST be exactly 'DONE' (or 'FAILED' or 'BLOCKED'). DO NOT use 'SUCCESS' or any other value.\n"
+                            f"4. The `pytest_passed` MUST be a boolean (true or false).\n"
+                            f"5. The `notes` MUST be a string providing notes about your implementation.\n"
+                            f"6. All paths in `changed_files` and keys of `file_contents` MUST be subpaths of: {order.owned_paths}. Writing to any paths outside these (especially 'tests/...') is strictly forbidden.\n"
+                            f"7. `changed_files` must exactly equal `file_contents` keys.\n"
+                            "8. If implementing configuration/settings, ensure that `Settings` supports all 5 trading modes: 'dry_run', 'paper_trading', 'kis_virtual', 'live_approval', 'live_auto', and KIS_ENV supports 'virtual', 'real', and '' (empty string), exactly matching Section 5.3 matrix of the design.\n"
+                            "Return every changed file and its complete content."
                         ),
                     },
                     ensure_ascii=False,
@@ -701,8 +709,14 @@ class QwenOrchestrator:
                 + "\n"
                 + self.load_skill_prompt("testing"),
                 (
-                    "Create focused pytest files under backend/tests only. Return a WorkResult "
-                    "whose changed_files exactly match file_contents keys.\n"
+                    f"Create focused pytest files under backend/tests only. In your return JSON structure:\n"
+                    f"1. The `task_id` MUST be exactly '{task_id}'.\n"
+                    f"2. The `agent` MUST be exactly 'tester'.\n"
+                    f"3. The `status` MUST be exactly 'DONE' (or 'FAILED' or 'BLOCKED'). DO NOT use 'SUCCESS' or any other value.\n"
+                    f"4. The `pytest_passed` MUST be a boolean (true or false).\n"
+                    f"5. The `notes` MUST be a string providing notes about your implementation.\n"
+                    f"6. All paths in `changed_files` and keys of `file_contents` MUST be subpaths of: ['backend/tests'].\n"
+                    f"7. `changed_files` must exactly equal `file_contents` keys.\n"
                     f"Task: {order.goal}\nDefinition of done: {order.definition_of_done}\n"
                     f"Implementation:\n{implementation_context}"
                 ),
@@ -738,8 +752,14 @@ class QwenOrchestrator:
                 + "\n"
                 + self.load_skill_prompt("trading-safety"),
                 (
-                    "Audit every supplied implementation and test file. A single failed check "
-                    "requires REJECT.\n"
+                    f"Audit every supplied implementation and test file. A single failed check "
+                    f"requires REJECT. In your return JSON structure:\n"
+                    f"1. The `task_id` MUST be exactly '{task_id}'.\n"
+                    f"2. The `verdict` MUST be either 'MERGE' or 'REJECT'.\n"
+                    f"3. The `checks` MUST be a list of objects, where each object has EXACTLY these three fields: `item`, `verdict`, and `file_line`. DO NOT add any other fields like `detail` or `comments` to the objects inside the `checks` list.\n"
+                    f"   - `item`: (string) description of the check\n"
+                    f"   - `verdict`: 'PASS' or 'FAIL'\n"
+                    f"   - `file_line`: (string) the file path and line number/range checked\n"
                     f"Physical pytest passed: {tests_passed}\nOutput:\n{pytest_output}\n\n"
                     f"Files:\n{audit_context}"
                 ),
@@ -994,9 +1014,20 @@ class QwenOrchestrator:
                 "supervisor",
                 self.load_agent_prompt("supervisor"),
                 (
-                    f"Create the complete PhasePlan for {self.current_phase}. "
-                    "Use non-overlapping owned_paths and the role path allowlists. "
-                    f"Domain goal: {initial_task}"
+                    f"Create the complete PhasePlan for {self.current_phase}.\n"
+                    f"Domain goal: {initial_task}\n\n"
+                    "CRITICAL RULES FOR JSON STRUCTURE:\n"
+                    "1. The root JSON object MUST contain exactly ONE key: \"tasks\". DO NOT include keys like \"phase\", \"goal\", or \"domain_goal\" at the root level.\n"
+                    "2. The value of \"tasks\" MUST be a list of TaskPlanItem objects.\n"
+                    "3. Each TaskPlanItem object must have EXACTLY these four fields: \"task_id\", \"description\", \"owned_paths\", \"agent\".\n\n"
+                    "RULES FOR AGENTS & PATHS:\n"
+                    "1. The 'agent' field must be one of: 'coder-core', 'coder-data', 'coder-oms'. DO NOT use 'architect'. Assign tasks directly to the coders.\n"
+                    "2. DO NOT create overlapping owned_paths between tasks! If Task A owns 'backend/config.py', no other task can own 'backend/config.py'.\n"
+                    "3. All paths in 'owned_paths' must be allowed for the assigned agent. Ownership of paths in 'docs', 'tests', 'state', or '.' is strictly forbidden. DO NOT assign paths starting with 'docs/' or 'tests/'.\n"
+                    "Role path allowlists (owned_paths must be subpaths of these):\n"
+                    "  - coder-core: ['backend/config.py', 'backend/main.py', 'backend/run_trading_day.py', 'backend/db', 'backend/logging', 'backend/utils', 'db']\n"
+                    "  - coder-data: ['backend/data', 'backend/universe']\n"
+                    "  - coder-oms: ['backend/execution', 'backend/ai', 'backend/risk']"
                 ),
                 PhasePlan,
             )
