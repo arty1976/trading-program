@@ -1,132 +1,159 @@
 import pytest
 import sys
-import os
+import argparse
 from unittest.mock import patch, MagicMock, AsyncMock
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from backend.main import parse_args, init_db, async_main, main
 
 
-@pytest.fixture(autouse=True)
-def clean_env(monkeypatch):
-    env_vars = [
-        "TRADING_MODE", "KIS_ENV", "KIS_APP_KEY", "KIS_APP_SECRET", 
-        "KIS_ACCOUNT_NO", "DATABASE_URL", "DAILY_LOSS_LIMIT", 
-        "MAX_POSITION_WEIGHT", "MAX_PORTFOLIO_ITEMS", "LOG_LEVEL", "TZ",
-        "KIS_ACCOUNT_PASSWORD"
-    ]
-    for var in env_vars:
-        monkeypatch.delenv(var, raising=False)
-
-
-from backend.main import parse_args, main
-
-
-def test_parse_args_default():
-    with patch('sys.argv', ['main.py']):
+class TestParseArgs:
+    def test_parse_args_default(self, monkeypatch):
+        monkeypatch.setattr(sys, 'argv', ['main.py'])
         args = parse_args()
-        assert args.mode is None
+        assert args.selfcheck is False
+        assert args.date is None
 
-
-def test_parse_args_with_mode():
-    with patch('sys.argv', ['main.py', '--mode', 'paper_trading']):
+    def test_parse_args_selfcheck(self, monkeypatch):
+        monkeypatch.setattr(sys, 'argv', ['main.py', '--selfcheck'])
         args = parse_args()
-        assert args.mode == 'paper_trading'
+        assert args.selfcheck is True
+
+    def test_parse_args_date(self, monkeypatch):
+        monkeypatch.setattr(sys, 'argv', ['main.py', '--date', '2023-10-10'])
+        args = parse_args()
+        assert args.date == '2023-10-10'
 
 
-@pytest.mark.asyncio
-async def test_main_success():
-    with patch('sys.argv', ['main.py']), \
-         patch('backend.config.get_settings') as mock_get_settings, \
-         patch('backend.logging_utils.get_logger') as mock_get_logger, \
-         patch('backend.db.Base') as mock_base, \
-         patch('backend.run_trading_day.run_trading_day', new_callable=AsyncMock) as mock_run, \
-         patch('sqlalchemy.ext.asyncio.create_async_engine') as mock_engine:
-        
+class TestInitDb:
+    @patch('sqlalchemy.create_engine')
+    @patch('backend.main.Base')
+    @patch('backend.main.get_settings')
+    def test_init_db_sqlite(self, mock_get_settings, mock_base, mock_create_engine):
         mock_settings = MagicMock()
-        mock_settings.TRADING_MODE = "dry_run"
-        mock_settings.KIS_ENV = "virtual"
+        mock_settings.DATABASE_URL = "sqlite+aiosqlite:///./test.db"
+        mock_get_settings.return_value = mock_settings
+        
+        init_db()
+        
+        mock_create_engine.assert_called_once_with("sqlite:///./test.db")
+        mock_base.metadata.create_all.assert_called_once()
+
+    @patch('sqlalchemy.create_engine')
+    @patch('backend.main.Base')
+    @patch('backend.main.get_settings')
+    def test_init_db_postgres(self, mock_get_settings, mock_base, mock_create_engine):
+        mock_settings = MagicMock()
+        mock_settings.DATABASE_URL = "postgresql+asyncpg://user:pass@localhost/db"
+        mock_get_settings.return_value = mock_settings
+        
+        init_db()
+        
+        mock_create_engine.assert_called_once_with("postgresql+psycopg2://user:pass@localhost/db")
+        mock_base.metadata.create_all.assert_called_once()
+
+
+class TestAsyncMain:
+    @pytest.mark.asyncio
+    @patch('backend.main.parse_args')
+    @patch('backend.main.get_settings')
+    @patch('sqlalchemy.ext.asyncio.create_async_engine')
+    @patch('sqlalchemy.text')
+    async def test_async_main_selfcheck_success(self, mock_text, mock_create_async_engine, mock_get_settings, mock_parse_args):
+        mock_parse_args.return_value = argparse.Namespace(selfcheck=True, date=None)
+        mock_settings = MagicMock()
+        mock_settings.TRADING_MODE = "PAPER"
+        mock_settings.KIS_ENV = "PROD"
         mock_settings.DATABASE_URL = "sqlite+aiosqlite:///:memory:"
         mock_get_settings.return_value = mock_settings
         
-        mock_logger = MagicMock()
-        mock_get_logger.return_value = mock_logger
+        mock_engine = MagicMock()
+        mock_conn = AsyncMock()
         
-        mock_engine_instance = MagicMock()
-        mock_cm = AsyncMock()
-        mock_cm.__aenter__.return_value = AsyncMock()
-        mock_engine_instance.begin.return_value = mock_cm
-        mock_engine_instance.dispose = AsyncMock()
-        mock_engine.return_value = mock_engine_instance
+        class AsyncContextManagerMock:
+            async def __aenter__(self):
+                return mock_conn
+            async def __aexit__(self, exc_type, exc_val, exc_tb):
+                pass
+                
+        mock_engine.connect.return_value = AsyncContextManagerMock()
+        mock_create_async_engine.return_value = mock_engine
         
-        await main()
+        await async_main()
         
-        mock_run.assert_awaited_once()
-        mock_logger.info.assert_any_call("System shutdown complete.")
+        mock_create_async_engine.assert_called_once_with("sqlite+aiosqlite:///:memory:")
+        mock_conn.execute.assert_called_once()
+        mock_engine.dispose.assert_called_once()
 
-
-@pytest.mark.asyncio
-async def test_main_sets_env_var():
-    with patch('sys.argv', ['main.py', '--mode', 'paper_trading']), \
-         patch('backend.config.get_settings') as mock_get_settings, \
-         patch('backend.logging_utils.get_logger') as mock_get_logger, \
-         patch('backend.db.Base'), \
-         patch('backend.run_trading_day.run_trading_day', new_callable=AsyncMock), \
-         patch('sqlalchemy.ext.asyncio.create_async_engine') as mock_engine:
-        
+    @pytest.mark.asyncio
+    @patch('backend.main.parse_args')
+    @patch('backend.main.get_settings')
+    @patch('sqlalchemy.ext.asyncio.create_async_engine')
+    async def test_async_main_selfcheck_failure(self, mock_create_async_engine, mock_get_settings, mock_parse_args):
+        mock_parse_args.return_value = argparse.Namespace(selfcheck=True, date=None)
         mock_settings = MagicMock()
-        mock_settings.TRADING_MODE = "paper_trading"
-        mock_settings.KIS_ENV = "virtual"
+        mock_settings.TRADING_MODE = "PAPER"
+        mock_settings.KIS_ENV = "PROD"
         mock_settings.DATABASE_URL = "sqlite+aiosqlite:///:memory:"
         mock_get_settings.return_value = mock_settings
         
-        mock_logger = MagicMock()
-        mock_get_logger.return_value = mock_logger
-        
-        mock_engine_instance = MagicMock()
-        mock_cm = AsyncMock()
-        mock_cm.__aenter__.return_value = AsyncMock()
-        mock_engine_instance.begin.return_value = mock_cm
-        mock_engine_instance.dispose = AsyncMock()
-        mock_engine.return_value = mock_engine_instance
-        
-        await main()
-        
-        assert os.environ.get("TRADING_MODE") == "paper_trading"
-
-
-@pytest.mark.asyncio
-async def test_main_config_failure():
-    with patch('sys.argv', ['main.py']), \
-         patch('backend.config.get_settings') as mock_get_settings:
-        
-        mock_get_settings.side_effect = ValueError("Config error")
+        mock_engine = MagicMock()
+        mock_engine.connect.side_effect = Exception("DB connection failed")
+        mock_create_async_engine.return_value = mock_engine
         
         with pytest.raises(SystemExit) as exc_info:
-            await main()
+            await async_main()
         assert exc_info.value.code == 1
 
+    @pytest.mark.asyncio
+    @patch('backend.run_trading_day.run_trading_day', new_callable=AsyncMock)
+    @patch('backend.main.init_db')
+    @patch('backend.main.parse_args')
+    @patch('backend.main.get_settings')
+    async def test_async_main_normal_execution(self, mock_get_settings, mock_parse_args, mock_init_db, mock_run_trading_day):
+        mock_parse_args.return_value = argparse.Namespace(selfcheck=False, date="2023-10-10")
+        mock_get_settings.return_value = MagicMock()
+        
+        await async_main()
+        
+        mock_init_db.assert_called_once()
+        mock_run_trading_day.assert_called_once()
+        called_date = mock_run_trading_day.call_args[0][0]
+        assert called_date.year == 2023
+        assert called_date.month == 10
+        assert called_date.day == 10
+        assert called_date.tzinfo == ZoneInfo("Asia/Seoul")
 
-@pytest.mark.asyncio
-async def test_main_db_init_failure():
-    with patch('sys.argv', ['main.py']), \
-         patch('backend.config.get_settings') as mock_get_settings, \
-         patch('backend.logging_utils.get_logger') as mock_get_logger, \
-         patch('backend.db.Base'), \
-         patch('sqlalchemy.ext.asyncio.create_async_engine') as mock_engine:
+    @pytest.mark.asyncio
+    @patch('backend.run_trading_day.run_trading_day', new_callable=AsyncMock)
+    @patch('backend.main.init_db')
+    @patch('backend.main.parse_args')
+    @patch('backend.main.get_settings')
+    async def test_async_main_normal_execution_no_date(self, mock_get_settings, mock_parse_args, mock_init_db, mock_run_trading_day):
+        mock_parse_args.return_value = argparse.Namespace(selfcheck=False, date=None)
+        mock_get_settings.return_value = MagicMock()
         
-        mock_settings = MagicMock()
-        mock_settings.TRADING_MODE = "dry_run"
-        mock_settings.KIS_ENV = "virtual"
-        mock_settings.DATABASE_URL = "sqlite+aiosqlite:///:memory:"
-        mock_get_settings.return_value = mock_settings
+        await async_main()
         
-        mock_logger = MagicMock()
-        mock_get_logger.return_value = mock_logger
-        
-        mock_engine_instance = MagicMock()
-        mock_cm = AsyncMock()
-        mock_cm.__aenter__.side_effect = RuntimeError("DB connection failed")
-        mock_engine_instance.begin.return_value = mock_cm
-        mock_engine_instance.dispose = AsyncMock()
-        mock_engine.return_value = mock_engine_instance
-        
-        with pytest.raises(RuntimeError, match="DB connection failed"):
-            await main()
+        mock_init_db.assert_called_once()
+        mock_run_trading_day.assert_called_once()
+        called_date = mock_run_trading_day.call_args[0][0]
+        assert called_date.tzinfo == ZoneInfo("Asia/Seoul")
+
+
+class TestMain:
+    @patch('backend.main.asyncio.run')
+    def test_main_success(self, mock_asyncio_run):
+        main()
+        mock_asyncio_run.assert_called_once()
+
+    @patch('backend.main.asyncio.run', side_effect=KeyboardInterrupt)
+    def test_main_keyboard_interrupt(self, mock_asyncio_run):
+        main()
+
+    @patch('backend.main.asyncio.run', side_effect=Exception("Crash"))
+    def test_main_exception(self, mock_asyncio_run):
+        with pytest.raises(SystemExit) as exc_info:
+            main()
+        assert exc_info.value.code == 1

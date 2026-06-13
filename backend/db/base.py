@@ -1,13 +1,5 @@
-from datetime import datetime
-from zoneinfo import ZoneInfo
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy import MetaData
-
-
-def _now_kst() -> datetime:
-    """Returns current timezone-aware datetime in Asia/Seoul."""
-    return datetime.now(ZoneInfo("Asia/Seoul"))
-
 
 naming_convention = {
     "ix": "ix_%(column_0_label)s",
@@ -16,7 +8,6 @@ naming_convention = {
     "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
     "pk": "pk_%(table_name)s"
 }
-
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=naming_convention)

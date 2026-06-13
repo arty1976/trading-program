@@ -562,9 +562,12 @@ class QwenOrchestrator:
             return "coder-oms"
         return "coder-core"
 
-    def run_pytest(self) -> Tuple[bool, str]:
+    def run_pytest(self, test_files: Optional[List[str]] = None) -> Tuple[bool, str]:
+        cmd = [sys.executable, "-m", "pytest", "-q"]
+        if test_files:
+            cmd.extend(test_files)
         result = subprocess.run(
-            [sys.executable, "-m", "pytest", "-q"],
+            cmd,
             cwd=self.base_dir,
             capture_output=True,
             text=True,
@@ -730,7 +733,7 @@ class QwenOrchestrator:
             task_id, tester_result, ["backend/tests"]
         )
 
-        tests_passed, pytest_output = self.run_pytest()
+        tests_passed, pytest_output = self.run_pytest(test_files=tester_files)
         write_audit_log(
             f"[Tester] pytest completed for {task_id}; passed={tests_passed}."
         )

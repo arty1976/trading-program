@@ -1,16 +1,13 @@
 import pytest
 import pytest_asyncio
-from datetime import datetime, timezone
-from decimal import Decimal
-
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+from unittest.mock import patch
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.pool import StaticPool
-from sqlalchemy import select, inspect
+from sqlalchemy import select
 
 from backend.db.base import Base
-from backend.db import models
-from backend.db.session import get_db_session, init_db
-from backend.db.models import Order
+from backend.db.session import get_session as get_db_session
+from backend.db.models.portfolio import Position
 
 
 @pytest_asyncio.fixture
@@ -29,76 +26,39 @@ async def async_engine():
 
 
 @pytest_asyncio.fixture
-async def patch_session_factory(async_engine, monkeypatch):
+async def db_session_override(async_engine):
     session_factory = async_sessionmaker(
         async_engine, class_=AsyncSession, expire_on_commit=False
     )
-    monkeypatch.setattr("backend.db.session.async_session_factory", session_factory)
+    with patch("backend.db.session.AsyncSessionLocal", session_factory):
+        yield
 
 
 @pytest.mark.asyncio
-async def test_get_db_session_commits_on_success(patch_session_factory, async_engine):
+async def test_get_db_session_commit(db_session_override):
     async with get_db_session() as session:
-        order = Order(
-            order_intent_id="intent1",
-            client_order_id="client1",
-            symbol="005930",
-            decision="BUY",
-            quantity=10,
-            price=Decimal("70000.00"),
-            status="CREATED",
-            created_at=datetime.now(timezone.utc)
-        )
-        session.add(order)
+        pos = Position(symbol="005930", quantity=10, avg_price=50000.0)
+        session.add(pos)
     
-    session_factory = async_sessionmaker(async_engine, class_=AsyncSession)
-    async with session_factory() as session:
-        result = await session.execute(select(Order).where(Order.client_order_id == "client1"))
-        assert result.scalar_one_or_none() is not None
+    # Verify committed
+    async with get_db_session() as session:
+        result = await session.execute(select(Position).where(Position.symbol == "005930"))
+        fetched = result.scalar_one_or_none()
+        assert fetched is not None
+        assert fetched.quantity == 10
 
 
 @pytest.mark.asyncio
-async def test_get_db_session_rollbacks_on_exception(patch_session_factory, async_engine):
-    with pytest.raises(ValueError, match="Test error"):
+async def test_get_db_session_rollback_on_exception(db_session_override):
+    with pytest.raises(ValueError):
         async with get_db_session() as session:
-            order = Order(
-                order_intent_id="intent2",
-                client_order_id="client2",
-                symbol="005930",
-                decision="BUY",
-                quantity=10,
-                price=Decimal("70000.00"),
-                status="CREATED",
-                created_at=datetime.now(timezone.utc)
-            )
-            session.add(order)
+            pos = Position(symbol="000660", quantity=5, avg_price=100000.0)
+            session.add(pos)
             await session.flush()
-            raise ValueError("Test error")
+            raise ValueError("Simulated error")
             
-    session_factory = async_sessionmaker(async_engine, class_=AsyncSession)
-    async with session_factory() as session:
-        result = await session.execute(select(Order).where(Order.client_order_id == "client2"))
-        assert result.scalar_one_or_none() is None
-
-
-@pytest.mark.asyncio
-async def test_init_db_creates_tables(async_engine, monkeypatch):
-    monkeypatch.setattr("backend.db.session.engine", async_engine)
-    
-    async with async_engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
-        
-    await init_db()
-    
-    def get_tables(conn):
-        inspector = inspect(conn)
-        return inspector.get_table_names()
-        
-    async with async_engine.connect() as conn:
-        tables = await conn.run_sync(get_tables)
-        
-    assert "orders" in tables
-    assert "positions" in tables
-    assert "market_daily_prices" in tables
-    assert "executions" in tables
-    assert "ai_decisions" in tables
+    # Verify rolled back
+    async with get_db_session() as session:
+        result = await session.execute(select(Position).where(Position.symbol == "000660"))
+        fetched = result.scalar_one_or_none()
+        assert fetched is None

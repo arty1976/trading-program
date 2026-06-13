@@ -1,58 +1,52 @@
-import logging
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
+import logging
 
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
-from sqlalchemy.pool import NullPool, AsyncAdaptedQueuePool
-from sqlalchemy.exc import SQLAlchemyError
-
-from backend.config import get_settings
-from backend.db.base import Base
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
+from sqlalchemy.pool import NullPool
 
 logger = logging.getLogger(__name__)
 
-settings = get_settings()
+try:
+    from backend.config import get_settings
+    settings = get_settings()
+    db_url = getattr(settings, "DATABASE_URL", "sqlite+aiosqlite:///./trading.db")
+    db_echo = getattr(settings, "DB_ECHO", False)
+except Exception as e:
+    logger.warning(f"Failed to load settings, using default DB URL: {e}")
+    db_url = "sqlite+aiosqlite:///./trading.db"
+    db_echo = False
 
-connect_args = {}
-poolclass = AsyncAdaptedQueuePool
+engine_kwargs = {
+    "echo": db_echo,
+    "pool_pre_ping": True,
+}
 
-if settings.DATABASE_URL.startswith("sqlite"):
-    connect_args["check_same_thread"] = False
-    poolclass = NullPool
+if db_url.startswith("sqlite"):
+    engine_kwargs["poolclass"] = NullPool
+else:
+    engine_kwargs["pool_size"] = 5
+    engine_kwargs["max_overflow"] = 10
 
-engine = create_async_engine(
-    settings.DATABASE_URL,
-    echo=False,
-    poolclass=poolclass,
-    connect_args=connect_args,
-    pool_pre_ping=True,
-    pool_size=5 if poolclass != NullPool else None,
-    max_overflow=10 if poolclass != NullPool else None,
-)
+try:
+    engine = create_async_engine(db_url, **engine_kwargs)
+except Exception as e:
+    logger.error(f"Failed to create async engine: {e}")
+    raise
 
-async_session_factory = async_sessionmaker(
+AsyncSessionLocal = async_sessionmaker(
     engine,
     class_=AsyncSession,
     expire_on_commit=False,
 )
 
 @asynccontextmanager
-async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
-    async with async_session_factory() as session:
+async def get_session() -> AsyncGenerator[AsyncSession, None]:
+    async with AsyncSessionLocal() as session:
         try:
             yield session
             await session.commit()
-        except SQLAlchemyError as e:
-            await session.rollback()
-            logger.error(f"Database session error: {e}", exc_info=True)
-            raise
         except Exception as e:
             await session.rollback()
-            logger.error(f"Unexpected error in database session: {e}", exc_info=True)
+            logger.error(f"Database session error: {e}")
             raise
-        finally:
-            await session.close()
-
-
-async def init_db() -> None:
-    pass
