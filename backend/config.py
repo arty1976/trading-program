@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     MIN_CASH_RATIO: float = Field(default=0.05, ge=0.0, le=1.0)
     MAX_LIQUIDITY_PARTICIPATION_RATE: float = Field(default=0.01, ge=0.0, le=1.0)
     MAX_MONTHLY_LOSS: float = Field(default=-0.10, ge=-1.0, le=1.0)
+    MAX_SINGLE_ORDER_VALUE_KRW: float = Field(default=10_000_000.0, ge=0.0)
+    MAX_DAILY_TRADES: int = Field(default=50, ge=1, le=1000)
     
     # Safety & Emergency Stop Settings
     KILL_SWITCH_ENABLED: bool = True

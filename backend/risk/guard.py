@@ -2,7 +2,7 @@
 Risk Guard Module
 Enforces pre-trade and portfolio-level risk limits including position weights,
 sector/theme concentrations, daily/monthly loss limits, liquidity constraints,
-and minimum cash ratios.
+minimum cash ratios, and max open positions.
 """
 
 from pydantic import BaseModel
@@ -91,6 +91,14 @@ class RiskGuard:
             return RiskCheckResult(passed=False, rule_name="cash_ratio", message=msg)
         return RiskCheckResult(passed=True, rule_name="cash_ratio")
 
+    def check_open_positions(self, current_open_positions: int) -> RiskCheckResult:
+        max_open = self.settings.MAX_OPEN_POSITIONS
+        if current_open_positions >= max_open:
+            msg = f"Open positions {current_open_positions} reaches or exceeds max {max_open}"
+            logger.warning(msg)
+            return RiskCheckResult(passed=False, rule_name="open_positions", message=msg)
+        return RiskCheckResult(passed=True, rule_name="open_positions")
+
     def validate_pre_trade(
         self,
         symbol: str,
@@ -104,6 +112,7 @@ class RiskGuard:
         order_value: float,
         avg_daily_value_20d: float,
         current_cash_ratio: float,
+        current_open_positions: int = 0,
     ) -> None:
         """
         Runs all pre-trade risk checks. Raises RiskLimitExceededError on first failure.
@@ -114,6 +123,7 @@ class RiskGuard:
             self.check_monthly_loss(monthly_pnl_pct),
             self.check_liquidity(order_value, avg_daily_value_20d),
             self.check_cash_ratio(current_cash_ratio),
+            self.check_open_positions(current_open_positions),
         ]
 
         if sector_name and proposed_sector_weight is not None:

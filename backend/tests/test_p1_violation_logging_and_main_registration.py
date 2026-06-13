@@ -1,10 +1,10 @@
 import pytest
 import logging
+import json
 import sys
-import types
 from unittest.mock import patch, MagicMock
 
-from backend.logging_utils.logger import log_safety_violation
+from backend.logging_utils import log_safety_violation, get_logger, JsonMaskingFormatter
 from backend.main import _init_guards, guard_registry
 
 
@@ -12,147 +12,121 @@ from backend.main import _init_guards, guard_registry
 def reset_guard_registry():
     guard_registry.risk_guard = None
     guard_registry.ai_validator = None
+    guard_registry.kill_switch = None
+    guard_registry.live_gate = None
     yield
     guard_registry.risk_guard = None
     guard_registry.ai_validator = None
-
-
-@pytest.fixture
-def caplog_safety(caplog):
-    from backend.logging_utils.logger import get_logger
-    logger = get_logger("safety.violation")
-    logger.propagate = True
-    logger.setLevel(logging.DEBUG)
-    yield caplog
-    logger.propagate = False
-
-
-@pytest.fixture
-def caplog_main(caplog):
-    from backend.logging_utils.logger import get_logger
-    logger = get_logger("backend.main")
-    logger.propagate = True
-    logger.setLevel(logging.DEBUG)
-    yield caplog
-    logger.propagate = False
+    guard_registry.kill_switch = None
+    guard_registry.live_gate = None
 
 
 class TestLogSafetyViolation:
-    def test_basic_violation_logging(self, caplog_safety):
-        log_safety_violation(
-            violation_type="TEST_VIOLATION",
-            severity="HIGH",
-            details={"key": "value"}
+    def test_log_safety_violation_basic(self):
+        with patch("backend.logging_utils.logger.get_logger") as mock_get_logger:
+            mock_logger = MagicMock()
+            mock_get_logger.return_value = mock_logger
+            
+            log_safety_violation(
+                violation_type="TEST_VIOLATION",
+                severity="HIGH",
+                details={"key": "value"},
+                extra_key="extra_value"
+            )
+            
+            mock_get_logger.assert_called_once_with("safety.violation")
+            mock_logger.error.assert_called_once()
+            args, kwargs = mock_logger.error.call_args
+            
+            assert "SAFETY VIOLATION DETECTED: TEST_VIOLATION" in args[0]
+            extra_data = kwargs["extra"]["extra_data"]
+            assert extra_data["violation_type"] == "TEST_VIOLATION"
+            assert extra_data["severity"] == "HIGH"
+            assert extra_data["details"] == {"key": "value"}
+            assert extra_data["extra_key"] == "extra_value"
+
+    def test_log_safety_violation_defaults(self):
+        with patch("backend.logging_utils.logger.get_logger") as mock_get_logger:
+            mock_logger = MagicMock()
+            mock_get_logger.return_value = mock_logger
+            
+            log_safety_violation(violation_type="DEFAULT_TEST")
+            
+            args, kwargs = mock_logger.error.call_args
+            extra_data = kwargs["extra"]["extra_data"]
+            assert extra_data["severity"] == "CRITICAL"
+            assert extra_data["details"] == {}
+
+    def test_log_safety_violation_json_formatting(self):
+        logger = logging.getLogger("test_safety_json")
+        logger.setLevel(logging.DEBUG)
+        logger.handlers.clear()
+        
+        formatter = JsonMaskingFormatter()
+        handler = logging.StreamHandler()
+        handler.setFormatter(formatter)
+        logger.addHandler(handler)
+        
+        record = logger.makeRecord(
+            name="test_safety_json",
+            level=logging.ERROR,
+            fn="test.py",
+            lno=1,
+            msg="SAFETY VIOLATION DETECTED: TEST",
+            args=(),
+            exc_info=None,
+            extra={"extra_data": {"violation_type": "TEST", "severity": "CRITICAL"}}
         )
         
-        assert len(caplog_safety.records) > 0
-        record = caplog_safety.records[-1]
-        assert record.levelno == logging.ERROR
-        assert "SAFETY VIOLATION DETECTED: TEST_VIOLATION" in record.message
-        assert record.extra_data["violation_type"] == "TEST_VIOLATION"
-        assert record.extra_data["severity"] == "HIGH"
-        assert record.extra_data["details"] == {"key": "value"}
-
-    def test_violation_logging_with_kwargs(self, caplog_safety):
-        log_safety_violation(
-            violation_type="KWARG_VIOLATION",
-            severity="CRITICAL",
-            details={"foo": "bar"},
-            custom_field="custom_value",
-            another_field=123
-        )
+        formatted = formatter.format(record)
+        parsed = json.loads(formatted)
         
-        record = caplog_safety.records[-1]
-        assert record.extra_data["custom_field"] == "custom_value"
-        assert record.extra_data["another_field"] == 123
-        assert record.extra_data["violation_type"] == "KWARG_VIOLATION"
-
-    def test_violation_logging_default_severity(self, caplog_safety):
-        log_safety_violation(violation_type="DEFAULT_SEV")
-        record = caplog_safety.records[-1]
-        assert record.extra_data["severity"] == "CRITICAL"
-        assert record.extra_data["details"] == {}
+        assert parsed["message"] == "SAFETY VIOLATION DETECTED: TEST"
+        assert parsed["extra"]["violation_type"] == "TEST"
+        assert parsed["extra"]["severity"] == "CRITICAL"
 
 
 class TestInitGuards:
     @pytest.mark.asyncio
     async def test_init_guards_success(self):
-        mock_risk_guard_instance = MagicMock()
-        mock_ai_validator_instance = MagicMock()
+        await _init_guards()
         
-        with patch("backend.risk.guard.RiskGuard", return_value=mock_risk_guard_instance), \
-             patch("backend.ai.validator.AIDecisionValidator", return_value=mock_ai_validator_instance):
-            await _init_guards()
-            
-        assert guard_registry.risk_guard is mock_risk_guard_instance
-        assert guard_registry.ai_validator is mock_ai_validator_instance
+        from backend.risk.guard import RiskGuard
+        from backend.ai.validator import AIDecisionValidator
+        from backend.risk.kill_switch import KillSwitch
+        from backend.risk.live_gate import OperatorApprovalGate
+        
+        assert isinstance(guard_registry.risk_guard, RiskGuard)
+        assert isinstance(guard_registry.ai_validator, AIDecisionValidator)
+        assert isinstance(guard_registry.kill_switch, KillSwitch)
+        assert isinstance(guard_registry.live_gate, OperatorApprovalGate)
 
     @pytest.mark.asyncio
-    async def test_init_guards_risk_guard_exception(self, caplog_safety):
-        mock_risk_guard_cls = MagicMock(side_effect=RuntimeError("RiskGuard init failed"))
-        mock_ai_validator_cls = MagicMock(return_value=MagicMock())
-        
-        with patch("backend.risk.guard.RiskGuard", mock_risk_guard_cls), \
-             patch("backend.ai.validator.AIDecisionValidator", mock_ai_validator_cls):
-            with pytest.raises(RuntimeError, match="RiskGuard init failed"):
-                await _init_guards()
-                
-        assert any("SAFETY VIOLATION DETECTED: GUARD_INIT_FAILURE" in r.message for r in caplog_safety.records)
-        assert guard_registry.risk_guard is None
-        
-        violation_records = [r for r in caplog_safety.records if "GUARD_INIT_FAILURE" in r.message]
-        assert len(violation_records) > 0
-        extra = violation_records[0].extra_data
-        assert extra["details"]["guard"] == "RiskGuard"
-        assert "RiskGuard init failed" in extra["details"]["error"]
-
-    @pytest.mark.asyncio
-    async def test_init_guards_ai_validator_exception(self, caplog_safety):
-        mock_risk_guard_cls = MagicMock(return_value=MagicMock())
-        mock_ai_validator_cls = MagicMock(side_effect=ValueError("AI Validator init failed"))
-        
-        with patch("backend.risk.guard.RiskGuard", mock_risk_guard_cls), \
-             patch("backend.ai.validator.AIDecisionValidator", mock_ai_validator_cls):
-            with pytest.raises(ValueError, match="AI Validator init failed"):
-                await _init_guards()
-                
-        assert any("SAFETY VIOLATION DETECTED: GUARD_INIT_FAILURE" in r.message for r in caplog_safety.records)
-        assert guard_registry.ai_validator is None
-        
-        violation_records = [r for r in caplog_safety.records if "GUARD_INIT_FAILURE" in r.message]
-        assert len(violation_records) > 0
-        extra = violation_records[0].extra_data
-        assert extra["details"]["guard"] == "AIDecisionValidator"
-        assert "AI Validator init failed" in extra["details"]["error"]
-
-    @pytest.mark.asyncio
-    async def test_init_guards_import_error_risk_guard(self, caplog_main):
-        mock_risk_mod = types.ModuleType("backend.risk.guard")
-        mock_ai_mod = types.ModuleType("backend.ai.validator")
-        mock_ai_mod.AIDecisionValidator = MagicMock(return_value=MagicMock())
-        
+    async def test_init_guards_import_error_skips(self):
         with patch.dict(sys.modules, {
-            "backend.risk.guard": mock_risk_mod,
-            "backend.ai.validator": mock_ai_mod
+            'backend.risk.guard': None,
+            'backend.ai.validator': None,
+            'backend.risk.kill_switch': None,
+            'backend.risk.live_gate': None,
         }):
             await _init_guards()
             
         assert guard_registry.risk_guard is None
-        assert guard_registry.ai_validator is not None
-        assert any("Risk Guard initialization skipped" in r.message for r in caplog_main.records)
+        assert guard_registry.ai_validator is None
+        assert guard_registry.kill_switch is None
+        assert guard_registry.live_gate is None
 
     @pytest.mark.asyncio
-    async def test_init_guards_import_error_ai_validator(self, caplog_main):
-        mock_risk_mod = types.ModuleType("backend.risk.guard")
-        mock_risk_mod.RiskGuard = MagicMock(return_value=MagicMock())
-        mock_ai_mod = types.ModuleType("backend.ai.validator")
+    async def test_init_guards_runtime_error_raises_and_logs(self):
+        from backend.risk.guard import RiskGuard
         
-        with patch.dict(sys.modules, {
-            "backend.risk.guard": mock_risk_mod,
-            "backend.ai.validator": mock_ai_mod
-        }):
-            await _init_guards()
-            
-        assert guard_registry.risk_guard is not None
-        assert guard_registry.ai_validator is None
-        assert any("AI Validator initialization skipped" in r.message for r in caplog_main.records)
+        with patch.object(RiskGuard, '__init__', side_effect=RuntimeError("Initialization failed")):
+            with patch("backend.main.log_safety_violation") as mock_log_violation:
+                with pytest.raises(RuntimeError, match="Initialization failed"):
+                    await _init_guards()
+                    
+                mock_log_violation.assert_called_once_with(
+                    violation_type="GUARD_INIT_FAILURE",
+                    severity="CRITICAL",
+                    details={"guard": "RiskGuard", "error": "Initialization failed"}
+                )

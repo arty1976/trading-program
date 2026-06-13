@@ -22,6 +22,7 @@ from .retry import retry, async_retry
 from .math_utils import (
     safe_divide,
     calculate_percentage_change,
+    calculate_drawdown,
     check_in_range,
     clamp,
     round_to_tick,
@@ -48,6 +49,7 @@ __all__ = [
     "async_retry",
     "safe_divide",
     "calculate_percentage_change",
+    "calculate_drawdown",
     "check_in_range",
     "clamp",
     "round_to_tick",

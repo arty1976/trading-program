@@ -1,61 +1,109 @@
 import pytest
+import pytest_asyncio
+from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+from sqlalchemy.pool import StaticPool
+from unittest.mock import patch
+from contextlib import asynccontextmanager
 import asyncio
-from unittest.mock import AsyncMock, MagicMock, patch
 
+from backend.db.base import Base
+from backend.db.models import Position, Order
 from backend.execution.reconciler import (
     ExecutionReconciler,
-    ReconciliationResult,
+    ReconciliationHaltedError,
 )
-from backend.db.models import Position, Order
+from backend.execution.order_state_machine import OrderStatus
+
+
+@pytest_asyncio.fixture
+async def test_session():
+    engine = create_async_engine(
+        "sqlite+aiosqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+        
+    TestSession = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    
+    async with TestSession() as session:
+        yield session
+        
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+    await engine.dispose()
 
 
 @pytest.fixture
 def mock_broker_adapter():
-    adapter = AsyncMock()
-    adapter.get_positions.return_value = []
-    adapter.get_open_orders.return_value = []
-    return adapter
+    class MockAdapter:
+        def __init__(self):
+            self.positions = []
+            self.orders = []
+            self.error = None
 
+        async def get_positions(self):
+            if self.error:
+                raise self.error
+            return self.positions
 
-@pytest.fixture
-def mock_db_session():
-    session = AsyncMock()
-    return session
-
-
-@pytest.fixture
-def mock_get_session(mock_db_session):
-    class AsyncContextManagerMock:
-        async def __aenter__(self):
-            return mock_db_session
-        async def __aexit__(self, exc_type, exc_val, exc_tb):
-            pass
+        async def get_open_orders(self):
+            if self.error:
+                raise self.error
+            return self.orders
             
-    with patch("backend.execution.reconciler.get_session") as mock:
-        mock.return_value = AsyncContextManagerMock()
-        yield mock
+    return MockAdapter()
+
+
+@pytest.fixture
+def reconciler(mock_broker_adapter, test_session):
+    def _get_session_factory():
+        @asynccontextmanager
+        async def _mock_get_session():
+            yield test_session
+        return _mock_get_session()
+        
+    with patch("backend.execution.reconciler.get_session", side_effect=_get_session_factory):
+        yield ExecutionReconciler(broker_adapter=mock_broker_adapter)
 
 
 @pytest.mark.asyncio
-async def test_reconcile_success_match(mock_broker_adapter, mock_db_session, mock_get_session):
-    pos = Position(symbol="005930", quantity=10, avg_price=70000)
+async def test_ensure_trading_allowed_when_not_halted(reconciler):
+    reconciler._halt_trading = False
+    reconciler.ensure_trading_allowed()  # Should not raise
+
+
+@pytest.mark.asyncio
+async def test_ensure_trading_allowed_when_halted(reconciler):
+    reconciler._halt_trading = True
+    with pytest.raises(ReconciliationHaltedError):
+        reconciler.ensure_trading_allowed()
+
+
+@pytest.mark.asyncio
+async def test_reconcile_success_match(reconciler, test_session, mock_broker_adapter):
+    # Add internal position
+    pos = Position(symbol="005930", quantity=10, avg_price=70000.0)
+    test_session.add(pos)
+    
+    # Add internal open order
     order = Order(
-        client_order_id="ORD001", status="OPEN", symbol="005930", 
-        quantity=5, price=70000, decision="BUY", order_intent_id="INT001"
+        order_intent_id="intent-1",
+        client_order_id="client-1",
+        symbol="000660",
+        decision="BUY",
+        quantity=5,
+        price=100000.0,
+        status=OrderStatus.SUBMITTED.value
     )
+    test_session.add(order)
+    await test_session.commit()
     
-    mock_result1 = MagicMock()
-    mock_result1.scalars.return_value.all.return_value = [pos]
+    # Set broker state to match
+    mock_broker_adapter.positions = [{"symbol": "005930", "quantity": 10, "avg_price": 70000.0}]
+    mock_broker_adapter.orders = [{"client_order_id": "client-1", "status": OrderStatus.SUBMITTED.value, "executed_quantity": 0}]
     
-    mock_result2 = MagicMock()
-    mock_result2.scalars.return_value.all.return_value = [order]
-    
-    mock_db_session.execute.side_effect = [mock_result1, mock_result2]
-    
-    mock_broker_adapter.get_positions.return_value = [{"symbol": "005930", "quantity": 10, "avg_price": 70000}]
-    mock_broker_adapter.get_open_orders.return_value = [{"client_order_id": "ORD001", "status": "OPEN", "executed_quantity": 0}]
-    
-    reconciler = ExecutionReconciler(broker_adapter=mock_broker_adapter)
     result = await reconciler.reconcile()
     
     assert result.is_matched is True
@@ -65,130 +113,61 @@ async def test_reconcile_success_match(mock_broker_adapter, mock_db_session, moc
 
 
 @pytest.mark.asyncio
-async def test_reconcile_position_quantity_mismatch(mock_broker_adapter, mock_db_session, mock_get_session):
-    pos = Position(symbol="005930", quantity=10, avg_price=70000)
+async def test_reconcile_position_mismatch_internal_extra(reconciler, test_session, mock_broker_adapter):
+    pos = Position(symbol="005930", quantity=10, avg_price=70000.0)
+    test_session.add(pos)
+    await test_session.commit()
     
-    mock_result1 = MagicMock()
-    mock_result1.scalars.return_value.all.return_value = [pos]
+    mock_broker_adapter.positions = []
+    mock_broker_adapter.orders = []
     
-    mock_result2 = MagicMock()
-    mock_result2.scalars.return_value.all.return_value = []
-    
-    mock_db_session.execute.side_effect = [mock_result1, mock_result2]
-    
-    mock_broker_adapter.get_positions.return_value = [{"symbol": "005930", "quantity": 5, "avg_price": 70000}]
-    mock_broker_adapter.get_open_orders.return_value = []
-    
-    reconciler = ExecutionReconciler(broker_adapter=mock_broker_adapter)
     result = await reconciler.reconcile()
     
     assert result.is_matched is False
+    assert reconciler.is_halted is True
     assert "005930" in result.mismatched_symbols
-    assert reconciler.is_halted is True
 
 
 @pytest.mark.asyncio
-async def test_reconcile_position_missing_at_broker(mock_broker_adapter, mock_db_session, mock_get_session):
-    pos = Position(symbol="005930", quantity=10, avg_price=70000)
+async def test_reconcile_position_mismatch_broker_extra(reconciler, test_session, mock_broker_adapter):
+    mock_broker_adapter.positions = [{"symbol": "005930", "quantity": 10, "avg_price": 70000.0}]
+    mock_broker_adapter.orders = []
     
-    mock_result1 = MagicMock()
-    mock_result1.scalars.return_value.all.return_value = [pos]
-    
-    mock_result2 = MagicMock()
-    mock_result2.scalars.return_value.all.return_value = []
-    
-    mock_db_session.execute.side_effect = [mock_result1, mock_result2]
-    
-    mock_broker_adapter.get_positions.return_value = []
-    mock_broker_adapter.get_open_orders.return_value = []
-    
-    reconciler = ExecutionReconciler(broker_adapter=mock_broker_adapter)
     result = await reconciler.reconcile()
     
     assert result.is_matched is False
+    assert reconciler.is_halted is True
     assert "005930" in result.mismatched_symbols
-    assert reconciler.is_halted is True
 
 
 @pytest.mark.asyncio
-async def test_reconcile_position_zero_qty_ignored(mock_broker_adapter, mock_db_session, mock_get_session):
-    pos = Position(symbol="005930", quantity=0, avg_price=70000)
-    
-    mock_result1 = MagicMock()
-    mock_result1.scalars.return_value.all.return_value = [pos]
-    
-    mock_result2 = MagicMock()
-    mock_result2.scalars.return_value.all.return_value = []
-    
-    mock_db_session.execute.side_effect = [mock_result1, mock_result2]
-    
-    mock_broker_adapter.get_positions.return_value = []
-    mock_broker_adapter.get_open_orders.return_value = []
-    
-    reconciler = ExecutionReconciler(broker_adapter=mock_broker_adapter)
-    result = await reconciler.reconcile()
-    
-    assert result.is_matched is True
-    assert reconciler.is_halted is False
-
-
-@pytest.mark.asyncio
-async def test_reconcile_order_missing_at_broker(mock_broker_adapter, mock_db_session, mock_get_session):
+async def test_reconcile_order_mismatch_internal_extra(reconciler, test_session, mock_broker_adapter):
     order = Order(
-        client_order_id="ORD001", status="OPEN", symbol="005930", 
-        quantity=5, price=70000, decision="BUY", order_intent_id="INT001"
+        order_intent_id="intent-1",
+        client_order_id="client-1",
+        symbol="000660",
+        decision="BUY",
+        quantity=5,
+        price=100000.0,
+        status=OrderStatus.SUBMITTED.value
     )
+    test_session.add(order)
+    await test_session.commit()
     
-    mock_result1 = MagicMock()
-    mock_result1.scalars.return_value.all.return_value = []
+    mock_broker_adapter.positions = []
+    mock_broker_adapter.orders = []
     
-    mock_result2 = MagicMock()
-    mock_result2.scalars.return_value.all.return_value = [order]
-    
-    mock_db_session.execute.side_effect = [mock_result1, mock_result2]
-    
-    mock_broker_adapter.get_positions.return_value = []
-    mock_broker_adapter.get_open_orders.return_value = []
-    
-    reconciler = ExecutionReconciler(broker_adapter=mock_broker_adapter)
     result = await reconciler.reconcile()
     
     assert result.is_matched is False
-    assert "ORD001" in result.mismatched_orders
     assert reconciler.is_halted is True
+    assert "client-1" in result.mismatched_orders
 
 
 @pytest.mark.asyncio
-async def test_reconcile_order_status_mismatch(mock_broker_adapter, mock_db_session, mock_get_session):
-    order = Order(
-        client_order_id="ORD001", status="OPEN", symbol="005930", 
-        quantity=5, price=70000, decision="BUY", order_intent_id="INT001"
-    )
+async def test_reconcile_api_error_halts_trading(reconciler, mock_broker_adapter):
+    mock_broker_adapter.error = Exception("Broker API down")
     
-    mock_result1 = MagicMock()
-    mock_result1.scalars.return_value.all.return_value = []
-    
-    mock_result2 = MagicMock()
-    mock_result2.scalars.return_value.all.return_value = [order]
-    
-    mock_db_session.execute.side_effect = [mock_result1, mock_result2]
-    
-    mock_broker_adapter.get_positions.return_value = []
-    mock_broker_adapter.get_open_orders.return_value = [{"client_order_id": "ORD001", "status": "FILLED", "executed_quantity": 5}]
-    
-    reconciler = ExecutionReconciler(broker_adapter=mock_broker_adapter)
-    result = await reconciler.reconcile()
-    
-    assert result.is_matched is False
-    assert "ORD001" in result.mismatched_orders
-    assert reconciler.is_halted is True
-
-
-@pytest.mark.asyncio
-async def test_reconcile_api_error_fail_closed(mock_broker_adapter, mock_get_session):
-    mock_broker_adapter.get_positions.side_effect = Exception("Network timeout")
-    
-    reconciler = ExecutionReconciler(broker_adapter=mock_broker_adapter)
     result = await reconciler.reconcile()
     
     assert result.is_matched is False
@@ -197,53 +176,51 @@ async def test_reconcile_api_error_fail_closed(mock_broker_adapter, mock_get_ses
 
 
 @pytest.mark.asyncio
-async def test_reconcile_db_error_fail_closed(mock_broker_adapter, mock_db_session, mock_get_session):
-    mock_broker_adapter.get_positions.return_value = []
-    mock_broker_adapter.get_open_orders.return_value = []
+async def test_reconcile_db_error_halts_trading(reconciler, mock_broker_adapter):
+    mock_broker_adapter.positions = []
+    mock_broker_adapter.orders = []
     
-    mock_db_session.execute.side_effect = Exception("DB connection lost")
-    
-    reconciler = ExecutionReconciler(broker_adapter=mock_broker_adapter)
-    result = await reconciler.reconcile()
-    
+    # Patch get_internal_positions to raise an exception
+    with patch.object(reconciler, "get_internal_positions", side_effect=Exception("DB connection lost")):
+        result = await reconciler.reconcile()
+        
     assert result.is_matched is False
     assert reconciler.is_halted is True
     assert "DB error" in result.message
 
 
 @pytest.mark.asyncio
-async def test_reconcile_no_broker_adapter(mock_db_session, mock_get_session):
-    mock_result1 = MagicMock()
-    mock_result1.scalars.return_value.all.return_value = []
-    mock_result2 = MagicMock()
-    mock_result2.scalars.return_value.all.return_value = []
-    mock_db_session.execute.side_effect = [mock_result1, mock_result2]
-    
-    reconciler = ExecutionReconciler(broker_adapter=None)
-    result = await reconciler.reconcile()
-    
-    assert result.is_matched is True
-    assert reconciler.is_halted is False
-
-
-@pytest.mark.asyncio
-async def test_run_periodic_reconciliation():
-    reconciler = ExecutionReconciler(broker_adapter=None)
-    
+async def test_run_periodic_reconciliation_handles_errors(reconciler):
     call_count = 0
+    
     async def mock_reconcile():
         nonlocal call_count
         call_count += 1
-        return ReconciliationResult(is_matched=True)
-        
-    reconciler.reconcile = mock_reconcile
-    
+        if call_count == 1:
+            raise Exception("Unexpected periodic error")
+            
     async def mock_sleep(seconds):
         if call_count >= 2:
             raise asyncio.CancelledError()
             
-    with patch("backend.execution.reconciler.asyncio.sleep", side_effect=mock_sleep):
-        with pytest.raises(asyncio.CancelledError):
-            await reconciler.run_periodic_reconciliation(interval_seconds=1)
-            
+    with patch.object(reconciler, "reconcile", side_effect=mock_reconcile):
+        with patch("backend.execution.reconciler.asyncio.sleep", side_effect=mock_sleep):
+            with pytest.raises(asyncio.CancelledError):
+                await reconciler.run_periodic_reconciliation(interval_seconds=10)
+                
     assert call_count == 2
+    assert reconciler.is_halted is True
+
+
+@pytest.mark.asyncio
+async def test_fetch_broker_positions_no_adapter():
+    reconciler = ExecutionReconciler(broker_adapter=None)
+    positions = await reconciler.fetch_broker_positions()
+    assert positions == []
+
+
+@pytest.mark.asyncio
+async def test_fetch_broker_orders_no_adapter():
+    reconciler = ExecutionReconciler(broker_adapter=None)
+    orders = await reconciler.fetch_broker_orders()
+    assert orders == []

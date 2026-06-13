@@ -9,7 +9,7 @@ import os
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from typing import Any
-from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator, ConfigDict
 
 from backend.logging_utils import get_logger
 
@@ -19,7 +19,7 @@ try:
     import jsonschema
     HAS_JSONSCHEMA = True
 except ImportError:
-    jsonschema = None
+    jsonschema = None  # type: ignore
     HAS_JSONSCHEMA = False
 
 # Allowed decision types based on docs/ai_decision_codes_v1.md
@@ -28,11 +28,13 @@ ALLOWED_DECISION_TYPES = {"BUY", "SELL", "HOLD", "CANCEL", "NO_TRADE"}
 
 class AIDecisionPayload(BaseModel):
     """Pydantic model representing a validated AI trading decision."""
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
     decision_id: str = Field(..., min_length=1)
     symbol: str = Field(..., min_length=1, max_length=10)
     decision_type: str
     confidence: float = Field(..., ge=0.0, le=1.0)
-    reasoning: str
+    reasoning: str = Field(..., min_length=1)
     generated_at: datetime
     expires_at: datetime
     metadata: dict[str, Any] | None = None
@@ -89,7 +91,7 @@ class AIDecisionValidator:
 
     def __init__(self, schema_path: str | None = None):
         self.schema_path = schema_path or "docs/schemas/ai_decision.schema.json"
-        self._schema = None
+        self._schema: dict[str, Any] | None = None
         self._load_schema()
 
     def _load_schema(self) -> None:
@@ -121,6 +123,9 @@ class AIDecisionValidator:
                 msg = getattr(e, "message", str(e))
                 logger.error(f"JSON Schema validation failed: {msg}")
                 raise ValueError(f"JSON Schema validation failed: {msg}") from e
+            except Exception as e:
+                logger.error(f"Unexpected error during JSON Schema validation: {e}")
+                raise
 
         try:
             payload = AIDecisionPayload(**raw_decision)

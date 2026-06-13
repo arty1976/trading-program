@@ -24,6 +24,16 @@ def calculate_percentage_change(old_value: Number, new_value: Number) -> float:
         return float('inf') if new_value > 0 else float('-inf')
     return float(new_value - old_value) / float(abs(old_value))
 
+def calculate_drawdown(peak: Number, current: Number) -> float:
+    """
+    Calculates the drawdown percentage from a peak value.
+    Returns a negative float representing the drawdown (e.g., -0.05 for 5% drawdown).
+    Returns 0.0 if peak is zero or negative.
+    """
+    if peak <= 0:
+        return 0.0
+    return float(current - peak) / float(peak)
+
 def check_in_range(
     value: Number, 
     min_val: Number, 

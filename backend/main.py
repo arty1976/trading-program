@@ -24,6 +24,8 @@ class GuardRegistry:
     def __init__(self) -> None:
         self.risk_guard: Any | None = None
         self.ai_validator: Any | None = None
+        self.kill_switch: Any | None = None
+        self.live_gate: Any | None = None
 
 
 guard_registry = GuardRegistry()
@@ -50,7 +52,7 @@ async def init_db() -> None:
 
 
 async def _init_guards() -> None:
-    """Initialize P1 Safety Guards (Risk Guard, AI Validator) and register them."""
+    """Initialize P1 Safety Guards (Risk Guard, AI Validator, Kill Switch, Live Gate) and register them."""
     logger.info("Initializing P1 Safety Guards...")
     
     # Initialize Risk Guard
@@ -83,6 +85,38 @@ async def _init_guards() -> None:
             details={"guard": "AIDecisionValidator", "error": str(e)}
         )
         logger.error(f"Failed to initialize AI Decision Validator: {e}")
+        raise
+
+    # Initialize Kill Switch
+    try:
+        from backend.risk.kill_switch import KillSwitch
+        guard_registry.kill_switch = KillSwitch()
+        logger.info("Kill Switch initialized and registered successfully.")
+    except ImportError:
+        logger.warning("backend.risk.kill_switch not found. Kill Switch initialization skipped.")
+    except Exception as e:
+        log_safety_violation(
+            violation_type="GUARD_INIT_FAILURE",
+            severity="CRITICAL",
+            details={"guard": "KillSwitch", "error": str(e)}
+        )
+        logger.error(f"Failed to initialize Kill Switch: {e}")
+        raise
+
+    # Initialize Live Gate
+    try:
+        from backend.risk.live_gate import OperatorApprovalGate
+        guard_registry.live_gate = OperatorApprovalGate()
+        logger.info("Operator Approval Gate initialized and registered successfully.")
+    except ImportError:
+        logger.warning("backend.risk.live_gate not found. Live Gate initialization skipped.")
+    except Exception as e:
+        log_safety_violation(
+            violation_type="GUARD_INIT_FAILURE",
+            severity="CRITICAL",
+            details={"guard": "OperatorApprovalGate", "error": str(e)}
+        )
+        logger.error(f"Failed to initialize Operator Approval Gate: {e}")
         raise
 
 

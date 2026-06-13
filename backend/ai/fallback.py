@@ -1,7 +1,15 @@
 """
 Fallback Rule Engine for K-Stock Quant Auto-Trading System.
-Activated when OpenRouter/Qwen AI services are unavailable.
-Restricts new buys and allows only rule-based liquidations or risk-reduction trades.
+
+This module provides a deterministic, rule-based fallback mechanism that is
+activated when the primary AI decision provider (OpenRouter/Qwen) is unavailable,
+times out, or returns invalid responses. 
+
+Safety Principles:
+- Restricts all new BUY orders to prevent unvalidated market entries.
+- Allows only rule-based liquidations (SELL) or risk-reduction trades for existing positions.
+- Allows CANCEL orders to clean up pending/unfilled orders.
+- Defaults to NO_TRADE for HOLD or unspecified actions.
 """
 
 from enum import Enum

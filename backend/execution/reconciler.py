@@ -124,7 +124,7 @@ class ExecutionReconciler:
     async def reconcile(self) -> ReconciliationResult:
         """
         Main reconciliation logic.
-        Compares internal DB state with broker state.
+        Compares internal DB state with broker state bi-directionally.
         """
         logger.info("Starting execution reconciliation...")
         
@@ -170,28 +170,45 @@ class ExecutionReconciler:
                 internal_positions = await self.get_internal_positions(session)
                 internal_orders = await self.get_internal_open_orders(session)
 
-                # Check positions
-                for pos in internal_positions:
-                    broker_pos = broker_pos_map.get(pos.symbol)
+                internal_pos_map = {pos.symbol: pos for pos in internal_positions}
+                internal_ord_map = {order.client_order_id: order for order in internal_orders}
+
+                # Check positions: Internal vs Broker
+                for symbol, pos in internal_pos_map.items():
+                    broker_pos = broker_pos_map.get(symbol)
                     if not broker_pos:
                         if pos.quantity != 0:
-                            mismatched_symbols.append(pos.symbol)
-                            logger.warning(f"Position mismatch: {pos.symbol} exists internally but not at broker.")
+                            mismatched_symbols.append(symbol)
+                            logger.warning(f"Position mismatch: {symbol} exists internally (qty={pos.quantity}) but not at broker.")
                     else:
                         if pos.quantity != broker_pos.quantity:
-                            mismatched_symbols.append(pos.symbol)
-                            logger.warning(f"Position mismatch: {pos.symbol} internal qty {pos.quantity} vs broker qty {broker_pos.quantity}.")
+                            mismatched_symbols.append(symbol)
+                            logger.warning(f"Position mismatch: {symbol} internal qty {pos.quantity} vs broker qty {broker_pos.quantity}.")
+                
+                # Check positions: Broker vs Internal (catch broker positions missing internally)
+                for symbol, broker_pos in broker_pos_map.items():
+                    if symbol not in internal_pos_map:
+                        if broker_pos.quantity != 0:
+                            mismatched_symbols.append(symbol)
+                            logger.warning(f"Position mismatch: {symbol} exists at broker (qty={broker_pos.quantity}) but not internally.")
 
-                # Check open orders
-                for order in internal_orders:
-                    broker_ord = broker_ord_map.get(order.client_order_id)
+                # Check open orders: Internal vs Broker
+                for client_order_id, order in internal_ord_map.items():
+                    broker_ord = broker_ord_map.get(client_order_id)
                     if not broker_ord:
-                        mismatched_orders.append(order.client_order_id)
-                        logger.warning(f"Order mismatch: {order.client_order_id} is OPEN internally but not found at broker.")
+                        mismatched_orders.append(client_order_id)
+                        logger.warning(f"Order mismatch: {client_order_id} is OPEN internally but not found at broker.")
                     else:
                         if order.status != broker_ord.status:
-                            mismatched_orders.append(order.client_order_id)
-                            logger.warning(f"Order status mismatch: {order.client_order_id} internal {order.status} vs broker {broker_ord.status}.")
+                            mismatched_orders.append(client_order_id)
+                            logger.warning(f"Order status mismatch: {client_order_id} internal {order.status} vs broker {broker_ord.status}.")
+                            
+                # Check open orders: Broker vs Internal
+                for client_order_id, broker_ord in broker_ord_map.items():
+                    if client_order_id not in internal_ord_map:
+                        mismatched_orders.append(client_order_id)
+                        logger.warning(f"Order mismatch: {client_order_id} exists at broker as OPEN but not internally.")
+
         except Exception as e:
             self._halt_trading = True
             msg = f"Reconciliation failed due to DB error: {e}. Halting trading."

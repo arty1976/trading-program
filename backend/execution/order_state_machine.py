@@ -9,6 +9,7 @@ import uuid
 from datetime import datetime
 from enum import Enum
 from zoneinfo import ZoneInfo
+from typing import Any
 
 from pydantic import BaseModel, Field, ConfigDict
 
@@ -75,7 +76,13 @@ class OrderRecord(BaseModel):
     order_intent_id: str
     client_order_id: str
     symbol: str
+    decision: str = "BUY"
+    quantity: int = 0
+    price: float = 0.0
     status: OrderStatus = OrderStatus.PENDING
+    broker_order_id: str | None = None
+    filled_quantity: int = 0
+    avg_fill_price: float | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(ZoneInfo("Asia/Seoul")))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(ZoneInfo("Asia/Seoul")))
 
@@ -100,7 +107,10 @@ class OrderStateMachine:
         self, 
         order_intent_id: str, 
         symbol: str, 
-        client_order_id: str | None = None
+        client_order_id: str | None = None,
+        decision: str = "BUY",
+        quantity: int = 0,
+        price: float = 0.0,
     ) -> OrderRecord:
         """
         Creates a new order in PENDING state.
@@ -133,6 +143,9 @@ class OrderStateMachine:
             order_intent_id=order_intent_id,
             client_order_id=client_order_id,
             symbol=symbol,
+            decision=decision,
+            quantity=quantity,
+            price=price,
             status=OrderStatus.PENDING,
             created_at=now,
             updated_at=now
@@ -148,7 +161,10 @@ class OrderStateMachine:
         self, 
         client_order_id: str, 
         new_status: OrderStatus, 
-        expected_current_status: OrderStatus | None = None
+        expected_current_status: OrderStatus | None = None,
+        broker_order_id: str | None = None,
+        filled_quantity: int | None = None,
+        avg_fill_price: float | None = None,
     ) -> OrderRecord:
         """
         Transitions an order to a new status. 
@@ -178,6 +194,13 @@ class OrderStateMachine:
             
         record.status = new_status
         record.updated_at = datetime.now(ZoneInfo("Asia/Seoul"))
+        
+        if broker_order_id is not None:
+            record.broker_order_id = broker_order_id
+        if filled_quantity is not None:
+            record.filled_quantity = filled_quantity
+        if avg_fill_price is not None:
+            record.avg_fill_price = avg_fill_price
         
         logger.info(f"Order transitioned: client={client_order_id}, {prev_status} -> {new_status}")
         return record
