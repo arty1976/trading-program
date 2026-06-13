@@ -1,7 +1,7 @@
 import asyncio
 
 from backend.config import get_settings
-from backend.logging import get_logger
+from backend.logging_utils import get_logger
 from backend.utils.datetime_utils import now_kst, is_trading_day
 
 logger = get_logger(__name__)

@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-from backend.logging import (
+from backend.logging_utils import (
     get_logger,
     trade_id_var,
     ContextFilter,
@@ -13,7 +13,7 @@ from backend.logging import (
     JsonMaskingFormatter,
     mask_string,
 )
-import backend.logging as logging_module
+import backend.logging_utils as logging_module
 
 
 @pytest.fixture(autouse=True)

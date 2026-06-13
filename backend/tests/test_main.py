@@ -35,7 +35,7 @@ def test_parse_args_with_mode():
 async def test_main_success():
     with patch('sys.argv', ['main.py']), \
          patch('backend.config.get_settings') as mock_get_settings, \
-         patch('backend.logging.get_logger') as mock_get_logger, \
+         patch('backend.logging_utils.get_logger') as mock_get_logger, \
          patch('backend.db.Base') as mock_base, \
          patch('backend.run_trading_day.run_trading_day', new_callable=AsyncMock) as mock_run, \
          patch('sqlalchemy.ext.asyncio.create_async_engine') as mock_engine:
@@ -66,7 +66,7 @@ async def test_main_success():
 async def test_main_sets_env_var():
     with patch('sys.argv', ['main.py', '--mode', 'paper_trading']), \
          patch('backend.config.get_settings') as mock_get_settings, \
-         patch('backend.logging.get_logger') as mock_get_logger, \
+         patch('backend.logging_utils.get_logger') as mock_get_logger, \
          patch('backend.db.Base'), \
          patch('backend.run_trading_day.run_trading_day', new_callable=AsyncMock), \
          patch('sqlalchemy.ext.asyncio.create_async_engine') as mock_engine:
@@ -108,7 +108,7 @@ async def test_main_config_failure():
 async def test_main_db_init_failure():
     with patch('sys.argv', ['main.py']), \
          patch('backend.config.get_settings') as mock_get_settings, \
-         patch('backend.logging.get_logger') as mock_get_logger, \
+         patch('backend.logging_utils.get_logger') as mock_get_logger, \
          patch('backend.db.Base'), \
          patch('sqlalchemy.ext.asyncio.create_async_engine') as mock_engine:
         

@@ -6,7 +6,7 @@ import sys
 import io
 from contextvars import ContextVar
 
-from backend.logging import (
+from backend.logging_utils import (
     get_logger,
     trade_id_var,
     ContextFilter,
@@ -25,13 +25,13 @@ def reset_logger_handlers():
         logger.filters.clear()
 
 def test_exports():
-    import backend.logging
-    assert hasattr(backend.logging, "get_logger")
-    assert hasattr(backend.logging, "trade_id_var")
-    assert hasattr(backend.logging, "ContextFilter")
-    assert hasattr(backend.logging, "MaskingFormatter")
-    assert hasattr(backend.logging, "JsonMaskingFormatter")
-    assert hasattr(backend.logging, "mask_string")
+    import backend.logging_utils
+    assert hasattr(backend.logging_utils, "get_logger")
+    assert hasattr(backend.logging_utils, "trade_id_var")
+    assert hasattr(backend.logging_utils, "ContextFilter")
+    assert hasattr(backend.logging_utils, "MaskingFormatter")
+    assert hasattr(backend.logging_utils, "JsonMaskingFormatter")
+    assert hasattr(backend.logging_utils, "mask_string")
 
 def test_mask_string_accounts():
     assert mask_string("Account: 12345678-01") == "Account: ********-**"

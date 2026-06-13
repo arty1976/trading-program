@@ -24,7 +24,7 @@ async def main() -> None:
         
     # Import after setting env var to ensure singleton picks it up if evaluated at import
     from backend.config import get_settings
-    from backend.logging import get_logger
+    from backend.logging_utils import get_logger
     from backend.db import Base
     from backend.run_trading_day import run_trading_day
     
