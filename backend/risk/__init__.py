@@ -1,6 +1,11 @@
 from .guard import RiskGuard, RiskCheckResult
 from .kill_switch import KillSwitch, KillSwitchError
-from .live_gate import OperatorApprovalGate, ApprovalTimeoutError, ApprovalRejectedError
+from .live_gate import (
+    ApprovalRejectedError,
+    ApprovalTimeoutError,
+    LiveAutoDisabledError,
+    OperatorApprovalGate,
+)
 
 __all__ = [
     "RiskGuard",
@@ -10,4 +15,5 @@ __all__ = [
     "OperatorApprovalGate",
     "ApprovalTimeoutError",
     "ApprovalRejectedError",
+    "LiveAutoDisabledError",
 ]

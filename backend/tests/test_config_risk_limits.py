@@ -23,18 +23,19 @@ def test_risk_limits_defaults():
     assert s.MAX_PORTFOLIO_DRAWDOWN == -0.10
     assert s.MAX_OPEN_POSITIONS == 10
     assert s.MAX_SECTOR_WEIGHT == 0.30
-    assert s.MAX_THEME_WEIGHT == 0.30
-    assert s.MIN_CASH_RATIO == 0.05
-    assert s.MAX_LIQUIDITY_PARTICIPATION_RATE == 0.01
-    assert s.MAX_MONTHLY_LOSS == -0.10
-    assert s.MAX_SINGLE_ORDER_VALUE_KRW == 10_000_000.0
-    assert s.MAX_DAILY_TRADES == 50
+    assert s.MAX_THEME_WEIGHT == 0.35
+    assert s.MIN_CASH_RATIO == 0.10
+    assert s.MAX_LIQUIDITY_PARTICIPATION_RATE == 0.005
+    assert s.MAX_MONTHLY_LOSS == -0.06
+    assert s.MAX_SINGLE_ORDER_VALUE_KRW == 2_000_000.0
+    assert s.MAX_DAILY_TRADES == 30
 
 def test_safety_settings_defaults():
     s = Settings(_env_file=None)
     assert s.KILL_SWITCH_ENABLED is True
     assert s.EMERGENCY_STOP_ENABLED is True
-    assert s.RECONCILIATION_INTERVAL_SECONDS == 60
+    assert s.RECONCILIATION_INTERVAL_SECONDS == 120
+    assert s.LIVE_AUTO_ENABLED is False
 
 def test_daily_loss_limit_negative_validation():
     s = Settings(_env_file=None, DAILY_LOSS_LIMIT=-0.05)
@@ -60,3 +61,15 @@ def test_mode_matrix_dry_run():
 def test_mode_matrix_invalid():
     with pytest.raises(ValueError, match="strictly requires"):
         Settings(_env_file=None, TRADING_MODE="live_auto", KIS_ENV="virtual")
+
+
+def test_documented_risk_aliases_are_supported():
+    settings = Settings(
+        _env_file=None,
+        MONTHLY_LOSS_LIMIT=-0.07,
+        MAX_DRAWDOWN_LIMIT=-0.12,
+        RECONCILE_INTERVAL_SECONDS=180,
+    )
+    assert settings.MAX_MONTHLY_LOSS == -0.07
+    assert settings.MAX_PORTFOLIO_DRAWDOWN == -0.12
+    assert settings.RECONCILIATION_INTERVAL_SECONDS == 180

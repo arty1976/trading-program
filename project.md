@@ -9,7 +9,7 @@
 
 v2, 개별주식 매매 추가문서, 런타임 환경 설계, 공식 KIS Open API 참조 규칙을 기준으로 한국 주식시장용 자동매매 시스템을 안전 우선 순서로 구현한다. 1차 제품은 국내 개별주식 현물의 종목 단위 판단·주문이며, 개발·검증과 실전 운용 환경을 분리한다.
 
-**현재 단계: P1 안전 코어 구축** — P0 기반(config·DB·로깅·유틸·엔트리포인트) 완료. 다음 목표는 Data Quality Guard, Order State Machine, Execution Reconciler, AI Decision Validator, Fallback Rule Engine, Risk Guard·Kill Switch·Live Gate 구현이다.
+**현재 단계: P1 안전 코어 완료 / P2 데이터·브로커 통합 준비** — P1 REWORK 결함을 수정하고 회귀·CLI·마이그레이션 검증을 완료했다. 다음 목표는 공식 KIS 어댑터, KRX·DART 수집, Universe Builder와 실제 운영 프로세스 통합이다.
 
 ## 변경 파일
 
@@ -103,6 +103,15 @@ v2, 개별주식 매매 추가문서, 런타임 환경 설계, 공식 KIS Open A
 - 개별주식선물 직접 매매에는 별도 Futures OMS, 증거금, 만기·롤오버, 레버리지, 청산, 파생계좌 대조가 필요하며 현재 범위에서 제외한다.
 - Data Quality Guard, AI Decision Validator, Risk Guard, OMS, Reconciler, Kill Switch, Live Gate가 완성되기 전에는 실계좌 연결을 금지한다.
 - 로컬 `.env`의 OpenRouter 자격 증명으로는 실제 Qwen 호출 성공을 확인하지 못했다. 현재 검증은 API 호출 없는 스키마·파일·Git·승인·런처 회귀 테스트까지이며, 유효한 키를 사용한 structured output 실호출은 남아 있다.
+
+## P1 REWORK 완료 Handoff (2026-06-13)
+
+- 현재 목표: P1 Safety Core의 fail-open 경로와 정본 계약 불일치를 제거하고 P2 진입 기준을 복구한다.
+- 변경 파일: `backend/config.py`, `backend/main.py`, `backend/run_trading_day.py`, `backend/ai/validator.py`, `backend/execution/`, `backend/risk/`, `backend/db/models/trade.py`, `db/`, `.env.example`, `requirements.txt`, 관련 테스트.
+- 검증 결과: 전체 pytest `334 passed`; `backend/main.py --selfcheck` PASS; dry-run은 `NO_TRADE` JSON과 `broker_submission=false` 생성; 자격증명 없는 `live_auto` 차단; 자격증명과 live 승인 설정이 있어도 broker adapter가 없으면 차단; 빈 SQLite DB Alembic upgrade가 revision `002_order_intent_idempotency`까지 성공.
+- 주요 수정: CLI mode singleton 변조 제거, 필수 guard import 실패 시 시작 중단, AI Validator를 정본 JSON Schema 필드와 enum에 통일, `jsonschema`·Alembic 필수화, P1 gate chain을 거래일 계획 경로에 연결, broker 미설정 reconciliation fail-closed, live_auto 명시 정책 승인 추가, 주문 intent DB unique 제약과 재시작 멱등성 추가, 문서 기준 리스크 기본값·환경 키 통일, 중복 `backend/db/models.py` 제거.
+- 다음 단계: 공식 KIS broker adapter를 별도 P2 작업으로 구현하고 가상계좌 reconciliation을 통과시키기 전까지 `kis_virtual`·`live_*` 실행을 허용하지 않는다.
+- 남은 위험: 현재 runner는 안전 검증과 주문 계획까지만 수행하며 실제 broker 주문 전송은 구현하지 않았다. 운영자 승인 REST, KIS REST/WebSocket, KRX·DART 데이터 수집, 장중 worker와 복구 프로세스는 P2 이후 범위다.
 
 ## P0 기반 완료 (2026-06-13)
 

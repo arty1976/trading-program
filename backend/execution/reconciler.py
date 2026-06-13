@@ -60,7 +60,7 @@ class ExecutionReconciler:
     
     def __init__(self, broker_adapter: BrokerAdapterProtocol | None = None):
         self.broker_adapter = broker_adapter
-        self._halt_trading = False
+        self._halt_trading = broker_adapter is None
         self._last_result: ReconciliationResult | None = None
 
     @property
@@ -82,8 +82,7 @@ class ExecutionReconciler:
     async def fetch_broker_positions(self) -> list[BrokerPosition]:
         """Fetch positions from the broker adapter."""
         if not self.broker_adapter:
-            logger.warning("No broker adapter configured. Returning empty broker positions.")
-            return []
+            raise APIConnectionError("No broker adapter configured for reconciliation")
         
         try:
             raw_positions = await self.broker_adapter.get_positions()
@@ -95,8 +94,7 @@ class ExecutionReconciler:
     async def fetch_broker_orders(self) -> list[BrokerOrderState]:
         """Fetch open/recent orders from the broker adapter."""
         if not self.broker_adapter:
-            logger.warning("No broker adapter configured. Returning empty broker orders.")
-            return []
+            raise APIConnectionError("No broker adapter configured for reconciliation")
             
         try:
             raw_orders = await self.broker_adapter.get_open_orders()
@@ -251,8 +249,12 @@ class ExecutionReconciler:
         
         return self._last_result
 
-    async def run_periodic_reconciliation(self, interval_seconds: int = 60) -> None:
+    async def run_periodic_reconciliation(self, interval_seconds: int | None = None) -> None:
         """Runs reconciliation periodically."""
+        if interval_seconds is None:
+            from backend.config import get_settings
+
+            interval_seconds = get_settings().RECONCILIATION_INTERVAL_SECONDS
         logger.info(f"Starting periodic reconciliation every {interval_seconds} seconds.")
         while True:
             try:

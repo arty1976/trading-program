@@ -55,7 +55,7 @@ async def async_session():
 
 
 def test_ensure_trading_allowed_not_halted():
-    reconciler = ExecutionReconciler()
+    reconciler = ExecutionReconciler(broker_adapter=MockBrokerAdapter())
     reconciler.ensure_trading_allowed()
     assert reconciler.is_halted is False
 
@@ -193,15 +193,15 @@ async def test_reconcile_db_error_fail_closed(async_session):
 @pytest.mark.asyncio
 async def test_fetch_broker_positions_no_adapter():
     reconciler = ExecutionReconciler(broker_adapter=None)
-    positions = await reconciler.fetch_broker_positions()
-    assert positions == []
+    with pytest.raises(Exception, match="No broker adapter"):
+        await reconciler.fetch_broker_positions()
 
 
 @pytest.mark.asyncio
 async def test_fetch_broker_orders_no_adapter():
     reconciler = ExecutionReconciler(broker_adapter=None)
-    orders = await reconciler.fetch_broker_orders()
-    assert orders == []
+    with pytest.raises(Exception, match="No broker adapter"):
+        await reconciler.fetch_broker_orders()
 
 
 @pytest.mark.asyncio

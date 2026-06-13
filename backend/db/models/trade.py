@@ -20,7 +20,9 @@ class AIDecision(Base):
 class Order(Base):
     __tablename__ = "orders"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    order_intent_id: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    order_intent_id: Mapped[str] = mapped_column(
+        String(50), unique=True, nullable=False, index=True
+    )
     client_order_id: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     symbol: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
     decision: Mapped[str] = mapped_column(String(10), nullable=False)

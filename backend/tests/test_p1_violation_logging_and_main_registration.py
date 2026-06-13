@@ -102,19 +102,15 @@ class TestInitGuards:
         assert isinstance(guard_registry.live_gate, OperatorApprovalGate)
 
     @pytest.mark.asyncio
-    async def test_init_guards_import_error_skips(self):
+    async def test_init_guards_import_error_fails_closed(self):
         with patch.dict(sys.modules, {
             'backend.risk.guard': None,
             'backend.ai.validator': None,
             'backend.risk.kill_switch': None,
             'backend.risk.live_gate': None,
         }):
-            await _init_guards()
-            
-        assert guard_registry.risk_guard is None
-        assert guard_registry.ai_validator is None
-        assert guard_registry.kill_switch is None
-        assert guard_registry.live_gate is None
+            with pytest.raises(RuntimeError, match="Required guard initialization failed"):
+                await _init_guards()
 
     @pytest.mark.asyncio
     async def test_init_guards_runtime_error_raises_and_logs(self):
@@ -122,7 +118,7 @@ class TestInitGuards:
         
         with patch.object(RiskGuard, '__init__', side_effect=RuntimeError("Initialization failed")):
             with patch("backend.main.log_safety_violation") as mock_log_violation:
-                with pytest.raises(RuntimeError, match="Initialization failed"):
+                with pytest.raises(RuntimeError, match="Required guard initialization failed: RiskGuard"):
                     await _init_guards()
                     
                 mock_log_violation.assert_called_once_with(

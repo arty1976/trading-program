@@ -11,3 +11,5 @@ pytest-asyncio
 holidays
 pydantic-settings
 aiosqlite
+alembic>=1.13,<2
+jsonschema>=4.23,<5

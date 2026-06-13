@@ -31,3 +31,6 @@ def test_migration_infrastructure_files_exist():
     assert (root_dir / "db" / "env.py").exists(), "env.py missing"
     assert (root_dir / "db" / "script.py.mako").exists(), "script.py.mako missing"
     assert (root_dir / "db" / "versions").is_dir(), "versions directory missing"
+    assert (
+        root_dir / "db" / "versions" / "002_order_intent_idempotency.py"
+    ).exists(), "persistent idempotency migration missing"

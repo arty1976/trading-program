@@ -19,7 +19,7 @@ class TestRiskGuard:
 
     def test_check_sector_theme_weight(self, mock_settings):
         guard = RiskGuard(settings=mock_settings)
-        # Default MAX_SECTOR_WEIGHT and MAX_THEME_WEIGHT are 0.30
+        # Default MAX_SECTOR_WEIGHT is 0.30 and MAX_THEME_WEIGHT is 0.35
         assert guard.check_sector_theme_weight("sector", "IT", 0.20).passed is True
         assert guard.check_sector_theme_weight("sector", "IT", 0.40).passed is False
         assert guard.check_sector_theme_weight("theme", "AI", 0.20).passed is True
@@ -34,9 +34,9 @@ class TestRiskGuard:
 
     def test_check_monthly_loss(self, mock_settings):
         guard = RiskGuard(settings=mock_settings)
-        # Default MAX_MONTHLY_LOSS is -0.10
+        # Default MAX_MONTHLY_LOSS is -0.06
         assert guard.check_monthly_loss(-0.05).passed is True
-        assert guard.check_monthly_loss(-0.10).passed is False
+        assert guard.check_monthly_loss(-0.06).passed is False
         assert guard.check_monthly_loss(-0.15).passed is False
 
     def test_check_liquidity(self, mock_settings):
@@ -48,9 +48,9 @@ class TestRiskGuard:
 
     def test_check_cash_ratio(self, mock_settings):
         guard = RiskGuard(settings=mock_settings)
-        # Default MIN_CASH_RATIO is 0.05
+        # Default MIN_CASH_RATIO is 0.10
         assert guard.check_cash_ratio(0.10).passed is True
-        assert guard.check_cash_ratio(0.05).passed is True
+        assert guard.check_cash_ratio(0.05).passed is False
         assert guard.check_cash_ratio(0.01).passed is False
 
     def test_check_open_positions(self, mock_settings):
@@ -60,6 +60,13 @@ class TestRiskGuard:
         assert guard.check_open_positions(9).passed is True
         assert guard.check_open_positions(10).passed is False
         assert guard.check_open_positions(15).passed is False
+
+    def test_order_value_and_daily_trade_limits(self, mock_settings):
+        guard = RiskGuard(settings=mock_settings)
+        assert guard.check_order_value(1_000_000).passed is True
+        assert guard.check_order_value(3_000_000).passed is False
+        assert guard.check_daily_trade_count(29).passed is True
+        assert guard.check_daily_trade_count(30).passed is False
 
     def test_validate_pre_trade_pass(self, mock_settings):
         guard = RiskGuard(settings=mock_settings)

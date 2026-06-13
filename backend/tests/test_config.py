@@ -1,6 +1,7 @@
 import pytest
 import os
-from backend.config import Settings, get_settings
+import backend.config as config_module
+from backend.config import Settings, get_settings, get_settings_for_mode
 
 ENV_VARS = [
     "TRADING_MODE", "KIS_ENV", "KIS_APP_KEY", "KIS_APP_SECRET", 
@@ -51,3 +52,9 @@ def test_get_settings_singleton():
     s2 = get_settings()
     assert s1 is s2
     assert isinstance(s1, Settings)
+
+
+def test_get_settings_for_mode_revalidates_matrix(monkeypatch):
+    monkeypatch.setattr(config_module, "settings", Settings(_env_file=None))
+    with pytest.raises(ValueError, match="strictly requires"):
+        get_settings_for_mode("live_auto")

@@ -21,6 +21,12 @@ class ApprovalRejectedError(TradingSystemError):
     pass
 
 
+class LiveAutoDisabledError(TradingSystemError):
+    """Raised when live_auto has not been explicitly enabled by policy."""
+
+    pass
+
+
 class OperatorApprovalGate:
     def __init__(self, timeout_seconds: float = 300.0, settings: Settings | None = None):
         self.settings = settings or get_settings()
@@ -33,8 +39,14 @@ class OperatorApprovalGate:
         Raises ApprovalTimeoutError or ApprovalRejectedError if not approved.
         Auto-approves for all other modes.
         """
+        if self.settings.TRADING_MODE == "live_auto":
+            if not self.settings.LIVE_AUTO_ENABLED:
+                raise LiveAutoDisabledError(
+                    "live_auto is disabled; explicit LIVE_AUTO_ENABLED approval is required"
+                )
+            return
+
         if self.settings.TRADING_MODE != "live_approval":
-            # Auto-approve for other modes (dry_run, paper_trading, kis_virtual, live_auto)
             return
 
         logger.info(f"🛑 OPERATOR APPROVAL REQUIRED for {order_intent_id}: {order_details}")

@@ -26,6 +26,9 @@ class GuardRegistry:
         self.ai_validator: Any | None = None
         self.kill_switch: Any | None = None
         self.live_gate: Any | None = None
+        self.data_quality_guard: Any | None = None
+        self.order_state_machine: Any | None = None
+        self.reconciler: Any | None = None
 
 
 guard_registry = GuardRegistry()
@@ -44,81 +47,43 @@ async def init_db() -> None:
     try:
         from backend.db import init_db as _init_db
         await _init_db()
-    except ImportError:
-        logger.warning("backend.db.init_db not found. Skipping DB initialization.")
+    except ImportError as e:
+        logger.critical("Required database initialization module is unavailable.")
+        raise RuntimeError("Required database initialization module is unavailable") from e
     except Exception as e:
         logger.error(f"Database initialization failed: {e}")
         raise
 
 
-async def _init_guards() -> None:
+async def _init_guards(settings: Any | None = None) -> None:
     """Initialize P1 Safety Guards (Risk Guard, AI Validator, Kill Switch, Live Gate) and register them."""
     logger.info("Initializing P1 Safety Guards...")
     
-    # Initialize Risk Guard
-    try:
-        from backend.risk.guard import RiskGuard
-        guard_registry.risk_guard = RiskGuard()
-        logger.info("Risk Guard initialized and registered successfully.")
-    except ImportError:
-        logger.warning("backend.risk.guard not found. Risk Guard initialization skipped.")
-    except Exception as e:
-        log_safety_violation(
-            violation_type="GUARD_INIT_FAILURE",
-            severity="CRITICAL",
-            details={"guard": "RiskGuard", "error": str(e)}
-        )
-        logger.error(f"Failed to initialize Risk Guard: {e}")
-        raise
+    settings = settings or get_settings()
+    required_guards = (
+        ("RiskGuard", "backend.risk.guard", "RiskGuard", "risk_guard", {"settings": settings}),
+        ("AIDecisionValidator", "backend.ai.validator", "AIDecisionValidator", "ai_validator", {}),
+        ("KillSwitch", "backend.risk.kill_switch", "KillSwitch", "kill_switch", {"settings": settings}),
+        ("OperatorApprovalGate", "backend.risk.live_gate", "OperatorApprovalGate", "live_gate", {"settings": settings}),
+        ("DataQualityGuard", "backend.data.quality_guard", "DataQualityGuard", "data_quality_guard", {}),
+        ("OrderStateMachine", "backend.execution.order_state_machine", "OrderStateMachine", "order_state_machine", {}),
+        ("ExecutionReconciler", "backend.execution.reconciler", "ExecutionReconciler", "reconciler", {}),
+    )
 
-    # Initialize AI Decision Validator
-    try:
-        from backend.ai.validator import AIDecisionValidator
-        guard_registry.ai_validator = AIDecisionValidator()
-        logger.info("AI Decision Validator initialized and registered successfully.")
-    except ImportError:
-        logger.warning("backend.ai.validator not found. AI Validator initialization skipped.")
-    except Exception as e:
-        log_safety_violation(
-            violation_type="GUARD_INIT_FAILURE",
-            severity="CRITICAL",
-            details={"guard": "AIDecisionValidator", "error": str(e)}
-        )
-        logger.error(f"Failed to initialize AI Decision Validator: {e}")
-        raise
-
-    # Initialize Kill Switch
-    try:
-        from backend.risk.kill_switch import KillSwitch
-        guard_registry.kill_switch = KillSwitch()
-        logger.info("Kill Switch initialized and registered successfully.")
-    except ImportError:
-        logger.warning("backend.risk.kill_switch not found. Kill Switch initialization skipped.")
-    except Exception as e:
-        log_safety_violation(
-            violation_type="GUARD_INIT_FAILURE",
-            severity="CRITICAL",
-            details={"guard": "KillSwitch", "error": str(e)}
-        )
-        logger.error(f"Failed to initialize Kill Switch: {e}")
-        raise
-
-    # Initialize Live Gate
-    try:
-        from backend.risk.live_gate import OperatorApprovalGate
-        guard_registry.live_gate = OperatorApprovalGate()
-        logger.info("Operator Approval Gate initialized and registered successfully.")
-    except ImportError:
-        logger.warning("backend.risk.live_gate not found. Live Gate initialization skipped.")
-    except Exception as e:
-        log_safety_violation(
-            violation_type="GUARD_INIT_FAILURE",
-            severity="CRITICAL",
-            details={"guard": "OperatorApprovalGate", "error": str(e)}
-        )
-        logger.error(f"Failed to initialize Operator Approval Gate: {e}")
-        raise
-
+    for guard_name, module_name, class_name, registry_name, kwargs in required_guards:
+        try:
+            module = __import__(module_name, fromlist=[class_name])
+            guard_class = getattr(module, class_name)
+            setattr(guard_registry, registry_name, guard_class(**kwargs))
+            logger.info(f"{guard_name} initialized and registered successfully.")
+        except Exception as e:
+            log_safety_violation(
+                violation_type="GUARD_INIT_FAILURE",
+                severity="CRITICAL",
+                details={"guard": guard_name, "error": str(e)},
+            )
+            logger.critical(f"Failed to initialize required guard {guard_name}: {e}")
+            raise RuntimeError(f"Required guard initialization failed: {guard_name}") from e
 
 async def async_main() -> None:
     args = parse_args()
@@ -135,7 +100,7 @@ async def async_main() -> None:
         raise
 
     await init_db()
-    await _init_guards()
+    await _init_guards(settings)
     
     if args.selfcheck:
         logger.info("Running self-check...")
@@ -143,8 +108,9 @@ async def async_main() -> None:
             from backend.db import test_connection
             await test_connection()
             logger.info("DB Connection: OK")
-        except ImportError:
-            logger.warning("backend.db.test_connection not found. Skipping DB connection test.")
+        except ImportError as e:
+            logger.critical("Required database connection test is unavailable.")
+            raise RuntimeError("Required database connection test is unavailable") from e
         except Exception as e:
             logger.error(f"DB Connection: FAILED - {e}")
             raise
@@ -160,7 +126,11 @@ async def async_main() -> None:
     else:
         target_date = datetime.now(ZoneInfo("Asia/Seoul"))
         
-    await run_trading_day(target_date=target_date)
+    await run_trading_day(
+        target_date=target_date,
+        settings=settings,
+        guard_registry=guard_registry,
+    )
 
 
 def main() -> None:

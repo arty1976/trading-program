@@ -99,6 +99,22 @@ class RiskGuard:
             return RiskCheckResult(passed=False, rule_name="open_positions", message=msg)
         return RiskCheckResult(passed=True, rule_name="open_positions")
 
+    def check_order_value(self, order_value: float) -> RiskCheckResult:
+        max_value = self.settings.MAX_SINGLE_ORDER_VALUE_KRW
+        if order_value <= 0 or order_value > max_value:
+            msg = f"Order value {order_value:.0f} is outside the allowed range (0, {max_value:.0f}]"
+            logger.warning(msg)
+            return RiskCheckResult(passed=False, rule_name="order_value", message=msg)
+        return RiskCheckResult(passed=True, rule_name="order_value")
+
+    def check_daily_trade_count(self, current_daily_trades: int) -> RiskCheckResult:
+        max_trades = self.settings.MAX_DAILY_TRADES
+        if current_daily_trades >= max_trades:
+            msg = f"Daily trade count {current_daily_trades} reaches or exceeds max {max_trades}"
+            logger.warning(msg)
+            return RiskCheckResult(passed=False, rule_name="daily_trade_count", message=msg)
+        return RiskCheckResult(passed=True, rule_name="daily_trade_count")
+
     def validate_pre_trade(
         self,
         symbol: str,
@@ -113,6 +129,7 @@ class RiskGuard:
         avg_daily_value_20d: float,
         current_cash_ratio: float,
         current_open_positions: int = 0,
+        current_daily_trades: int = 0,
     ) -> None:
         """
         Runs all pre-trade risk checks. Raises RiskLimitExceededError on first failure.
@@ -122,8 +139,10 @@ class RiskGuard:
             self.check_daily_loss(daily_pnl_pct),
             self.check_monthly_loss(monthly_pnl_pct),
             self.check_liquidity(order_value, avg_daily_value_20d),
+            self.check_order_value(order_value),
             self.check_cash_ratio(current_cash_ratio),
             self.check_open_positions(current_open_positions),
+            self.check_daily_trade_count(current_daily_trades),
         ]
 
         if sector_name and proposed_sector_weight is not None:

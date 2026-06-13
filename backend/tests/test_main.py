@@ -1,6 +1,7 @@
 import pytest
 import sys
 import argparse
+import asyncio
 from unittest.mock import patch, MagicMock, AsyncMock
 
 def test_parse_args_default():
@@ -35,8 +36,8 @@ async def test_init_db_success():
 async def test_init_db_import_error():
     from backend.main import init_db
     with patch.dict(sys.modules, {'backend.db': None}):
-        # Should not raise, just log warning
-        await init_db()
+        with pytest.raises(RuntimeError, match="Required database initialization"):
+            await init_db()
 
 @pytest.mark.asyncio
 async def test_init_db_runtime_error():
@@ -116,20 +117,23 @@ async def test_async_main_run_trading_day_no_date():
 
 def test_main_success():
     from backend.main import main
-    with patch('asyncio.run') as mock_run:
+    with patch('backend.main.async_main', new=MagicMock(return_value="async-main")), \
+         patch('asyncio.run') as mock_run:
         main()
-        mock_run.assert_called_once()
+        mock_run.assert_called_once_with("async-main", loop_factory=asyncio.SelectorEventLoop)
 
 def test_main_keyboard_interrupt():
     from backend.main import main
-    with patch('asyncio.run', side_effect=KeyboardInterrupt):
+    with patch('backend.main.async_main', new=MagicMock(return_value="async-main")), \
+         patch('asyncio.run', side_effect=KeyboardInterrupt):
         with pytest.raises(SystemExit) as exc:
             main()
         assert exc.value.code == 0
 
 def test_main_exception():
     from backend.main import main
-    with patch('asyncio.run', side_effect=Exception("Fatal")):
+    with patch('backend.main.async_main', new=MagicMock(return_value="async-main")), \
+         patch('asyncio.run', side_effect=Exception("Fatal")):
         with pytest.raises(SystemExit) as exc:
             main()
         assert exc.value.code == 1

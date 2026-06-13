@@ -1,4 +1,12 @@
 import pytest
+import pytest_asyncio
+from contextlib import asynccontextmanager
+from unittest.mock import patch
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
+
+from backend.db.base import Base
 from backend.execution.order_state_machine import (
     OrderStateMachine,
     OrderStatus,
@@ -12,6 +20,35 @@ from backend.execution.order_state_machine import (
 def osm():
     """Fixture to provide a fresh OrderStateMachine instance."""
     return OrderStateMachine()
+
+
+@pytest_asyncio.fixture
+async def persistent_session():
+    engine = create_async_engine(
+        "sqlite+aiosqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    session_factory = async_sessionmaker(
+        engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+    )
+
+    @asynccontextmanager
+    async def get_session():
+        async with session_factory() as session:
+            try:
+                yield session
+                await session.commit()
+            except Exception:
+                await session.rollback()
+                raise
+
+    yield get_session
+    await engine.dispose()
 
 
 def test_create_order_success(osm):
@@ -47,22 +84,27 @@ def test_idempotency_by_client_order_id(osm):
     assert rec1 is rec2
 
 
-def test_idempotency_rejects_duplicate_active_intent(osm):
-    """Test that creating a new order for an active intent raises OrderStateError."""
+def test_client_order_id_cannot_be_rebound(osm):
     osm.create_order(order_intent_id="intent-1", symbol="005930", client_order_id="c-1")
-    with pytest.raises(OrderStateError, match="Active order .* already exists for intent"):
+    with pytest.raises(OrderStateError, match="different order"):
+        osm.create_order(order_intent_id="intent-2", symbol="000660", client_order_id="c-1")
+
+
+def test_idempotency_rejects_duplicate_intent(osm):
+    """An immutable intent ID can map to only one client order."""
+    osm.create_order(order_intent_id="intent-1", symbol="005930", client_order_id="c-1")
+    with pytest.raises(OrderStateError, match="already exists for intent"):
         osm.create_order(order_intent_id="intent-1", symbol="005930", client_order_id="c-2")
 
 
-def test_idempotency_allows_new_order_after_terminal(osm):
-    """Test that a new order can be created for an intent if previous order is terminal."""
+def test_idempotency_survives_terminal_state(osm):
+    """Terminal state does not release the immutable intent ID."""
     osm.create_order(order_intent_id="intent-1", symbol="005930", client_order_id="c-1")
     osm.transition("c-1", OrderStatus.SUBMITTED)
     osm.transition("c-1", OrderStatus.FILLED)
     
-    rec2 = osm.create_order(order_intent_id="intent-1", symbol="005930", client_order_id="c-2")
-    assert rec2.client_order_id == "c-2"
-    assert rec2.status == OrderStatus.PENDING
+    with pytest.raises(OrderStateError, match="already exists for intent"):
+        osm.create_order(order_intent_id="intent-1", symbol="005930", client_order_id="c-2")
 
 
 def test_valid_transition_pending_to_submitted(osm):
@@ -127,12 +169,9 @@ def test_get_order(osm):
 def test_get_orders_by_intent(osm):
     """Test retrieving all orders associated with a specific order_intent_id."""
     osm.create_order(order_intent_id="i-1", symbol="005930", client_order_id="c-1")
-    osm.transition("c-1", OrderStatus.REJECTED)
-    osm.create_order(order_intent_id="i-1", symbol="005930", client_order_id="c-2")
-    
     orders = osm.get_orders_by_intent("i-1")
-    assert len(orders) == 2
-    assert {o.client_order_id for o in orders} == {"c-1", "c-2"}
+    assert len(orders) == 1
+    assert orders[0].client_order_id == "c-1"
 
 
 def test_get_active_orders(osm):
@@ -145,3 +184,35 @@ def test_get_active_orders(osm):
     active = osm.get_active_orders()
     assert len(active) == 1
     assert active[0].client_order_id == "c-1"
+
+
+@pytest.mark.asyncio
+async def test_persistent_idempotency_survives_restart(persistent_session):
+    first_machine = OrderStateMachine()
+    with patch("backend.db.session.get_session", persistent_session):
+        first = await first_machine.create_order_persistent(
+            order_intent_id="persistent-intent",
+            client_order_id="persistent-client",
+            symbol="005930",
+            quantity=1,
+            price=70_000,
+        )
+
+        restarted_machine = OrderStateMachine()
+        same = await restarted_machine.create_order_persistent(
+            order_intent_id="persistent-intent",
+            client_order_id="persistent-client",
+            symbol="005930",
+            quantity=1,
+            price=70_000,
+        )
+        assert same.client_order_id == first.client_order_id
+
+        with pytest.raises(OrderStateError, match="already has client order"):
+            await restarted_machine.create_order_persistent(
+                order_intent_id="persistent-intent",
+                client_order_id="different-client",
+                symbol="005930",
+                quantity=1,
+                price=70_000,
+            )

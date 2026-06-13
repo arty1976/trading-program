@@ -38,10 +38,8 @@ async def test_init_guards_import_error():
         "backend.risk.guard": None,
         "backend.ai.validator": None
     }):
-        await _init_guards()
-        
-    assert guard_registry.risk_guard is None
-    assert guard_registry.ai_validator is None
+        with pytest.raises(RuntimeError, match="Required guard initialization failed"):
+            await _init_guards()
 
 
 @pytest.mark.asyncio
@@ -51,7 +49,7 @@ async def test_init_guards_generic_exception_risk_guard():
     
     with patch.dict(sys.modules, {"backend.risk.guard": mock_risk_mod}):
         with patch("backend.main.log_safety_violation") as mock_log:
-            with pytest.raises(RuntimeError, match="RiskGuard init failed"):
+            with pytest.raises(RuntimeError, match="Required guard initialization failed: RiskGuard"):
                 await _init_guards()
                 
             mock_log.assert_called_once_with(
@@ -74,7 +72,7 @@ async def test_init_guards_generic_exception_ai_validator():
         "backend.ai.validator": mock_ai_mod
     }):
         with patch("backend.main.log_safety_violation") as mock_log:
-            with pytest.raises(ValueError, match="AI Validator init failed"):
+            with pytest.raises(RuntimeError, match="Required guard initialization failed: AIDecisionValidator"):
                 await _init_guards()
                 
             mock_log.assert_called_once_with(

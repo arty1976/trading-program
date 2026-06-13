@@ -12,6 +12,8 @@ from zoneinfo import ZoneInfo
 from typing import Any
 
 from pydantic import BaseModel, Field, ConfigDict
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from backend.logging_utils import get_logger
 from backend.utils.exceptions import OrderExecutionError
@@ -117,26 +119,29 @@ class OrderStateMachine:
         
         Enforces idempotency:
         1. If the exact `client_order_id` already exists, returns the existing record.
-        2. If an active (non-terminal) order already exists for the `order_intent_id`,
-           raises an OrderStateError to prevent duplicate concurrent executions.
+        2. If any order already exists for the `order_intent_id`, raises an
+           OrderStateError. A new decision must use a new immutable intent ID.
         """
         if client_order_id is None:
             client_order_id = str(uuid.uuid4())
             
         # 1. Idempotent creation by client_order_id
         if client_order_id in self._orders_by_client_id:
+            existing = self._orders_by_client_id[client_order_id]
+            if existing.order_intent_id != order_intent_id or existing.symbol != symbol:
+                raise OrderStateError(
+                    f"client_order_id {client_order_id} is already bound to a different order"
+                )
             logger.info(f"Idempotent create: client_order_id {client_order_id} already exists.")
-            return self._orders_by_client_id[client_order_id]
+            return existing
             
-        # 2. Check for active orders under the same intent
+        # 2. Persistently reserve each intent ID for one broker submission.
         if order_intent_id in self._intent_to_client_ids:
-            for existing_cid in self._intent_to_client_ids[order_intent_id]:
-                existing_order = self._orders_by_client_id[existing_cid]
-                if existing_order.status not in TERMINAL_STATES:
-                    raise OrderStateError(
-                        f"Active order {existing_cid} (status={existing_order.status}) already exists "
-                        f"for intent {order_intent_id}. Cannot create a new order while active."
-                    )
+            existing_cid = self._intent_to_client_ids[order_intent_id][0]
+            raise OrderStateError(
+                f"Order {existing_cid} already exists for intent {order_intent_id}. "
+                "A new decision must use a new order_intent_id."
+            )
                     
         now = datetime.now(ZoneInfo("Asia/Seoul"))
         record = OrderRecord(
@@ -220,3 +225,77 @@ class OrderStateMachine:
             record for record in self._orders_by_client_id.values()
             if record.status not in TERMINAL_STATES
         ]
+
+    async def create_order_persistent(
+        self,
+        order_intent_id: str,
+        symbol: str,
+        client_order_id: str | None = None,
+        decision: str = "BUY",
+        quantity: int = 0,
+        price: float = 0.0,
+    ) -> OrderRecord:
+        """Create an order with database-enforced idempotency across restarts."""
+        from backend.db.models import Order
+        from backend.db.session import get_session
+
+        client_order_id = client_order_id or str(uuid.uuid4())
+        async with get_session() as session:
+            existing_client = await session.scalar(
+                select(Order).where(Order.client_order_id == client_order_id)
+            )
+            if existing_client is not None:
+                if (
+                    existing_client.order_intent_id != order_intent_id
+                    or existing_client.symbol != symbol
+                ):
+                    raise OrderStateError(
+                        f"client_order_id {client_order_id} is already bound to a different order"
+                    )
+                return self._remember_db_order(existing_client)
+
+            existing_intent = await session.scalar(
+                select(Order).where(Order.order_intent_id == order_intent_id)
+            )
+            if existing_intent is not None:
+                raise OrderStateError(
+                    f"Order intent {order_intent_id} already has client order "
+                    f"{existing_intent.client_order_id}"
+                )
+
+            db_order = Order(
+                order_intent_id=order_intent_id,
+                client_order_id=client_order_id,
+                symbol=symbol,
+                decision=decision,
+                quantity=quantity,
+                price=price,
+                status=OrderStatus.PENDING.value,
+            )
+            session.add(db_order)
+            try:
+                await session.flush()
+            except IntegrityError as e:
+                raise OrderStateError(
+                    f"Duplicate persistent order identifier for intent {order_intent_id}"
+                ) from e
+            return self._remember_db_order(db_order)
+
+    def _remember_db_order(self, db_order: Any) -> OrderRecord:
+        record = OrderRecord(
+            order_intent_id=db_order.order_intent_id,
+            client_order_id=db_order.client_order_id,
+            symbol=db_order.symbol,
+            decision=db_order.decision,
+            quantity=db_order.quantity,
+            price=float(db_order.price),
+            status=OrderStatus(db_order.status),
+            broker_order_id=db_order.broker_order_id,
+            created_at=db_order.created_at or datetime.now(ZoneInfo("Asia/Seoul")),
+            updated_at=db_order.updated_at or datetime.now(ZoneInfo("Asia/Seoul")),
+        )
+        self._orders_by_client_id[record.client_order_id] = record
+        client_ids = self._intent_to_client_ids.setdefault(record.order_intent_id, [])
+        if record.client_order_id not in client_ids:
+            client_ids.append(record.client_order_id)
+        return record

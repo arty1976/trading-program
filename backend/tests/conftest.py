@@ -14,7 +14,8 @@ def mock_settings(monkeypatch):
         "LOG_LEVEL", "TZ", "MAX_SECTOR_WEIGHT", "MAX_THEME_WEIGHT",
         "MAX_MONTHLY_LOSS", "MAX_LIQUIDITY_PARTICIPATION_RATE",
         "MIN_CASH_RATIO", "MAX_OPEN_POSITIONS", "MAX_PORTFOLIO_DRAWDOWN",
-        "KILL_SWITCH_ENABLED", "EMERGENCY_STOP_ENABLED"
+        "KILL_SWITCH_ENABLED", "EMERGENCY_STOP_ENABLED",
+        "LIVE_AUTO_ENABLED", "RECONCILIATION_INTERVAL_SECONDS"
     ]
     for var in env_vars:
         monkeypatch.delenv(var, raising=False)

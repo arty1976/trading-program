@@ -215,12 +215,12 @@ async def test_run_periodic_reconciliation_handles_errors(reconciler):
 @pytest.mark.asyncio
 async def test_fetch_broker_positions_no_adapter():
     reconciler = ExecutionReconciler(broker_adapter=None)
-    positions = await reconciler.fetch_broker_positions()
-    assert positions == []
+    with pytest.raises(Exception, match="No broker adapter"):
+        await reconciler.fetch_broker_positions()
 
 
 @pytest.mark.asyncio
 async def test_fetch_broker_orders_no_adapter():
     reconciler = ExecutionReconciler(broker_adapter=None)
-    orders = await reconciler.fetch_broker_orders()
-    assert orders == []
+    with pytest.raises(Exception, match="No broker adapter"):
+        await reconciler.fetch_broker_orders()

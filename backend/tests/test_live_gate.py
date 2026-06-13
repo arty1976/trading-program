@@ -1,6 +1,11 @@
 import pytest
 import asyncio
-from backend.risk.live_gate import OperatorApprovalGate, ApprovalTimeoutError, ApprovalRejectedError
+from backend.risk.live_gate import (
+    ApprovalRejectedError,
+    ApprovalTimeoutError,
+    LiveAutoDisabledError,
+    OperatorApprovalGate,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -43,4 +48,11 @@ class TestOperatorApprovalGate:
         monkeypatch.setattr(gate.settings, "TRADING_MODE", "live_approval")
         
         with pytest.raises(ApprovalTimeoutError):
+            await gate.request_approval("intent-1", {"symbol": "005930"})
+
+    async def test_live_auto_requires_explicit_policy_enablement(self, mock_settings, monkeypatch):
+        monkeypatch.setattr(mock_settings, "TRADING_MODE", "live_auto")
+        monkeypatch.setattr(mock_settings, "LIVE_AUTO_ENABLED", False)
+        gate = OperatorApprovalGate(settings=mock_settings)
+        with pytest.raises(LiveAutoDisabledError):
             await gate.request_approval("intent-1", {"symbol": "005930"})
