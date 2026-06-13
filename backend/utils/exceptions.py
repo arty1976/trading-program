@@ -11,13 +11,13 @@ class DataQualityError(TradingSystemError):
     pass
 
 class BrokerAPIError(TradingSystemError):
-    """Raised when there is an error communicating with the broker API."""
+    """Raised when an external broker API call fails."""
     pass
 
 class RiskLimitExceededError(TradingSystemError):
-    """Raised when a risk limit is exceeded."""
+    """Raised when a risk limit is breached."""
     pass
 
 class OrderValidationError(TradingSystemError):
-    """Raised when an order fails validation."""
+    """Raised when an order fails validation checks."""
     pass

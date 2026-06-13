@@ -1,63 +1,64 @@
 import asyncio
-import logging
-from datetime import date
 
-from backend.logging.logger import get_logger
-from backend.utils.datetime_utils import now_kst, is_trading_day
 from backend.config import get_settings
+from backend.logging import get_logger
+from backend.utils.datetime_utils import now_kst, is_trading_day
 
-logger = get_logger("run_trading_day")
-
-
-async def pre_market_phase(target_date: date) -> None:
-    """Pre-market phase: Data fetching, AI decision making, portfolio rebalancing."""
-    logger.info(f"[{target_date}] Starting Pre-Market Phase...")
-    # Placeholder for P1+ components
-    # await fetch_market_data()
-    # await run_ai_decisions()
-    logger.info(f"[{target_date}] Pre-Market Phase completed.")
+logger = get_logger(__name__)
 
 
-async def market_hours_phase(target_date: date) -> None:
-    """Market-hours phase: Order execution, monitoring, risk management."""
-    logger.info(f"[{target_date}] Starting Market-Hours Phase...")
-    # Placeholder for P1+ components
-    # while is_market_open():
-    #     await monitor_positions()
-    #     await execute_orders()
-    #     await asyncio.sleep(60)
-    logger.info(f"[{target_date}] Market-Hours Phase completed.")
+async def pre_market_phase() -> None:
+    """
+    Pre-market phase: Data fetching, universe selection, AI analysis.
+    Placeholder for P1+ components.
+    """
+    logger.info("=== PRE-MARKET PHASE START ===")
+    # TODO: Fetch daily prices, calculate factors, run AI universe selection
+    await asyncio.sleep(0.01)
+    logger.info("=== PRE-MARKET PHASE END ===")
 
 
-async def post_market_phase(target_date: date) -> None:
-    """Post-market phase: Reconciliation, portfolio snapshot, audit logging."""
-    logger.info(f"[{target_date}] Starting Post-Market Phase...")
-    # Placeholder for P1+ components
-    # await reconcile_executions()
-    # await save_portfolio_snapshot()
-    logger.info(f"[{target_date}] Post-Market Phase completed.")
+async def market_hours_phase() -> None:
+    """
+    Market-hours phase: Order execution, position monitoring, risk management.
+    Placeholder for P1+ components.
+    """
+    logger.info("=== MARKET-HOURS PHASE START ===")
+    # TODO: OMS execution, risk guard checks, portfolio rebalancing
+    await asyncio.sleep(0.01)
+    logger.info("=== MARKET-HOURS PHASE END ===")
 
 
-async def run_trading_day(target_date: date | None = None) -> None:
-    """Top-level orchestrator for the trading day lifecycle."""
+async def post_market_phase() -> None:
+    """
+    Post-market phase: Reconciliation, portfolio snapshot, audit logging.
+    Placeholder for P1+ components.
+    """
+    logger.info("=== POST-MARKET PHASE START ===")
+    # TODO: Reconcile executions, save portfolio snapshot, generate daily report
+    await asyncio.sleep(0.01)
+    logger.info("=== POST-MARKET PHASE END ===")
+
+
+async def run_trading_day() -> None:
+    """
+    Top-level orchestrator for a single trading day lifecycle.
+    """
     settings = get_settings()
+    current_time = now_kst()
     
-    if target_date is None:
-        target_date = now_kst().date()
-        
-    logger.info(f"Initializing trading day orchestrator for {target_date} in {settings.TRADING_MODE} mode.")
+    logger.info(f"Starting trading day orchestrator at {current_time.isoformat()}")
     
-    # Check if trading day
-    if not is_trading_day(target_date):
-        logger.info(f"{target_date} is not a trading day. Skipping execution.")
+    if not is_trading_day(current_time):
+        logger.info("Today is not a trading day. Skipping execution.")
         return
         
     try:
-        await pre_market_phase(target_date)
-        await market_hours_phase(target_date)
-        await post_market_phase(target_date)
+        await pre_market_phase()
+        await market_hours_phase()
+        await post_market_phase()
     except Exception as e:
-        logger.error(f"Critical failure during trading day {target_date}: {e}", exc_info=True)
+        logger.error(f"Critical error during trading day lifecycle: {e}")
         raise
         
-    logger.info(f"Trading day {target_date} lifecycle completed successfully.")
+    logger.info("Trading day lifecycle completed successfully.")

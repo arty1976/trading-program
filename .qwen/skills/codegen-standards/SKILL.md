@@ -31,6 +31,8 @@ description: "Python 3.12, Pydantic v2, SQLAlchemy 2.0 코딩 표준 및 Asia/Se
 
 ## 3. 구조화 로깅 예제 (Masking Logger)
 - 민감 정보를 자동으로 마스킹하는 로그 래퍼 패턴을 사용합니다.
+- **mask_string 비문자열 처리 계약 (Architect 계약):** `mask_string(text)` 함수는 문자열 이외의 타입(예: `123`, `None`)이 인자로 들어올 경우, 즉시 문자열 변환(`str(text)`)을 거쳐 마스킹 패턴 매칭을 진행하고 결과를 문자열로 반환해야 합니다.
+- **get_logger 파라미터 호환성 계약 (Architect 계약):** `get_logger()` 함수는 다양한 호출부 호환을 위해 로그 레벨 설정 인자로 `level`과 `log_level`을 모두 지원하며, `level` 인자가 주어질 경우 `log_level`보다 우선하여 적용됩니다.
 - **모범 코드 예시:**
   ```python
   import logging

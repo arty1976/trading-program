@@ -14,7 +14,6 @@ def test_exception_hierarchy():
     assert issubclass(BrokerAPIError, TradingSystemError)
     assert issubclass(RiskLimitExceededError, TradingSystemError)
     assert issubclass(OrderValidationError, TradingSystemError)
-    
     assert issubclass(TradingSystemError, Exception)
 
 def test_raise_exceptions():

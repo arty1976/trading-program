@@ -16,7 +16,7 @@ AGENT_ALLOWED_PATHS: dict[str, tuple[str, ...]] = {
         "backend/main.py",
         "backend/run_trading_day.py",
         "backend/db",
-        "backend/logging",
+        "backend/logging_utils",
         "backend/utils",
         "db",
     ),

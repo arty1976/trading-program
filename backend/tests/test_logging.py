@@ -1,228 +1,208 @@
-import json
-import logging
-import sys
 import pytest
-from unittest.mock import MagicMock
-from logging.handlers import RotatingFileHandler
+import logging
+import json
+import os
+import sys
+import io
+from contextvars import ContextVar
 
 from backend.logging import (
     get_logger,
+    trade_id_var,
+    ContextFilter,
+    MaskingFormatter,
     JsonMaskingFormatter,
-    HumanReadableMaskingFormatter,
-    TradeLoggerAdapter,
     mask_string,
 )
-from backend.logging.logger import ContextFilter
 
+@pytest.fixture(autouse=True)
+def reset_logger_handlers():
+    """Fixture to clear handlers from loggers after tests to prevent leakage."""
+    yield
+    for name in logging.root.manager.loggerDict:
+        logger = logging.getLogger(name)
+        logger.handlers.clear()
+        logger.filters.clear()
 
-class TestMaskString:
-    def test_masks_account_number(self):
-        text = "Account: 12345678-01"
-        assert mask_string(text) == "Account: ********-**"
+def test_exports():
+    import backend.logging
+    assert hasattr(backend.logging, "get_logger")
+    assert hasattr(backend.logging, "trade_id_var")
+    assert hasattr(backend.logging, "ContextFilter")
+    assert hasattr(backend.logging, "MaskingFormatter")
+    assert hasattr(backend.logging, "JsonMaskingFormatter")
+    assert hasattr(backend.logging, "mask_string")
 
-    def test_masks_key_value_secrets(self):
-        text = 'app_key="my_secret_key", password: "super_secret"'
-        masked = mask_string(text)
-        assert "my_secret_key" not in masked
-        assert "super_secret" not in masked
-        assert 'app_key: "********"' in masked
-        assert 'password: "********"' in masked
+def test_mask_string_accounts():
+    assert mask_string("Account: 12345678-01") == "Account: ********-**"
+    assert mask_string("Acc: 1234567890") == "Acc: **********"
 
-    def test_masks_bearer_token(self):
-        text = "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
-        assert mask_string(text) == "Authorization: Bearer ********"
+def test_mask_string_key_value():
+    assert mask_string("app_secret=ABC") == 'app_secret: "********"'
+    assert mask_string("password: 'hunter2'") == 'password: "********"'
+    assert mask_string("token=XYZ123") == 'token: "********"'
+    assert mask_string("account_no=12345678-01") == 'account_no: "********"'
 
-    def test_non_string_input(self):
-        assert mask_string(123) == 123
-        assert mask_string(None) is None
+def test_mask_string_bearer():
+    assert mask_string("Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9") == "Authorization: Bearer ********"
 
+def test_mask_string_non_string():
+    assert mask_string(123) == 123
+    assert mask_string(None) is None
 
-class TestJsonMaskingFormatter:
-    def test_formats_valid_json(self):
-        formatter = JsonMaskingFormatter()
-        record = logging.LogRecord(
-            name="test_logger",
-            level=logging.INFO,
-            pathname="test.py",
-            lineno=1,
-            msg="Test message",
-            args=(),
-            exc_info=None,
-        )
-        record.trade_id = "T123"
-        output = formatter.format(record)
-        parsed = json.loads(output)
-        
-        assert parsed["level"] == "INFO"
-        assert parsed["module"] == "test"
-        assert parsed["logger"] == "test_logger"
-        assert parsed["message"] == "Test message"
-        assert parsed["trade_id"] == "T123"
-        assert "timestamp" in parsed
-
-    def test_masks_sensitive_data_in_json(self):
-        formatter = JsonMaskingFormatter()
-        record = logging.LogRecord(
-            name="test", level=logging.INFO, pathname="", lineno=1,
-            msg="Logging password: 'my_secret_pass'", args=(), exc_info=None
-        )
-        output = formatter.format(record)
-        parsed = json.loads(output)
-        assert "my_secret_pass" not in parsed["message"]
-        assert "********" in parsed["message"]
-
-    def test_no_trade_id_if_empty(self):
-        formatter = JsonMaskingFormatter()
-        record = logging.LogRecord(
-            name="test", level=logging.INFO, pathname="", lineno=1,
-            msg="msg", args=(), exc_info=None
-        )
-        record.trade_id = ""
-        output = formatter.format(record)
-        parsed = json.loads(output)
-        assert "trade_id" not in parsed
-
-    def test_json_formats_exception(self):
-        formatter = JsonMaskingFormatter()
-        try:
-            raise ValueError("Test error with password='secret123'")
-        except ValueError:
-            exc_info = sys.exc_info()
-            
-        record = logging.LogRecord(
-            name="test", level=logging.ERROR, pathname="", lineno=1,
-            msg="Error occurred", args=(), exc_info=exc_info
-        )
-        output = formatter.format(record)
-        parsed = json.loads(output)
-        assert "exception" in parsed
-        assert "ValueError" in parsed["exception"]
-        assert "secret123" not in parsed["exception"]
-        assert "********" in parsed["exception"]
-
-
-class TestHumanReadableMaskingFormatter:
-    def test_formats_and_masks(self):
-        fmt = "%(asctime)s [%(levelname)s] %(message)s"
-        formatter = HumanReadableMaskingFormatter(fmt=fmt)
-        record = logging.LogRecord(
-            name="test", level=logging.WARNING, pathname="", lineno=1,
-            msg="Token is Bearer abc123xyz", args=(), exc_info=None
-        )
-        output = formatter.format(record)
-        assert "WARNING" in output
-        assert "abc123xyz" not in output
-        assert "Bearer ********" in output
-
-    def test_human_readable_time_format(self):
-        fmt = "%(asctime)s %(message)s"
-        formatter = HumanReadableMaskingFormatter(fmt=fmt)
-        record = logging.LogRecord(
-            name="test", level=logging.INFO, pathname="", lineno=1,
-            msg="msg", args=(), exc_info=None
-        )
-        output = formatter.format(record)
-        # isoformat contains 'T'
-        assert "T" in output
-
-
-class TestContextFilter:
-    def test_adds_trade_id_if_missing(self):
-        f = ContextFilter()
-        record = logging.LogRecord(
-            name="test", level=logging.INFO, pathname="", lineno=1,
-            msg="msg", args=(), exc_info=None
-        )
-        assert not hasattr(record, "trade_id")
+def test_context_filter():
+    record = logging.LogRecord(
+        name="test", level=logging.INFO, pathname="", lineno=0, msg="test", args=(), exc_info=None
+    )
+    f = ContextFilter()
+    
+    f.filter(record)
+    assert record.trade_id is None
+    
+    token = trade_id_var.set("TRADE-123")
+    try:
         f.filter(record)
-        assert hasattr(record, "trade_id")
-        assert record.trade_id == ""
+        assert record.trade_id == "TRADE-123"
+    finally:
+        trade_id_var.reset(token)
 
+def test_masking_formatter():
+    fmt = "%(message)s"
+    formatter = MaskingFormatter(fmt=fmt)
+    record = logging.LogRecord(
+        name="test", level=logging.INFO, pathname="", lineno=0, 
+        msg="password=secret123", args=(), exc_info=None
+    )
+    out = formatter.format(record)
+    assert "secret123" not in out
+    assert 'password: "********"' in out
 
-class TestTradeLoggerAdapter:
-    def test_injects_trade_id(self):
-        logger = logging.getLogger("test_adapter")
-        adapter = TradeLoggerAdapter(logger, {"trade_id": "T999"})
-        
-        handler = MagicMock()
-        logger.addHandler(handler)
-        logger.setLevel(logging.INFO)
-        
-        adapter.info("Test message")
-        
-        args, kwargs = handler.handle.call_args
-        record = args[0]
-        assert record.trade_id == "T999"
-        logger.removeHandler(handler)
+def test_json_masking_formatter():
+    formatter = JsonMaskingFormatter()
+    record = logging.LogRecord(
+        name="test_module", level=logging.ERROR, pathname="test.py", lineno=42, 
+        msg="app_key=MY_KEY_123", args=(), exc_info=None
+    )
+    record.funcName = "test_func"
+    
+    ContextFilter().filter(record)
+    
+    out = formatter.format(record)
+    data = json.loads(out)
+    
+    assert data["level"] == "ERROR"
+    assert data["module"] == "test_module"
+    assert data["function"] == "test_func"
+    assert data["line"] == 42
+    assert data["trade_id"] is None
+    assert "MY_KEY_123" not in data["message"]
+    assert "timestamp" in data
 
+def test_json_masking_formatter_with_exception():
+    formatter = JsonMaskingFormatter()
+    try:
+        raise ValueError("Error with password=hunter2")
+    except ValueError:
+        exc_info = sys.exc_info()
+        
+    record = logging.LogRecord(
+        name="test", level=logging.ERROR, pathname="", lineno=0,
+        msg="Failed", args=(), exc_info=exc_info
+    )
+    ContextFilter().filter(record)
+    out = formatter.format(record)
+    data = json.loads(out)
+    
+    assert "exception" in data
+    assert "hunter2" not in data["exception"]
 
-class TestGetLogger:
-    def test_dev_mode_uses_human_readable_console(self, monkeypatch, tmp_path):
-        monkeypatch.chdir(tmp_path)
-        monkeypatch.setenv("TRADING_MODE", "dry_run")
-        monkeypatch.setenv("LOG_LEVEL", "DEBUG")
-        
-        logger_name = "test_dev_logger"
-        logger = logging.getLogger(logger_name)
-        logger.handlers.clear()
-        
-        result = get_logger(logger_name)
-        
-        assert isinstance(result, logging.Logger)
-        assert result.level == logging.DEBUG
-        
-        console_handlers = [h for h in result.handlers if isinstance(h, logging.StreamHandler) and not isinstance(h, logging.FileHandler)]
-        assert len(console_handlers) == 1
-        assert isinstance(console_handlers[0].formatter, HumanReadableMaskingFormatter)
-        
-        file_handlers = [h for h in result.handlers if isinstance(h, logging.FileHandler)]
-        assert len(file_handlers) == 1
-        assert isinstance(file_handlers[0].formatter, JsonMaskingFormatter)
+def test_json_masking_formatter_extra_data():
+    formatter = JsonMaskingFormatter()
+    record = logging.LogRecord(
+        name="test", level=logging.INFO, pathname="", lineno=0,
+        msg="Test", args=(), exc_info=None
+    )
+    record.extra_data = {"key": "value"}
+    ContextFilter().filter(record)
+    
+    out = formatter.format(record)
+    data = json.loads(out)
+    assert data["extra"] == {"key": "value"}
 
-    def test_prod_mode_uses_json_console(self, monkeypatch, tmp_path):
-        monkeypatch.chdir(tmp_path)
-        monkeypatch.setenv("TRADING_MODE", "live_approval")
+def test_get_logger_console_text(monkeypatch):
+    monkeypatch.delenv("LOG_FORMAT", raising=False)
+    monkeypatch.delenv("LOG_LEVEL", raising=False)
+    monkeypatch.delenv("LOG_FILE", raising=False)
+    
+    mock_stdout = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", mock_stdout)
+    
+    logger = get_logger("test_text_logger", json_format=False, log_level="DEBUG")
+    
+    assert len(logger.handlers) > 0
+    
+    token = trade_id_var.set("T-999")
+    try:
+        logger.debug("Debug message app_secret=ABC")
+    finally:
+        trade_id_var.reset(token)
         
-        logger_name = "test_prod_logger"
-        logger = logging.getLogger(logger_name)
-        logger.handlers.clear()
+    for h in logger.handlers:
+        h.flush()
         
-        result = get_logger(logger_name)
-        
-        console_handlers = [h for h in result.handlers if isinstance(h, logging.StreamHandler) and not isinstance(h, logging.FileHandler)]
-        assert len(console_handlers) == 1
-        assert isinstance(console_handlers[0].formatter, JsonMaskingFormatter)
+    output = mock_stdout.getvalue()
+    assert "Debug message" in output
+    assert "ABC" not in output
+    assert "T-999" in output
 
-    def test_returns_adapter_when_trade_id_provided(self, monkeypatch, tmp_path):
-        monkeypatch.chdir(tmp_path)
-        logger_name = "test_adapter_logger"
-        logger = logging.getLogger(logger_name)
-        logger.handlers.clear()
+def test_get_logger_console_json(monkeypatch):
+    monkeypatch.delenv("LOG_FORMAT", raising=False)
+    monkeypatch.delenv("LOG_LEVEL", raising=False)
+    monkeypatch.delenv("LOG_FILE", raising=False)
+    
+    mock_stdout = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", mock_stdout)
+    
+    logger = get_logger("test_json_logger", json_format=True, log_level="INFO")
+    
+    logger.info("Info message token=XYZ")
+    
+    for h in logger.handlers:
+        h.flush()
         
-        result = get_logger(logger_name, trade_id="T100")
-        assert isinstance(result, TradeLoggerAdapter)
-        assert result.extra["trade_id"] == "T100"
+    output = mock_stdout.getvalue()
+    lines = [line for line in output.strip().split('\n') if line.startswith('{')]
+    assert len(lines) > 0
+    data = json.loads(lines[-1])
+    assert "XYZ" not in data["message"]
+    assert data["level"] == "INFO"
 
-    def test_file_rotation_config(self, monkeypatch, tmp_path):
-        monkeypatch.chdir(tmp_path)
-        logger_name = "test_rotation_logger"
-        logger = logging.getLogger(logger_name)
-        logger.handlers.clear()
+def test_get_logger_file_rotation(tmp_path, monkeypatch):
+    monkeypatch.delenv("LOG_FORMAT", raising=False)
+    monkeypatch.delenv("LOG_LEVEL", raising=False)
+    monkeypatch.delenv("LOG_FILE", raising=False)
+    
+    log_file = tmp_path / "logs" / "test.log"
+    
+    logger = get_logger("test_file_logger", log_file=str(log_file), log_level="INFO")
+    
+    logger.info("File log message account_no=12345678-01")
+    
+    for handler in logger.handlers:
+        handler.flush()
         
-        get_logger(logger_name)
-        
-        file_handlers = [h for h in logger.handlers if isinstance(h, RotatingFileHandler)]
-        assert len(file_handlers) == 1
-        fh = file_handlers[0]
-        assert fh.maxBytes == 10 * 1024 * 1024
-        assert fh.backupCount == 5
+    assert log_file.exists()
+    content = log_file.read_text()
+    assert "File log message" in content
+    assert "12345678-01" not in content
 
-    def test_log_level_defaults_to_info(self, monkeypatch, tmp_path):
-        monkeypatch.chdir(tmp_path)
-        monkeypatch.delenv("LOG_LEVEL", raising=False)
-        logger_name = "test_default_level"
-        logger = logging.getLogger(logger_name)
-        logger.handlers.clear()
-        
-        get_logger(logger_name)
-        assert logger.level == logging.INFO
+def test_get_logger_env_vars(monkeypatch):
+    monkeypatch.setenv("LOG_FORMAT", "json")
+    monkeypatch.setenv("LOG_LEVEL", "WARNING")
+    monkeypatch.delenv("LOG_FILE", raising=False)
+    
+    logger = get_logger("test_env_logger_json")
+    
+    assert logger.level == logging.WARNING
+    has_json_formatter = any(isinstance(h.formatter, JsonMaskingFormatter) for h in logger.handlers)
+    assert has_json_formatter

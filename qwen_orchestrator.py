@@ -1025,7 +1025,7 @@ class QwenOrchestrator:
                     "2. DO NOT create overlapping owned_paths between tasks! If Task A owns 'backend/config.py', no other task can own 'backend/config.py'.\n"
                     "3. All paths in 'owned_paths' must be allowed for the assigned agent. Ownership of paths in 'docs', 'tests', 'state', or '.' is strictly forbidden. DO NOT assign paths starting with 'docs/' or 'tests/'.\n"
                     "Role path allowlists (owned_paths must be subpaths of these):\n"
-                    "  - coder-core: ['backend/config.py', 'backend/main.py', 'backend/run_trading_day.py', 'backend/db', 'backend/logging', 'backend/utils', 'db']\n"
+                    "  - coder-core: ['backend/config.py', 'backend/main.py', 'backend/run_trading_day.py', 'backend/db', 'backend/logging_utils', 'backend/utils', 'db']\n"
                     "  - coder-data: ['backend/data', 'backend/universe']\n"
                     "  - coder-oms: ['backend/execution', 'backend/ai', 'backend/risk']"
                 ),

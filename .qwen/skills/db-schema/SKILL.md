@@ -28,6 +28,8 @@ description: "한국 퀀트 자동매매 프로그램의 14개 필수 테이블 
 - **주문 식별자 유니크 제약:** `orders` 테이블은 중복 주문 접수를 완벽히 원천 차단할 수 있도록 `client_order_id` 컬럼에 대해 `UNIQUE` 제약조건(혹은 unique index)을 반드시 지녀야 합니다.
 - **AI 판단 원문 보존:** `ai_decisions` 테이블에는 AI가 출력한 원문 JSON 전체를 그대로 적재하기 위해 `JSONB` 타입의 컬럼(예: `raw_response`)을 반드시 두고 인덱스 처리하여 보존해야 합니다. (판단 근거 감사용)
 - **타임스탬프 표준:** 모든 테이블의 생성/수정 일시 기록 컬럼은 `timestamptz DEFAULT now()` 형식을 사용하여 타임존이 포함된 상태로 저장합니다.
+- **체결 상세 유니크 제약 (Architect 계약):** `executions` 테이블은 동일 체결 데이터의 중복 적재를 방지하기 위해 `execution_id` 컬럼에 대해 `UNIQUE` 제약조건(혹은 unique index)을 반드시 지녀야 합니다.
+- **잔고 종목 유니크 제약 (Architect 계약):** `positions` 테이블은 종목별 하나의 포지션만을 관리하므로 `symbol` 컬럼에 대해 `UNIQUE` 제약조건(혹은 unique index)을 반드시 지녀야 합니다.
 
 ## 3. 핵심 DDL 예시 (SQLAlchemy 2.0 선언 방식)
 ```python
