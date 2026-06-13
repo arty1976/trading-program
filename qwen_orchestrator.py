@@ -53,8 +53,11 @@ def load_env(base_dir: Path = BASE_DIR) -> None:
         if not line or line.startswith("#"):
             continue
         key, separator, value = line.partition("=")
-        if separator and key.strip() not in os.environ:
-            os.environ[key.strip()] = value.strip()
+        if separator:
+            k = key.strip()
+            v = value.strip()
+            if k == "OPENROUTER_API_KEY" or k not in os.environ:
+                os.environ[k] = v
 
 
 load_env()
@@ -579,6 +582,28 @@ class QwenOrchestrator:
             )
         return result.returncode == 0, output
 
+    def get_workspace_context(self) -> str:
+        context_parts = []
+        for target_dir in ["backend", "db"]:
+            dir_path = self.base_dir / target_dir
+            if not dir_path.exists():
+                continue
+            for root, dirs, files in os.walk(dir_path):
+                if "tests" in dirs:
+                    dirs.remove("tests")
+                if "migrations" in dirs:
+                    dirs.remove("migrations")
+                for file in files:
+                    if file.endswith(".py") and not file.startswith("."):
+                        full_path = Path(root) / file
+                        rel_path = full_path.relative_to(self.base_dir).as_posix()
+                        try:
+                            content = full_path.read_text(encoding="utf-8")
+                            context_parts.append(f"=== {rel_path} ===\n{content}")
+                        except Exception as exc:
+                            write_audit_log(f"[Warning] Failed to read {rel_path} for context: {exc}")
+        return "\n\n".join(context_parts)
+
     async def process_task(
         self, task_id: str, description: str, target_agent: str, owned_paths: List[str]
     ) -> None:
@@ -640,12 +665,15 @@ class QwenOrchestrator:
                 else None
             )
             if architect_result is None:
+                workspace_context = self.get_workspace_context()
                 architect_result = await self.run_agent_model(
                     "architect",
                     self.load_agent_prompt("architect")
                     + "\n"
                     + self.load_skill_prompt("db-schema"),
-                    f"Create a design specification for this goal: {order.goal}",
+                    f"Existing Workspace Code:\n{workspace_context}\n\n"
+                    f"Create a design specification for this goal: {order.goal}\n\n"
+                    "CRITICAL: DO NOT attempt to use tools or call functions like `run_command` or output any Anthropic/Bedrock tool-use blocks (e.g. `{'type': 'tool_use', ...}`). You are NOT running in an interactive agent loop. You must return ONLY a single JSON object conforming to the requested Pydantic schema.",
                     WorkResult,
                 )
                 self.save_task_state(
@@ -667,6 +695,7 @@ class QwenOrchestrator:
             else None
         )
         if coder_result is None:
+            workspace_context = self.get_workspace_context()
             coder_result = await self.run_agent_model(
                 coder_name,
                 self.load_agent_prompt(coder_name) + "\n" + self.coder_skills(coder_name),
@@ -683,8 +712,10 @@ class QwenOrchestrator:
                             f"6. All paths in `changed_files` and keys of `file_contents` MUST be subpaths of: {order.owned_paths}. Writing to any paths outside these (especially 'tests/...') is strictly forbidden.\n"
                             f"7. `changed_files` must exactly equal `file_contents` keys.\n"
                             "8. If implementing configuration/settings, ensure that `Settings` supports all 5 trading modes: 'dry_run', 'paper_trading', 'kis_virtual', 'live_approval', 'live_auto', and KIS_ENV supports 'virtual', 'real', and '' (empty string), exactly matching Section 5.3 matrix of the design.\n"
-                            "Return every changed file and its complete content."
+                            "Return every changed file and its complete content.\n\n"
+                            "CRITICAL: DO NOT attempt to use tools or call functions like `run_command` or output any Anthropic/Bedrock tool-use blocks (e.g. `{'type': 'tool_use', ...}`). You are NOT running in an interactive agent loop. You must return ONLY a single JSON object conforming to the requested Pydantic schema."
                         ),
+                        "existing_workspace_code": workspace_context,
                     },
                     ensure_ascii=False,
                 ),
@@ -706,6 +737,7 @@ class QwenOrchestrator:
             else None
         )
         if tester_result is None:
+            workspace_context = self.get_workspace_context()
             tester_result = await self.run_agent_model(
                 "tester",
                 self.load_agent_prompt("tester")
@@ -721,7 +753,9 @@ class QwenOrchestrator:
                     f"6. All paths in `changed_files` and keys of `file_contents` MUST be subpaths of: ['backend/tests'].\n"
                     f"7. `changed_files` must exactly equal `file_contents` keys.\n"
                     f"Task: {order.goal}\nDefinition of done: {order.definition_of_done}\n"
-                    f"Implementation:\n{implementation_context}"
+                    f"Existing Workspace Code:\n{workspace_context}\n\n"
+                    f"Implementation:\n{implementation_context}\n\n"
+                    "CRITICAL: DO NOT attempt to use tools or call functions like `run_command` or output any Anthropic/Bedrock tool-use blocks (e.g. `{'type': 'tool_use', ...}`). You are NOT running in an interactive agent loop. You must return ONLY a single JSON object conforming to the requested Pydantic schema."
                 ),
                 WorkResult,
             )
@@ -749,6 +783,7 @@ class QwenOrchestrator:
             else None
         )
         if audit_report is None:
+            workspace_context = self.get_workspace_context()
             audit_report = await self.run_agent_model(
                 "auditor",
                 self.load_agent_prompt("auditor")
@@ -764,7 +799,9 @@ class QwenOrchestrator:
                     f"   - `verdict`: 'PASS' or 'FAIL'\n"
                     f"   - `file_line`: (string) the file path and line number/range checked\n"
                     f"Physical pytest passed: {tests_passed}\nOutput:\n{pytest_output}\n\n"
-                    f"Files:\n{audit_context}"
+                    f"Existing Workspace Code:\n{workspace_context}\n\n"
+                    f"Files:\n{audit_context}\n\n"
+                    "CRITICAL: DO NOT attempt to use tools or call functions like `run_command` or output any Anthropic/Bedrock tool-use blocks (e.g. `{'type': 'tool_use', ...}`). You are NOT running in an interactive agent loop. You must return ONLY a single JSON object conforming to the requested Pydantic schema."
                 ),
                 ReviewReport,
             )

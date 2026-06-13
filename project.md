@@ -1,8 +1,15 @@
 # Project Context
 
+## Repository Root
+
+- Primary project directory: `D:\quant_investing-worktrees\trading-program`
+- Treat this directory as the default working directory for all project work, commands, tests, and file references.
+
 ## 현재 목표
 
 v2, 개별주식 매매 추가문서, 런타임 환경 설계, 공식 KIS Open API 참조 규칙을 기준으로 한국 주식시장용 자동매매 시스템을 안전 우선 순서로 구현한다. 1차 제품은 국내 개별주식 현물의 종목 단위 판단·주문이며, 개발·검증과 실전 운용 환경을 분리한다.
+
+**현재 단계: P1 안전 코어 구축** — P0 기반(config·DB·로깅·유틸·엔트리포인트) 완료. 다음 목표는 Data Quality Guard, Order State Machine, Execution Reconciler, AI Decision Validator, Fallback Rule Engine, Risk Guard·Kill Switch·Live Gate 구현이다.
 
 ## 변경 파일
 
@@ -43,7 +50,7 @@ v2, 개별주식 매매 추가문서, 런타임 환경 설계, 공식 KIS Open A
 - OpenRouter 모델 ID `qwen/qwen3.7-max`는 2026-06-11 기준 OpenRouter에 존재함을 확인했다. structured output 지원과 rate limit은 구현 시점 재검증 항목이다.
 - **Qwen-Harness 구축 상태 (API Key 미설정으로 실호출 대기):** 7개 전용 에이전트 정의 및 5개 스킬 지침 파일 생성 완료. 비동기 오케스트레이터 및 CLI 파워셸 실행기 구조물 구현 완료.
 - **Fail-Closed 가드 구현 완료 (로컬 로직 검증):** `TRADING_MODE=live_*` 조건 진입 시 `qwen_orchestrator.py` (L57-59) 및 `run-harness.ps1` (L104-107)에서 즉각 종료(exit code 1)되는 로직 구현.
-- **구조화 출력 감지 로직 구현 완료 (실호출 검증은 P0 기동 시):** `qwen_orchestrator.py` (L126-148)에 json_schema strict 및 json_object fallback 동적 감지 로직 구현 및 설계 완료. OpenRouter 401 인증 실패(유효하지 않은 API Key) 상태로 인해 실제 외부 LLM 호출 검증은 P0 기동 시 API Key가 정상 제공되었을 때 수행할 예정.�체결·포지션·리스크·감사·시스템 health 상태를 영속화한다.
+- **구조화 출력 감지 로직 구현 완료 (실호출 검증은 P0 기동 시):** `qwen_orchestrator.py` (L126-148)에 json_schema strict 및 json_object fallback 동적 감지 로직 구현 및 설계 완료. OpenRouter 401 인증 실패(유효하지 않은 API Key) 상태로 인해 실제 외부 LLM 호출 검증은 P0 기동 시 API Key가 정상 제공되었을 때 수행할 예정.�체결·포지션·리스크·감사·시스템 health 상태를 영속화한다.
 - 프로세스 장애 시 자동 재시작은 허용하되 주문 자동 재전송은 금지한다. 복구 후 reconciliation을 통과해야 신규 주문을 재개한다.
 - 실행 설정은 `.env` 입력을 타입 검증하며 모드·KIS 환경·계정·DB가 일치하지 않으면 fail closed로 중단한다. 허용 조합은 런타임 설계서 §5.3 매트릭스가 정본이다.
 - 실행 모드 설정값은 `dry_run / paper_trading / kis_virtual / live_approval / live_auto` 5단계로 전 문서 통일했다.
@@ -69,13 +76,20 @@ v2, 개별주식 매매 추가문서, 런타임 환경 설계, 공식 KIS Open A
 
 ## 다음 단계
 
-1. 하네스를 구동하여 `.\run-harness.ps1 -Task "P0 기반 구축"` 명령을 통해 P0 기반 모듈 설계 및 코딩 자동화 프로세스 기동.
-2. Python 3.12 패키지, 타입 검증 설정, 실행 모드, 구조화 로그, DB 연결과 health 스키마를 구성한다.
-3. 종목별 판단·주문·체결 도메인 스키마와 역할별 프로세스 경계를 정의하고 KIS 인증·시세·계좌·주문·WebSocket 어댑터 인터페이스를 분리한다.
-4. Data Quality Guard와 상장·거래정지·기업행위 이력 모델을 구현한다.
-5. 현물 주문 상태 머신, TTL·`order_intent_id`·`client_order_id` 멱등성, 부분체결·정정·취소·만료와 Execution Reconciler를 테스트 우선으로 구현한다.
-6. AI Decision Validator, Fallback Rule Engine, Risk Guard, Kill Switch, Live Gate를 구현한다.
-7. 이후 KRX·DART 수집, Universe Builder, 팩터, 현물 타이밍 엔진과 읽기 전용 선물 신호를 연결한다.
+**P1 안전 코어 (진행 중):**
+1. `.\run-harness.ps1 -Task "P1 안전 코어 구축"` 으로 하네스 기동.
+2. v2 §24 순서에 따라 구현:
+   - Data Quality Guard (결측=NO_TRADE, 임의 기본값 절대 금지)
+   - Order State Machine (TTL·`order_intent_id`·`client_order_id` 멱등성, 불법 전이 예외)
+   - Execution Reconciler (불일치 시 신규 주문 차단, 재시작 후 reconciliation 전 주문 금지)
+   - AI Decision Validator (JSON Schema + 레지스트리 enum 검증, valid_until 만료 거부)
+   - Fallback Rule Engine (OpenRouter 장애 시 신규 매수 금지, 규칙 기반 청산 보호만)
+   - Risk Guard · Kill Switch · Live Gate (.env 정책값 기반)
+3. P1 게이트: 전체 pytest 통과 + auditor MERGE + 운용자 승인 + `backend/run_trading_day.py --mode dry_run` 실행으로 주문 예정 내역 JSON 생성 확인 (SKIPPED 불허).
+
+**P2 이후:**
+- KRX·DART·KIS 수집기, Universe Builder, 팩터, 시장 레짐, 읽기 전용 선물 신호.
+- OMS 워커 통합, 운용자 승인 게이트, 대시보드, Telegram 알림, Attribution.
 
 ## 남은 위험
 
@@ -89,6 +103,19 @@ v2, 개별주식 매매 추가문서, 런타임 환경 설계, 공식 KIS Open A
 - 개별주식선물 직접 매매에는 별도 Futures OMS, 증거금, 만기·롤오버, 레버리지, 청산, 파생계좌 대조가 필요하며 현재 범위에서 제외한다.
 - Data Quality Guard, AI Decision Validator, Risk Guard, OMS, Reconciler, Kill Switch, Live Gate가 완성되기 전에는 실계좌 연결을 금지한다.
 - 로컬 `.env`의 OpenRouter 자격 증명으로는 실제 Qwen 호출 성공을 확인하지 못했다. 현재 검증은 API 호출 없는 스키마·파일·Git·승인·런처 회귀 테스트까지이며, 유효한 키를 사용한 structured output 실호출은 남아 있다.
+
+## P0 기반 완료 (2026-06-13)
+
+- **pytest:** 139개 전체 통과 (20개 테스트 파일, `pytest-8.4.2`, Python 3.12.0, Windows)
+- **selfcheck:** `backend/main.py --selfcheck` → `SELFCHECK PASSED` (DB 연결 OK, §5.3 매트릭스 검증 완료)
+- **auditor MERGE:** P0-01 ~ P0-05 전 태스크 MERGE 판정
+- **구현 범위:**
+  - `backend/config.py`: pydantic settings, §5.3 fail-closed 매트릭스 검증
+  - `backend/db/`: 14개 테이블 SQLAlchemy 모델 (`DateTime(timezone=True)` + `_now_kst`, `MetaData(naming_convention=...)`, `client_order_id` unique, `decision_id` unique, `execution_id` unique)
+  - `backend/logging_utils/`: 자격증명 마스킹 필터 (`mask_string`, 정규식 `\3` 수정, 비문자열 입력 처리), `MaskingFormatter`, `JsonMaskingFormatter`
+  - `backend/main.py`: `--selfcheck` 플래그, `SelectorEventLoop` (Windows), `sys.path` 조정
+  - `backend/run_trading_day.py`: P1 dry_run 스모크 테스트용 스텁
+- **주요 해결 사항:** stdlib `logging` 충돌 → `backend/logging_utils/` 재명명, `func.now()` naive datetime → `_now_kst` 교체, 정규식 역참조 `\4→\3`, `mask_string` 비문자열 입력, `LogRecord.trade_id` KeyError, Windows asyncio ProactorEventLoop, `sys.path` 직접 실행, 모델 패키지 중복, 하네스 자체 보고 게이트 → 실제 subprocess pytest
 
 ## 하네스 수정 Handoff (2026-06-11)
 

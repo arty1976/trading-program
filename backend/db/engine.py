@@ -7,11 +7,8 @@ from sqlalchemy.exc import SQLAlchemyError
 logger = logging.getLogger(__name__)
 
 def get_database_url() -> str:
-    try:
-        from backend.config import settings
-        return settings.DATABASE_URL
-    except Exception:
-        return os.getenv("DATABASE_URL", "sqlite:///./trading.db")
+    from backend.config import settings
+    return settings.DATABASE_URL
 
 DATABASE_URL = get_database_url()
 

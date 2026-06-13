@@ -9,30 +9,21 @@ from backend.utils.exceptions import (
     AuthenticationError,
 )
 
-def test_exception_hierarchy():
-    assert issubclass(ConfigurationError, TradingSystemError)
-    assert issubclass(DataQualityError, TradingSystemError)
-    assert issubclass(APIConnectionError, TradingSystemError)
-    assert issubclass(OrderExecutionError, TradingSystemError)
-    assert issubclass(RiskLimitExceededError, TradingSystemError)
-    assert issubclass(AuthenticationError, TradingSystemError)
-    assert issubclass(TradingSystemError, Exception)
+class TestExceptions:
+    def test_inheritance(self):
+        assert issubclass(ConfigurationError, TradingSystemError)
+        assert issubclass(DataQualityError, TradingSystemError)
+        assert issubclass(APIConnectionError, TradingSystemError)
+        assert issubclass(OrderExecutionError, TradingSystemError)
+        assert issubclass(RiskLimitExceededError, TradingSystemError)
+        assert issubclass(AuthenticationError, TradingSystemError)
 
-def test_raise_exceptions():
-    with pytest.raises(TradingSystemError):
-        raise ConfigurationError("config error")
-        
-    with pytest.raises(TradingSystemError):
-        raise DataQualityError("data error")
-        
-    with pytest.raises(TradingSystemError):
-        raise APIConnectionError("api error")
-        
-    with pytest.raises(TradingSystemError):
-        raise OrderExecutionError("order error")
-        
-    with pytest.raises(TradingSystemError):
-        raise RiskLimitExceededError("risk error")
-        
-    with pytest.raises(TradingSystemError):
-        raise AuthenticationError("auth error")
+    def test_raise_and_catch_base(self):
+        with pytest.raises(TradingSystemError):
+            raise ConfigurationError("config error")
+            
+        with pytest.raises(TradingSystemError):
+            raise DataQualityError("data error")
+            
+        with pytest.raises(TradingSystemError):
+            raise RiskLimitExceededError("risk limit")

@@ -5,6 +5,7 @@ from .logger import (
     MaskingFormatter,
     JsonMaskingFormatter,
     mask_string,
+    log_safety_violation,
 )
 
 __all__ = [
@@ -14,4 +15,5 @@ __all__ = [
     "MaskingFormatter",
     "JsonMaskingFormatter",
     "mask_string",
+    "log_safety_violation",
 ]

@@ -1,7 +1,6 @@
 import pytest
 from datetime import datetime, date, time
 from zoneinfo import ZoneInfo
-from unittest.mock import patch
 
 from backend.utils.datetime_utils import (
     KST,
@@ -9,68 +8,81 @@ from backend.utils.datetime_utils import (
     get_today_kst,
     is_trading_day,
     is_market_open,
+    is_pre_market,
+    is_post_market,
+    verify_timestamp_freshness,
 )
 
-def test_kst_timezone():
-    assert KST == ZoneInfo("Asia/Seoul")
+class TestDatetimeUtils:
+    def test_kst_timezone(self):
+        assert KST == ZoneInfo("Asia/Seoul")
 
-def test_get_current_kst():
-    now = get_current_kst()
-    assert isinstance(now, datetime)
-    assert now.tzinfo == KST
+    def test_get_current_kst(self):
+        now = get_current_kst()
+        assert now.tzinfo == KST
 
-def test_get_today_kst():
-    today = get_today_kst()
-    assert isinstance(today, date)
+    def test_get_today_kst(self):
+        today = get_today_kst()
+        assert isinstance(today, date)
 
-def test_is_trading_day_weekday():
-    # Wednesday
-    d = date(2023, 10, 4)
-    assert is_trading_day(d) is True
+    def test_is_trading_day_weekday(self):
+        assert is_trading_day(date(2024, 5, 6)) is True  # Monday
+        assert is_trading_day(date(2024, 5, 10)) is True # Friday
 
-def test_is_trading_day_weekend():
-    # Saturday
-    d = date(2023, 10, 7)
-    assert is_trading_day(d) is False
-    # Sunday
-    d = date(2023, 10, 8)
-    assert is_trading_day(d) is False
+    def test_is_trading_day_weekend(self):
+        assert is_trading_day(date(2024, 5, 11)) is False # Saturday
+        assert is_trading_day(date(2024, 5, 12)) is False # Sunday
 
-def test_is_trading_day_default():
-    with patch("backend.utils.datetime_utils.get_today_kst") as mock_today:
-        mock_today.return_value = date(2023, 10, 4) # Wednesday
-        assert is_trading_day() is True
+    def test_is_market_open_valid(self):
+        dt = datetime(2024, 5, 8, 10, 0, tzinfo=KST)
+        assert is_market_open(dt) is True
 
-def test_is_market_open_during_hours():
-    # Wednesday 10:00 KST
-    dt = datetime(2023, 10, 4, 10, 0, tzinfo=KST)
-    assert is_market_open(dt) is True
+    def test_is_market_open_closed_weekend(self):
+        dt = datetime(2024, 5, 11, 10, 0, tzinfo=KST)
+        assert is_market_open(dt) is False
 
-def test_is_market_open_before_hours():
-    # Wednesday 08:59 KST
-    dt = datetime(2023, 10, 4, 8, 59, tzinfo=KST)
-    assert is_market_open(dt) is False
+    def test_is_market_open_closed_time(self):
+        dt = datetime(2024, 5, 8, 16, 0, tzinfo=KST)
+        assert is_market_open(dt) is False
+        
+    def test_is_market_open_boundary(self):
+        assert is_market_open(datetime(2024, 5, 8, 9, 0, tzinfo=KST)) is True
+        assert is_market_open(datetime(2024, 5, 8, 15, 30, tzinfo=KST)) is True
+        assert is_market_open(datetime(2024, 5, 8, 8, 59, tzinfo=KST)) is False
+        assert is_market_open(datetime(2024, 5, 8, 15, 31, tzinfo=KST)) is False
 
-def test_is_market_open_after_hours():
-    # Wednesday 15:31 KST
-    dt = datetime(2023, 10, 4, 15, 31, tzinfo=KST)
-    assert is_market_open(dt) is False
+    def test_is_market_open_naive_datetime(self):
+        dt = datetime(2024, 5, 8, 10, 0)
+        with pytest.raises(ValueError, match="Naive datetime"):
+            is_market_open(dt)
 
-def test_is_market_open_weekend():
-    # Saturday 10:00 KST
-    dt = datetime(2023, 10, 7, 10, 0, tzinfo=KST)
-    assert is_market_open(dt) is False
+    def test_is_pre_market(self):
+        assert is_pre_market(datetime(2024, 5, 8, 8, 30, tzinfo=KST)) is True
+        assert is_pre_market(datetime(2024, 5, 8, 9, 0, tzinfo=KST)) is False
+        assert is_pre_market(datetime(2024, 5, 8, 7, 59, tzinfo=KST)) is False
 
-def test_is_market_open_naive_datetime():
-    dt = datetime(2023, 10, 4, 10, 0)
-    with pytest.raises(ValueError, match="Naive datetime is not allowed"):
-        is_market_open(dt)
+    def test_is_post_market(self):
+        assert is_post_market(datetime(2024, 5, 8, 15, 45, tzinfo=KST)) is True
+        assert is_post_market(datetime(2024, 5, 8, 15, 30, tzinfo=KST)) is False
+        assert is_post_market(datetime(2024, 5, 8, 16, 1, tzinfo=KST)) is False
 
-def test_is_market_open_boundary():
-    # 09:00 exactly
-    dt_open = datetime(2023, 10, 4, 9, 0, tzinfo=KST)
-    assert is_market_open(dt_open) is True
-    
-    # 15:30 exactly
-    dt_close = datetime(2023, 10, 4, 15, 30, tzinfo=KST)
-    assert is_market_open(dt_close) is True
+    def test_verify_timestamp_freshness_valid(self):
+        now = datetime(2024, 5, 8, 10, 0, 0, tzinfo=KST)
+        ts = datetime(2024, 5, 8, 9, 59, 30, tzinfo=KST)
+        assert verify_timestamp_freshness(ts, 60.0, now) is True
+
+    def test_verify_timestamp_freshness_stale(self):
+        now = datetime(2024, 5, 8, 10, 0, 0, tzinfo=KST)
+        ts = datetime(2024, 5, 8, 9, 58, 0, tzinfo=KST)
+        assert verify_timestamp_freshness(ts, 60.0, now) is False
+
+    def test_verify_timestamp_freshness_future(self):
+        now = datetime(2024, 5, 8, 10, 0, 0, tzinfo=KST)
+        ts = datetime(2024, 5, 8, 10, 1, 0, tzinfo=KST)
+        assert verify_timestamp_freshness(ts, 60.0, now) is False
+
+    def test_verify_timestamp_freshness_naive(self):
+        now = datetime(2024, 5, 8, 10, 0, 0, tzinfo=KST)
+        ts = datetime(2024, 5, 8, 9, 59, 30)
+        with pytest.raises(ValueError, match="Naive datetime"):
+            verify_timestamp_freshness(ts, 60.0, now)

@@ -1,4 +1,4 @@
-from sqlalchemy import String, Integer, DateTime, Float, Numeric, JSON
+from sqlalchemy import String, Integer, DateTime, Float, Numeric, JSON, Text, Boolean
 from sqlalchemy.orm import Mapped, mapped_column
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -45,15 +45,21 @@ class Execution(Base):
 class AuditLog(Base):
     __tablename__ = "audit_logs"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    event_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_now_kst, index=True)
+    action: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    entity_type: Mapped[str] = mapped_column(String(50), nullable=False)
     entity_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
-    details: Mapped[dict] = mapped_column(JSON, nullable=True)
+    details: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now_kst)
 
 class RiskEvent(Base):
     __tablename__ = "risk_events"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_now_kst, index=True)
     event_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    severity: Mapped[str] = mapped_column(String(20), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
     symbol: Mapped[str | None] = mapped_column(String(10), nullable=True)
-    details: Mapped[dict] = mapped_column(JSON, nullable=True)
+    kill_switch_triggered: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)
+    details: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now_kst)

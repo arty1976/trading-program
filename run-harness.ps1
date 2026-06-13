@@ -87,7 +87,7 @@ Get-Content $EnvFile | Foreach-Object {
         if ($parts.Length -eq 2) {
             $key = $parts[0].Trim()
             $val = $parts[1].Trim()
-            if ([string]::IsNullOrEmpty([Environment]::GetEnvironmentVariable($key))) {
+            if ($key -eq "OPENROUTER_API_KEY" -or [string]::IsNullOrEmpty([Environment]::GetEnvironmentVariable($key))) {
                 [Environment]::SetEnvironmentVariable($key, $val, "Process")
             }
         }

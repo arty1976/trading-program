@@ -4,6 +4,9 @@ from .datetime_utils import (
     get_today_kst,
     is_trading_day,
     is_market_open,
+    is_pre_market,
+    is_post_market,
+    verify_timestamp_freshness,
 )
 from .exceptions import (
     TradingSystemError,
@@ -16,6 +19,13 @@ from .exceptions import (
 )
 from .decorators import validate_types
 from .retry import retry, async_retry
+from .math_utils import (
+    safe_divide,
+    calculate_percentage_change,
+    check_in_range,
+    clamp,
+    round_to_tick,
+)
 
 __all__ = [
     "KST",
@@ -23,6 +33,9 @@ __all__ = [
     "get_today_kst",
     "is_trading_day",
     "is_market_open",
+    "is_pre_market",
+    "is_post_market",
+    "verify_timestamp_freshness",
     "TradingSystemError",
     "ConfigurationError",
     "DataQualityError",
@@ -33,4 +46,9 @@ __all__ = [
     "validate_types",
     "retry",
     "async_retry",
+    "safe_divide",
+    "calculate_percentage_change",
+    "check_in_range",
+    "clamp",
+    "round_to_tick",
 ]

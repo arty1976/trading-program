@@ -6,12 +6,9 @@ from typing import AsyncGenerator
 
 logger = logging.getLogger(__name__)
 
-try:
-    from backend.config import get_settings
-    settings = get_settings()
-    DATABASE_URL = getattr(settings, "DATABASE_URL", "sqlite+aiosqlite:///./db/trading.db")
-except Exception:
-    DATABASE_URL = "sqlite+aiosqlite:///./db/trading.db"
+from backend.config import get_settings
+settings = get_settings()
+DATABASE_URL = getattr(settings, "DATABASE_URL", "sqlite+aiosqlite:///./db/trading.db")
 
 engine_kwargs = {
     "echo": False,

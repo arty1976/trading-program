@@ -4,6 +4,7 @@ import sys
 import os
 from datetime import datetime
 from zoneinfo import ZoneInfo
+from typing import Any
 
 # Adjust sys.path to include the root directory when run directly
 if __name__ == "__main__" or not __package__:
@@ -13,15 +14,27 @@ if __name__ == "__main__" or not __package__:
 
 
 from backend.config import get_settings
-from backend.logging_utils import get_logger, trade_id_var
+from backend.logging_utils import get_logger, trade_id_var, log_safety_violation
 
 logger = get_logger(__name__)
+
+
+class GuardRegistry:
+    """Registry to hold initialized P1 Safety Guards."""
+    def __init__(self) -> None:
+        self.risk_guard: Any | None = None
+        self.ai_validator: Any | None = None
+
+
+guard_registry = GuardRegistry()
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="K-Stock Quant Auto-Trading System")
     parser.add_argument("--selfcheck", action="store_true", help="Run system self-check and exit")
     parser.add_argument("--date", type=str, default=None, help="Target trading date (YYYY-MM-DD)")
     return parser.parse_args()
+
 
 async def init_db() -> None:
     """Initialize database connections and create tables."""
@@ -34,6 +47,44 @@ async def init_db() -> None:
     except Exception as e:
         logger.error(f"Database initialization failed: {e}")
         raise
+
+
+async def _init_guards() -> None:
+    """Initialize P1 Safety Guards (Risk Guard, AI Validator) and register them."""
+    logger.info("Initializing P1 Safety Guards...")
+    
+    # Initialize Risk Guard
+    try:
+        from backend.risk.guard import RiskGuard
+        guard_registry.risk_guard = RiskGuard()
+        logger.info("Risk Guard initialized and registered successfully.")
+    except ImportError:
+        logger.warning("backend.risk.guard not found. Risk Guard initialization skipped.")
+    except Exception as e:
+        log_safety_violation(
+            violation_type="GUARD_INIT_FAILURE",
+            severity="CRITICAL",
+            details={"guard": "RiskGuard", "error": str(e)}
+        )
+        logger.error(f"Failed to initialize Risk Guard: {e}")
+        raise
+
+    # Initialize AI Decision Validator
+    try:
+        from backend.ai.validator import AIDecisionValidator
+        guard_registry.ai_validator = AIDecisionValidator()
+        logger.info("AI Decision Validator initialized and registered successfully.")
+    except ImportError:
+        logger.warning("backend.ai.validator not found. AI Validator initialization skipped.")
+    except Exception as e:
+        log_safety_violation(
+            violation_type="GUARD_INIT_FAILURE",
+            severity="CRITICAL",
+            details={"guard": "AIDecisionValidator", "error": str(e)}
+        )
+        logger.error(f"Failed to initialize AI Decision Validator: {e}")
+        raise
+
 
 async def async_main() -> None:
     args = parse_args()
@@ -50,6 +101,7 @@ async def async_main() -> None:
         raise
 
     await init_db()
+    await _init_guards()
     
     if args.selfcheck:
         logger.info("Running self-check...")
@@ -76,6 +128,7 @@ async def async_main() -> None:
         
     await run_trading_day(target_date=target_date)
 
+
 def main() -> None:
     try:
         if sys.platform == "win32":
@@ -92,6 +145,7 @@ def main() -> None:
     except Exception as e:
         logger.exception(f"System failed with error: {e}")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()

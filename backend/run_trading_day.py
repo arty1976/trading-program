@@ -1,6 +1,7 @@
 import asyncio
 import sys
 import os
+import argparse
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -61,3 +62,37 @@ async def run_trading_day(target_date: datetime | None = None) -> None:
     except Exception as e:
         logger.exception(f"Trading Day Orchestrator failed: {e}")
         raise
+
+
+def parse_args() -> argparse.Namespace:
+    import argparse
+    parser = argparse.ArgumentParser(description="K-Stock Quant Auto-Trading Day Runner")
+    parser.add_argument("--mode", type=str, default="dry_run", choices=["dry_run", "paper_trading", "kis_virtual", "live_approval", "live_auto"], help="Trading mode to execute")
+    parser.add_argument("--date", type=str, default=None, help="Target trading date (YYYY-MM-DD)")
+    return parser.parse_args()
+
+
+if __name__ == "__main__":
+    import argparse
+    from backend.main import _init_guards
+    from backend.config import get_settings
+    
+    args = parse_args()
+    
+    # Override settings TRADING_MODE with command line arg
+    settings = get_settings()
+    settings.TRADING_MODE = args.mode
+    
+    target_date = None
+    if args.date:
+        target_date = datetime.strptime(args.date, "%Y-%m-%d").replace(tzinfo=ZoneInfo("Asia/Seoul"))
+    else:
+        target_date = datetime.now(ZoneInfo("Asia/Seoul"))
+        
+    async def main():
+        # Initialize guards
+        await _init_guards()
+        # Run trading day
+        await run_trading_day(target_date)
+        
+    asyncio.run(main())

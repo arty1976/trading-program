@@ -39,9 +39,22 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: str = 'sqlite+aiosqlite:///./db/trading.db'
     
-    # Risk Management
+    # Risk Management Parameters
     # DAILY_LOSS_LIMIT allows negative values (e.g., -0.02 for -2%)
     DAILY_LOSS_LIMIT: float = Field(default=-0.02, ge=-1.0, le=1.0)
+    MAX_POSITION_WEIGHT: float = Field(default=0.10, ge=0.0, le=1.0)
+    MAX_PORTFOLIO_DRAWDOWN: float = Field(default=-0.10, ge=-1.0, le=1.0)
+    MAX_OPEN_POSITIONS: int = Field(default=10, ge=1, le=100)
+    MAX_SECTOR_WEIGHT: float = Field(default=0.30, ge=0.0, le=1.0)
+    MAX_THEME_WEIGHT: float = Field(default=0.30, ge=0.0, le=1.0)
+    MIN_CASH_RATIO: float = Field(default=0.05, ge=0.0, le=1.0)
+    MAX_LIQUIDITY_PARTICIPATION_RATE: float = Field(default=0.01, ge=0.0, le=1.0)
+    MAX_MONTHLY_LOSS: float = Field(default=-0.10, ge=-1.0, le=1.0)
+    
+    # Safety & Emergency Stop Settings
+    KILL_SWITCH_ENABLED: bool = True
+    EMERGENCY_STOP_ENABLED: bool = True
+    RECONCILIATION_INTERVAL_SECONDS: int = Field(default=60, ge=10, le=3600)
     
     # Logging
     LOG_LEVEL: str = 'INFO'

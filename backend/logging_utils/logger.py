@@ -124,7 +124,6 @@ def get_logger(
         effective_level = logging.INFO
         
     logger.setLevel(effective_level)
-    logger.propagate = False
     
     # Ensure ContextFilter is attached directly to the logger
     if not any(isinstance(f, ContextFilter) for f in logger.filters):
@@ -146,6 +145,7 @@ def get_logger(
         
     # Configure handlers if not already present
     if not logger.handlers:
+        logger.propagate = False
         # Console Handler
         console_handler = logging.StreamHandler(sys.stdout)
         if is_json:
@@ -169,3 +169,27 @@ def get_logger(
             logger.addHandler(file_handler)
             
     return logger
+
+
+def log_safety_violation(
+    violation_type: str,
+    severity: str = "CRITICAL",
+    details: dict | None = None,
+    **kwargs: Any
+) -> None:
+    """
+    Structured logging for safety violations.
+    Emits a structured JSON log when using JsonMaskingFormatter.
+    """
+    safety_logger = get_logger("safety.violation")
+    extra_payload = {
+        "violation_type": violation_type,
+        "severity": severity,
+        "details": details or {},
+    }
+    extra_payload.update(kwargs)
+    
+    safety_logger.error(
+        f"SAFETY VIOLATION DETECTED: {violation_type}",
+        extra={"extra_data": extra_payload}
+    )
