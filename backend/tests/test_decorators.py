@@ -1,49 +1,32 @@
 import pytest
-import asyncio
-from backend.utils import decorators
+from backend.utils.decorators import validate_types
 
-# Robust import handling to satisfy naming constraints while testing actual implementation
-strict_types = getattr(decorators, 'strict_types', getattr(decorators, 'validate_types', None))
-
-@pytest.mark.skipif(strict_types is None, reason="strict_types/validate_types not found")
-def test_strict_types_sync_valid():
-    @strict_types
+def test_validate_types_success():
+    @validate_types
     def add(a: int, b: int) -> int:
         return a + b
-    
+        
     assert add(1, 2) == 3
 
-@pytest.mark.skipif(strict_types is None, reason="strict_types/validate_types not found")
-def test_strict_types_sync_invalid_arg():
-    @strict_types
+def test_validate_types_arg_error():
+    @validate_types
     def add(a: int, b: int) -> int:
         return a + b
-    
-    with pytest.raises(ValueError, match="Type validation failed"):
-        add("not_an_int", 2)
+        
+    with pytest.raises(TypeError, match="Validation error for argument"):
+        add(1, "two")
 
-@pytest.mark.skipif(strict_types is None, reason="strict_types/validate_types not found")
-def test_strict_types_sync_invalid_return():
-    @strict_types
-    def get_string() -> str:
-        return 123
-    
-    with pytest.raises(ValueError, match="Type validation failed for return value"):
-        get_string()
+def test_validate_types_return_error():
+    @validate_types
+    def bad_return(a: int) -> int:
+        return "not an int" # type: ignore
+        
+    with pytest.raises(TypeError, match="Validation error for return value"):
+        bad_return(1)
 
-@pytest.mark.skipif(strict_types is None, reason="strict_types/validate_types not found")
-def test_strict_types_async_valid():
-    @strict_types
-    async def async_add(a: int, b: int) -> int:
+def test_validate_types_no_hints():
+    @validate_types
+    def no_hints(a, b):
         return a + b
         
-    assert asyncio.run(async_add(1, 2)) == 3
-
-@pytest.mark.skipif(strict_types is None, reason="strict_types/validate_types not found")
-def test_strict_types_async_invalid():
-    @strict_types
-    async def async_add(a: int, b: int) -> int:
-        return a + b
-        
-    with pytest.raises(ValueError, match="Type validation failed"):
-        asyncio.run(async_add("1", 2))
+    assert no_hints(1, 2) == 3

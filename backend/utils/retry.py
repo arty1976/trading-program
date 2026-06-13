@@ -1,76 +1,82 @@
 import functools
 import asyncio
-import time
 import logging
-from typing import Any, Callable, TypeVar, Sequence
+import time
+import random
+from typing import Any, Callable, TypeVar
 
-F = TypeVar("F", bound=Callable[..., Any])
 logger = logging.getLogger(__name__)
 
-def retry_sync(
+F = TypeVar('F', bound=Callable[..., Any])
+
+def retry(
     max_retries: int = 3,
-    delay: float = 1.0,
-    backoff: float = 2.0,
-    exceptions: Sequence[type[Exception]] = (Exception,),
+    base_delay: float = 1.0,
+    max_delay: float = 60.0,
+    exponential_base: float = 2.0,
+    jitter: bool = True,
+    exceptions: tuple[type[BaseException], ...] = (Exception,),
 ) -> Callable[[F], F]:
     """
-    Synchronous retry decorator with exponential backoff.
+    Retry decorator with exponential backoff for synchronous functions.
     """
     def decorator(func: F) -> F:
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
-            _delay = delay
-            last_exception = None
-            for attempt in range(max_retries + 1):
+            num_retries = 0
+            delay = base_delay
+            
+            while True:
                 try:
                     return func(*args, **kwargs)
                 except exceptions as e:
-                    last_exception = e
-                    if attempt == max_retries:
-                        logger.error(f"Max retries ({max_retries}) reached for {func.__name__}.")
+                    num_retries += 1
+                    if num_retries > max_retries:
+                        logger.error(f"Max retries ({max_retries}) exceeded for {func.__name__}. Last error: {e}")
                         raise
-                    logger.warning(
-                        f"Attempt {attempt + 1}/{max_retries + 1} for {func.__name__} failed: {e}. "
-                        f"Retrying in {_delay:.2f}s..."
-                    )
-                    time.sleep(_delay)
-                    _delay *= backoff
-            if last_exception:
-                raise last_exception
-            raise RuntimeError("Retry loop exited unexpectedly")
+                    
+                    if jitter:
+                        delay = delay * (0.5 + random.random())
+                    
+                    logger.warning(f"Retrying {func.__name__} in {delay:.2f}s (attempt {num_retries}/{max_retries}) after error: {e}")
+                    time.sleep(delay)
+                    
+                    delay = min(delay * exponential_base, max_delay)
         return wrapper # type: ignore
     return decorator
 
-def retry_async(
+def async_retry(
     max_retries: int = 3,
-    delay: float = 1.0,
-    backoff: float = 2.0,
-    exceptions: Sequence[type[Exception]] = (Exception,),
+    base_delay: float = 1.0,
+    max_delay: float = 60.0,
+    exponential_base: float = 2.0,
+    jitter: bool = True,
+    exceptions: tuple[type[BaseException], ...] = (Exception,),
 ) -> Callable[[F], F]:
     """
-    Asynchronous retry decorator with exponential backoff.
+    Retry decorator with exponential backoff for asynchronous functions.
     """
     def decorator(func: F) -> F:
         @functools.wraps(func)
         async def wrapper(*args, **kwargs):
-            _delay = delay
-            last_exception = None
-            for attempt in range(max_retries + 1):
+            num_retries = 0
+            delay = base_delay
+            
+            while True:
                 try:
                     return await func(*args, **kwargs)
                 except exceptions as e:
-                    last_exception = e
-                    if attempt == max_retries:
-                        logger.error(f"Max retries ({max_retries}) reached for {func.__name__}.")
+                    num_retries += 1
+                    if num_retries > max_retries:
+                        logger.error(f"Max retries ({max_retries}) exceeded for {func.__name__}. Last error: {e}")
                         raise
-                    logger.warning(
-                        f"Attempt {attempt + 1}/{max_retries + 1} for {func.__name__} failed: {e}. "
-                        f"Retrying in {_delay:.2f}s..."
-                    )
-                    await asyncio.sleep(_delay)
-                    _delay *= backoff
-            if last_exception:
-                raise last_exception
-            raise RuntimeError("Retry loop exited unexpectedly")
+                    
+                    if jitter:
+                        delay = delay * (0.5 + random.random())
+                    
+                    logger.warning(f"Retrying {func.__name__} in {delay:.2f}s (attempt {num_retries}/{max_retries}) after error: {e}")
+                    await asyncio.sleep(delay)
+                    
+                    delay = min(delay * exponential_base, max_delay)
         return wrapper # type: ignore
     return decorator

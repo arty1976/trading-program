@@ -3,25 +3,25 @@ class TradingSystemError(Exception):
     pass
 
 class ConfigurationError(TradingSystemError):
-    """Raised when there is an error in system configuration."""
+    """Raised when there is a configuration or settings error."""
     pass
 
 class DataQualityError(TradingSystemError):
-    """Raised when data is missing, invalid, or fails quality checks."""
+    """Raised when data is missing, invalid, or of poor quality."""
     pass
 
-class BrokerAPIError(TradingSystemError):
-    """Raised when an external broker API call fails."""
-    pass
-
-class RiskLimitExceededError(TradingSystemError):
-    """Raised when a risk limit or threshold is breached."""
+class APIConnectionError(TradingSystemError):
+    """Raised when an external API connection fails."""
     pass
 
 class OrderExecutionError(TradingSystemError):
-    """Raised when an order fails to execute or is rejected."""
+    """Raised when an order execution fails."""
     pass
 
-class DatabaseError(TradingSystemError):
-    """Raised on database connection or query failures."""
+class RiskLimitExceededError(TradingSystemError):
+    """Raised when a risk limit is breached."""
+    pass
+
+class AuthenticationError(TradingSystemError):
+    """Raised when authentication fails."""
     pass

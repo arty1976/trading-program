@@ -1,84 +1,90 @@
 """
 Centralized configuration management for K-Stock Quant Auto-Trading system.
-Loads environment variables, validates trading modes, and provides typed access.
+Loads environment variables, validates trading modes and KIS environment matrix,
+and provides typed access to all configuration values.
 """
 
-from typing import Literal, Optional
+from typing import Literal
 from pydantic import Field, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+
+try:
+    from pydantic_settings import BaseSettings
+except ImportError:
+    from pydantic import BaseSettings
 
 
 class Settings(BaseSettings):
     """
     System settings loaded from environment variables and .env file.
-    Implements fail-closed validation matrix according to design §5.3.
+    Implements fail-closed validation for trading modes and KIS environments.
     """
     
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        case_sensitive=True,
-        extra="ignore",
-    )
-
-    # --- Trading Mode & Environment ---
+    # Trading & Environment Modes
     TRADING_MODE: Literal[
-        "dry_run", "paper_trading", "kis_virtual", "live_approval", "live_auto"
-    ] = "dry_run"
+        'dry_run', 
+        'paper_trading', 
+        'kis_virtual', 
+        'live_approval', 
+        'live_auto'
+    ] = 'dry_run'
     
-    KIS_ENV: Literal["virtual", "real", ""] = ""
-
-    # --- KIS API Credentials ---
-    KIS_APP_KEY: Optional[str] = None
-    KIS_APP_SECRET: Optional[str] = None
-    KIS_ACCOUNT_NO: Optional[str] = None
-    KIS_ACCOUNT_PASSWORD: Optional[str] = None
-
-    # --- Database ---
-    DATABASE_URL: str = "sqlite+aiosqlite:///./db/trading.db"
-
-    # --- Trading Parameters ---
+    KIS_ENV: Literal['virtual', 'real', ''] = ''
+    
+    # KIS API Credentials (Secrets)
+    KIS_APP_KEY: str | None = None
+    KIS_APP_SECRET: str | None = None
+    KIS_ACCOUNT_NO: str | None = None
+    KIS_ACCOUNT_PASSWORD: str | None = None
+    
+    # Database
+    DATABASE_URL: str = 'sqlite+aiosqlite:///./db/trading.db'
+    
+    # Risk Management
     # DAILY_LOSS_LIMIT allows negative values (e.g., -0.02 for -2%)
     DAILY_LOSS_LIMIT: float = Field(default=-0.02, ge=-1.0, le=1.0)
-    MAX_POSITION_WEIGHT: float = Field(default=0.1, ge=0.0, le=1.0)
     
-    # --- Logging ---
-    LOG_LEVEL: str = "INFO"
+    # Logging
+    LOG_LEVEL: str = 'INFO'
 
-    @model_validator(mode="after")
-    def validate_trading_matrix(self) -> "Settings":
+    model_config = {
+        "env_file": ".env",
+        "env_file_encoding": "utf-8",
+        "extra": "ignore",
+        "case_sensitive": True,
+    }
+
+    @model_validator(mode='after')
+    def validate_mode_and_env_matrix(self) -> 'Settings':
         """
-        Validates the TRADING_MODE and KIS_ENV matrix (§5.3).
-        Fail-closed: raises ValueError if required keys are missing or environment mismatches.
+        Validates the TRADING_MODE and KIS_ENV combination according to §5.3 matrix.
+        Enforces fail-closed behavior for invalid combinations or missing secrets in live modes.
         """
-        mode = self.TRADING_MODE
-        env = self.KIS_ENV
-        
-        required_keys = {
-            "KIS_APP_KEY": self.KIS_APP_KEY,
-            "KIS_APP_SECRET": self.KIS_APP_SECRET,
-            "KIS_ACCOUNT_NO": self.KIS_ACCOUNT_NO,
-            "KIS_ACCOUNT_PASSWORD": self.KIS_ACCOUNT_PASSWORD,
+        matrix = {
+            'dry_run': [''],
+            'paper_trading': [''],
+            'kis_virtual': ['virtual'],
+            'live_approval': ['real'],
+            'live_auto': ['real'],
         }
         
-        if mode in ("live_approval", "live_auto"):
-            if env != "real":
-                raise ValueError(
-                    f"TRADING_MODE '{mode}' strictly requires KIS_ENV='real' but got '{env}'"
-                )
-            for key, val in required_keys.items():
-                if not val:
-                    raise ValueError(f"{key} is required")
-                    
-        elif mode == "kis_virtual":
-            if env != "virtual":
-                raise ValueError(
-                    f"TRADING_MODE '{mode}' strictly requires KIS_ENV='virtual' but got '{env}'"
-                )
-            for key, val in required_keys.items():
-                if not val:
-                    raise ValueError(f"{key} is required")
-                    
+        allowed_envs = matrix.get(self.TRADING_MODE, [])
+        if self.KIS_ENV not in allowed_envs:
+            raise ValueError(
+                f"TRADING_MODE={self.TRADING_MODE} strictly requires KIS_ENV in {allowed_envs} but got '{self.KIS_ENV}'"
+            )
+            
+        live_modes = {'live_approval', 'live_auto'}
+        if self.TRADING_MODE in live_modes:
+            required_keys = [
+                'KIS_APP_KEY', 
+                'KIS_APP_SECRET', 
+                'KIS_ACCOUNT_NO', 
+                'KIS_ACCOUNT_PASSWORD'
+            ]
+            missing = [k for k in required_keys if not getattr(self, k)]
+            if missing:
+                raise ValueError(f"{', '.join(missing)} is required")
+                
         return self
 
 
@@ -87,5 +93,5 @@ settings = Settings()
 
 
 def get_settings() -> Settings:
-    """Returns the singleton Settings instance."""
+    """Helper function to retrieve the singleton settings instance."""
     return settings

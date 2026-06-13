@@ -1,70 +1,72 @@
 import pytest
-from unittest.mock import patch
-from backend.utils import decorators
-from backend.utils import retry as retry_module
+import time
+from unittest.mock import patch, MagicMock
+from backend.utils.retry import retry
 
-# Robust import for retry
-retry = getattr(decorators, 'retry', None)
-if retry is None:
-    retry = getattr(retry_module, 'retry', getattr(retry_module, 'retry_sync', None))
-
-@pytest.mark.skipif(retry is None, reason="retry not found")
-@patch('time.sleep', return_value=None)
-def test_retry_success_first_attempt(mock_sleep):
-    call_count = 0
+def test_retry_success_first_try():
+    mock_func = MagicMock(return_value="success")
     
-    @retry(max_retries=3, delay=1.0, backoff=2.0, exceptions=(Exception,))
-    def succeed():
-        nonlocal call_count
-        call_count += 1
-        return "ok"
+    @retry(max_retries=3, base_delay=1.0, exponential_base=2.0, exceptions=(Exception,), jitter=False)
+    def my_func():
+        return mock_func()
         
-    assert succeed() == "ok"
-    assert call_count == 1
-    mock_sleep.assert_not_called()
+    result = my_func()
+    assert result == "success"
+    assert mock_func.call_count == 1
 
-@pytest.mark.skipif(retry is None, reason="retry not found")
-@patch('time.sleep', return_value=None)
-def test_retry_eventual_success_with_defaults(mock_sleep):
-    call_count = 0
+def test_retry_success_after_retries():
+    mock_func = MagicMock(side_effect=[ValueError("fail"), ValueError("fail"), "success"])
     
-    @retry(max_retries=3, delay=1.0, backoff=2.0, exceptions=(Exception,))
-    def fail_then_succeed():
-        nonlocal call_count
-        call_count += 1
-        if call_count < 3:
-            raise ValueError("fail")
-        return "ok"
-        
-    assert fail_then_succeed() == "ok"
-    assert call_count == 3
-    mock_sleep.assert_any_call(1.0)
-    mock_sleep.assert_any_call(2.0)
+    with patch("backend.utils.retry.time.sleep") as mock_sleep:
+        @retry(max_retries=3, base_delay=1.0, exponential_base=2.0, exceptions=(ValueError,), jitter=False)
+        def my_func():
+            return mock_func()
+            
+        result = my_func()
+        assert result == "success"
+        assert mock_func.call_count == 3
+        assert mock_sleep.call_count == 2
 
-@pytest.mark.skipif(retry is None, reason="retry not found")
-@patch('time.sleep', return_value=None)
-def test_retry_exhausted_raises_original_exception(mock_sleep):
-    call_count = 0
+def test_retry_exhausted():
+    mock_func = MagicMock(side_effect=ValueError("always fail"))
     
-    @retry(max_retries=2, delay=1.0, backoff=2.0, exceptions=(ValueError,))
-    def always_fail():
-        nonlocal call_count
-        call_count += 1
-        raise ValueError("always fail")
-        
-    with pytest.raises(ValueError, match="always fail"):
-        always_fail()
-        
-    assert call_count == 3  # 1 initial + 2 retries
+    with patch("backend.utils.retry.time.sleep") as mock_sleep:
+        @retry(max_retries=2, base_delay=1.0, exponential_base=2.0, exceptions=(ValueError,), jitter=False)
+        def my_func():
+            return mock_func()
+            
+        with pytest.raises(ValueError, match="always fail"):
+            my_func()
+            
+        # 1 initial + 2 retries = 3 calls
+        assert mock_func.call_count == 3
+        assert mock_sleep.call_count == 2
 
-@pytest.mark.skipif(retry is None, reason="retry not found")
-@patch('time.sleep', return_value=None)
-def test_retry_ignores_unlisted_exceptions(mock_sleep):
-    @retry(max_retries=3, delay=1.0, backoff=2.0, exceptions=(ValueError,))
-    def raise_type_error():
-        raise TypeError("wrong type")
+def test_retry_unhandled_exception():
+    mock_func = MagicMock(side_effect=TypeError("wrong type"))
+    
+    with patch("backend.utils.retry.time.sleep") as mock_sleep:
+        @retry(max_retries=3, base_delay=1.0, exponential_base=2.0, exceptions=(ValueError,), jitter=False)
+        def my_func():
+            return mock_func()
+            
+        with pytest.raises(TypeError, match="wrong type"):
+            my_func()
+            
+        assert mock_func.call_count == 1
+        mock_sleep.assert_not_called()
+
+def test_retry_exponential_backoff():
+    mock_func = MagicMock(side_effect=[ValueError(), ValueError(), "success"])
+    
+    with patch("backend.utils.retry.time.sleep") as mock_sleep:
+        @retry(max_retries=3, base_delay=1.0, exponential_base=2.0, exceptions=(ValueError,), jitter=False)
+        def my_func():
+            return mock_func()
+            
+        my_func()
         
-    with pytest.raises(TypeError):
-        raise_type_error()
-        
-    mock_sleep.assert_not_called()
+        # Delays should be 1.0, then 2.0
+        assert mock_sleep.call_count == 2
+        mock_sleep.assert_any_call(1.0)
+        mock_sleep.assert_any_call(2.0)

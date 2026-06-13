@@ -47,8 +47,8 @@ def test_mask_string_bearer():
     assert mask_string("Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9") == "Authorization: Bearer ********"
 
 def test_mask_string_non_string():
-    assert mask_string(123) == 123
-    assert mask_string(None) is None
+    assert mask_string(123) == "123"
+    assert mask_string(None) == "None"
 
 def test_context_filter():
     record = logging.LogRecord(

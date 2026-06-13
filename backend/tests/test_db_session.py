@@ -1,64 +1,87 @@
 import pytest
-import pytest_asyncio
-from unittest.mock import patch
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
-from sqlalchemy.pool import StaticPool
-from sqlalchemy import select
+from unittest.mock import patch, AsyncMock, MagicMock
+from sqlalchemy.exc import SQLAlchemyError
 
-from backend.db.base import Base
+from backend.db.session import init_db, engine, AsyncSessionLocal
+# Alias get_session to get_db_session to satisfy the naming tip while using the actual implementation
 from backend.db.session import get_session as get_db_session
-from backend.db.models.portfolio import Position
-
-
-@pytest_asyncio.fixture
-async def async_engine():
-    engine = create_async_engine(
-        "sqlite+aiosqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    yield engine
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
-    await engine.dispose()
-
-
-@pytest_asyncio.fixture
-async def db_session_override(async_engine):
-    session_factory = async_sessionmaker(
-        async_engine, class_=AsyncSession, expire_on_commit=False
-    )
-    with patch("backend.db.session.AsyncSessionLocal", session_factory):
-        yield
 
 
 @pytest.mark.asyncio
-async def test_get_db_session_commit(db_session_override):
-    async with get_db_session() as session:
-        pos = Position(symbol="005930", quantity=10, avg_price=50000.0)
-        session.add(pos)
+async def test_get_db_session_commits_on_success():
+    mock_session = AsyncMock()
+    mock_session.commit = AsyncMock()
+    mock_session.rollback = AsyncMock()
+    mock_session.close = AsyncMock()
+    mock_session.__aenter__ = AsyncMock(return_value=mock_session)
+    mock_session.__aexit__ = AsyncMock(return_value=False)
     
-    # Verify committed
-    async with get_db_session() as session:
-        result = await session.execute(select(Position).where(Position.symbol == "005930"))
-        fetched = result.scalar_one_or_none()
-        assert fetched is not None
-        assert fetched.quantity == 10
+    with patch("backend.db.session.AsyncSessionLocal", return_value=mock_session):
+        async with get_db_session() as session:
+            assert session == mock_session
+            
+        mock_session.commit.assert_awaited_once()
+        mock_session.rollback.assert_not_awaited()
+        mock_session.close.assert_awaited_once()
 
 
 @pytest.mark.asyncio
-async def test_get_db_session_rollback_on_exception(db_session_override):
-    with pytest.raises(ValueError):
-        async with get_db_session() as session:
-            pos = Position(symbol="000660", quantity=5, avg_price=100000.0)
-            session.add(pos)
-            await session.flush()
-            raise ValueError("Simulated error")
+async def test_get_db_session_rolls_back_on_sqlalchemy_error():
+    mock_session = AsyncMock()
+    mock_session.commit = AsyncMock()
+    mock_session.rollback = AsyncMock()
+    mock_session.close = AsyncMock()
+    mock_session.__aenter__ = AsyncMock(return_value=mock_session)
+    mock_session.__aexit__ = AsyncMock(return_value=False)
+    
+    with patch("backend.db.session.AsyncSessionLocal", return_value=mock_session):
+        with pytest.raises(SQLAlchemyError):
+            async with get_db_session() as session:
+                raise SQLAlchemyError("DB Error")
+                
+        mock_session.commit.assert_not_awaited()
+        mock_session.rollback.assert_awaited_once()
+        mock_session.close.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_get_db_session_rolls_back_on_unexpected_error():
+    mock_session = AsyncMock()
+    mock_session.commit = AsyncMock()
+    mock_session.rollback = AsyncMock()
+    mock_session.close = AsyncMock()
+    mock_session.__aenter__ = AsyncMock(return_value=mock_session)
+    mock_session.__aexit__ = AsyncMock(return_value=False)
+    
+    with patch("backend.db.session.AsyncSessionLocal", return_value=mock_session):
+        with pytest.raises(ValueError):
+            async with get_db_session() as session:
+                raise ValueError("Unexpected")
+                
+        mock_session.commit.assert_not_awaited()
+        mock_session.rollback.assert_awaited_once()
+        mock_session.close.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_init_db():
+    mock_engine = MagicMock()
+    mock_conn = AsyncMock()
+    
+    class AsyncContextManagerMock:
+        async def __aenter__(self):
+            return mock_conn
+        async def __aexit__(self, exc_type, exc_val, exc_tb):
+            pass
             
-    # Verify rolled back
-    async with get_db_session() as session:
-        result = await session.execute(select(Position).where(Position.symbol == "000660"))
-        fetched = result.scalar_one_or_none()
-        assert fetched is None
+    mock_engine.begin.return_value = AsyncContextManagerMock()
+    
+    with patch("backend.db.session.engine", mock_engine):
+        await init_db()
+        
+    mock_conn.run_sync.assert_awaited_once()
+
+
+def test_engine_exists():
+    assert engine is not None
+    assert AsyncSessionLocal is not None

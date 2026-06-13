@@ -1,4 +1,4 @@
-from sqlalchemy import String, Integer, Float, DateTime, Numeric, JSON
+from sqlalchemy import String, Integer, DateTime, Float, Numeric, JSON
 from sqlalchemy.orm import Mapped, mapped_column
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -12,10 +12,9 @@ class AIDecision(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     decision_id: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
     symbol: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
-    decision: Mapped[str] = mapped_column(String(10), nullable=False)
-    confidence: Mapped[float] = mapped_column(Float, nullable=True)
+    decision_type: Mapped[str] = mapped_column(String(20), nullable=False)
     raw_response: Mapped[dict] = mapped_column(JSON, nullable=False)
-    validator_status: Mapped[str] = mapped_column(String(20), nullable=True)
+    validator_status: Mapped[str] = mapped_column(String(20), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now_kst)
 
 class Order(Base):
@@ -23,12 +22,12 @@ class Order(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     order_intent_id: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     client_order_id: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
-    broker_order_id: Mapped[str] = mapped_column(String(100), nullable=True)
     symbol: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
     decision: Mapped[str] = mapped_column(String(10), nullable=False)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
-    price: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+    price: Mapped[float] = mapped_column(Numeric(15, 4), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False)
+    broker_order_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now_kst)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now_kst, onupdate=_now_kst)
 
@@ -38,7 +37,23 @@ class Execution(Base):
     execution_id: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     client_order_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     symbol: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
-    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
-    price: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+    executed_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    executed_price: Mapped[float] = mapped_column(Numeric(15, 4), nullable=False)
     executed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now_kst)
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    event_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    entity_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    details: Mapped[dict] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now_kst)
+
+class RiskEvent(Base):
+    __tablename__ = "risk_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    event_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    symbol: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    details: Mapped[dict] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now_kst)

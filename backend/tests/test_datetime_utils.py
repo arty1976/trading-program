@@ -1,52 +1,76 @@
 import pytest
-from datetime import datetime, date
+from datetime import datetime, date, time
 from zoneinfo import ZoneInfo
-from backend.utils import datetime_utils
-from backend.utils.datetime_utils import now_kst, today_kst, to_kst, is_trading_day, KST
+from unittest.mock import patch
 
-def test_now_kst_returns_aware_datetime():
-    dt = now_kst()
-    assert isinstance(dt, datetime)
-    assert dt.tzinfo == KST
+from backend.utils.datetime_utils import (
+    KST,
+    get_current_kst,
+    get_today_kst,
+    is_trading_day,
+    is_market_open,
+)
 
-def test_today_kst_returns_date():
-    d = today_kst()
-    assert isinstance(d, date)
+def test_kst_timezone():
+    assert KST == ZoneInfo("Asia/Seoul")
 
-def test_to_kst_naive_datetime():
-    naive_dt = datetime(2023, 1, 1, 12, 0, 0)
-    result = to_kst(naive_dt)
-    assert result.tzinfo == KST
-    assert result.year == 2023
-    assert result.hour == 12
+def test_get_current_kst():
+    now = get_current_kst()
+    assert isinstance(now, datetime)
+    assert now.tzinfo == KST
 
-def test_to_kst_aware_datetime():
-    utc = ZoneInfo("UTC")
-    aware_dt = datetime(2023, 1, 1, 12, 0, 0, tzinfo=utc)
-    result = to_kst(aware_dt)
-    assert result.tzinfo == KST
-    assert result.hour == 21  # UTC+9
-
-def test_is_trading_day_weekend():
-    # 2023-01-01 is Sunday
-    d = date(2023, 1, 1)
-    assert is_trading_day(d) is False
+def test_get_today_kst():
+    today = get_today_kst()
+    assert isinstance(today, date)
 
 def test_is_trading_day_weekday():
-    # 2023-01-02 is Monday
-    d = date(2023, 1, 2)
-    assert is_trading_day(d, holidays_set=set()) is True
+    # Wednesday
+    d = date(2023, 10, 4)
+    assert is_trading_day(d) is True
 
-def test_is_trading_day_holiday():
-    d = date(2023, 1, 2)
-    assert is_trading_day(d, holidays_set={d}) is False
+def test_is_trading_day_weekend():
+    # Saturday
+    d = date(2023, 10, 7)
+    assert is_trading_day(d) is False
+    # Sunday
+    d = date(2023, 10, 8)
+    assert is_trading_day(d) is False
+
+def test_is_trading_day_default():
+    with patch("backend.utils.datetime_utils.get_today_kst") as mock_today:
+        mock_today.return_value = date(2023, 10, 4) # Wednesday
+        assert is_trading_day() is True
+
+def test_is_market_open_during_hours():
+    # Wednesday 10:00 KST
+    dt = datetime(2023, 10, 4, 10, 0, tzinfo=KST)
+    assert is_market_open(dt) is True
+
+def test_is_market_open_before_hours():
+    # Wednesday 08:59 KST
+    dt = datetime(2023, 10, 4, 8, 59, tzinfo=KST)
+    assert is_market_open(dt) is False
+
+def test_is_market_open_after_hours():
+    # Wednesday 15:31 KST
+    dt = datetime(2023, 10, 4, 15, 31, tzinfo=KST)
+    assert is_market_open(dt) is False
+
+def test_is_market_open_weekend():
+    # Saturday 10:00 KST
+    dt = datetime(2023, 10, 7, 10, 0, tzinfo=KST)
+    assert is_market_open(dt) is False
+
+def test_is_market_open_naive_datetime():
+    dt = datetime(2023, 10, 4, 10, 0)
+    with pytest.raises(ValueError, match="Naive datetime is not allowed"):
+        is_market_open(dt)
+
+def test_is_market_open_boundary():
+    # 09:00 exactly
+    dt_open = datetime(2023, 10, 4, 9, 0, tzinfo=KST)
+    assert is_market_open(dt_open) is True
     
-def test_is_trading_day_default_today():
-    result = is_trading_day()
-    assert isinstance(result, bool)
-
-def test_is_market_open_exists():
-    is_market_open = getattr(datetime_utils, 'is_market_open', None)
-    if is_market_open is not None:
-        result = is_market_open()
-        assert isinstance(result, bool)
+    # 15:30 exactly
+    dt_close = datetime(2023, 10, 4, 15, 30, tzinfo=KST)
+    assert is_market_open(dt_close) is True

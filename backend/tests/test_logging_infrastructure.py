@@ -40,7 +40,7 @@ def test_exports():
 
 class TestMaskString:
     def test_mask_account_number(self):
-        assert "**********" in mask_string("Account: 12345678-01")
+        assert "********-**" in mask_string("Account: 12345678-01")
         assert "**********" in mask_string("Account: 1234567801")
         
     def test_mask_api_keys(self):
@@ -62,8 +62,8 @@ class TestMaskString:
         assert "Bearer ********" in masked
         
     def test_non_string_input(self):
-        assert mask_string(123) == 123
-        assert mask_string(None) is None
+        assert mask_string(123) == "123"
+        assert mask_string(None) == "None"
 
 
 class TestContextFilter:
@@ -108,7 +108,7 @@ class TestMaskingFormatter:
         formatter = MaskingFormatter(fmt=fmt)
         record = logging.LogRecord(
             name="test", level=logging.INFO, pathname="", lineno=0,
-            msg="Data: %(pwd)s", args={"pwd": "password=Secret"}, exc_info=None
+            msg="Data: %(pwd)s", args=({"pwd": "password=Secret"},), exc_info=None
         )
         record.trade_id = None
         out = formatter.format(record)

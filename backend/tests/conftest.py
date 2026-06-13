@@ -1,10 +1,13 @@
-import os
-import sys
+import pytest
 
-# Ensure DATABASE_URL is set before any backend modules are imported to prevent
-# module-level engine creation from failing or using unintended defaults.
-os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://postgres:postgres@localhost:5432/quant_trading")
-os.environ["TESTING"] = "1"
-
-# Add project root to sys.path if needed
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
+@pytest.fixture(autouse=True)
+def clean_env(monkeypatch):
+    """Isolate tests from environment variables and .env files."""
+    env_vars = [
+        "TRADING_MODE", "KIS_ENV", "KIS_APP_KEY", "KIS_APP_SECRET", 
+        "KIS_ACCOUNT_NO", "DATABASE_URL", "DAILY_LOSS_LIMIT", 
+        "MAX_POSITION_WEIGHT", "MAX_PORTFOLIO_ITEMS", "LOG_LEVEL", "TZ",
+        "KIS_ACCOUNT_PASSWORD"
+    ]
+    for var in env_vars:
+        monkeypatch.delenv(var, raising=False)
