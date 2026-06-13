@@ -21,3 +21,8 @@ class RiskLimitExceededError(TradingSystemError):
 class OrderValidationError(TradingSystemError):
     """Raised when an order fails validation checks."""
     pass
+
+
+class TypeValidationError(TradingSystemError):
+    """Raised when a type validation fails."""
+    pass

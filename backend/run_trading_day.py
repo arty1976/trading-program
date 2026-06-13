@@ -1,64 +1,51 @@
 import asyncio
-
-from backend.config import get_settings
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from backend.logging_utils import get_logger
-from backend.utils.datetime_utils import now_kst, is_trading_day
 
 logger = get_logger(__name__)
 
-
-async def pre_market_phase() -> None:
+async def run_trading_day(target_date: datetime | None = None) -> None:
     """
-    Pre-market phase: Data fetching, universe selection, AI analysis.
-    Placeholder for P1+ components.
+    Top-level orchestrator for the trading day lifecycle.
+    Defines phases: pre-market, market-hours, post-market.
     """
-    logger.info("=== PRE-MARKET PHASE START ===")
-    # TODO: Fetch daily prices, calculate factors, run AI universe selection
-    await asyncio.sleep(0.01)
-    logger.info("=== PRE-MARKET PHASE END ===")
-
-
-async def market_hours_phase() -> None:
-    """
-    Market-hours phase: Order execution, position monitoring, risk management.
-    Placeholder for P1+ components.
-    """
-    logger.info("=== MARKET-HOURS PHASE START ===")
-    # TODO: OMS execution, risk guard checks, portfolio rebalancing
-    await asyncio.sleep(0.01)
-    logger.info("=== MARKET-HOURS PHASE END ===")
-
-
-async def post_market_phase() -> None:
-    """
-    Post-market phase: Reconciliation, portfolio snapshot, audit logging.
-    Placeholder for P1+ components.
-    """
-    logger.info("=== POST-MARKET PHASE START ===")
-    # TODO: Reconcile executions, save portfolio snapshot, generate daily report
-    await asyncio.sleep(0.01)
-    logger.info("=== POST-MARKET PHASE END ===")
-
-
-async def run_trading_day() -> None:
-    """
-    Top-level orchestrator for a single trading day lifecycle.
-    """
-    settings = get_settings()
-    current_time = now_kst()
-    
-    logger.info(f"Starting trading day orchestrator at {current_time.isoformat()}")
-    
-    if not is_trading_day(current_time):
-        logger.info("Today is not a trading day. Skipping execution.")
-        return
+    if target_date is None:
+        target_date = datetime.now(ZoneInfo("Asia/Seoul"))
         
-    try:
-        await pre_market_phase()
-        await market_hours_phase()
-        await post_market_phase()
-    except Exception as e:
-        logger.error(f"Critical error during trading day lifecycle: {e}")
-        raise
-        
-    logger.info("Trading day lifecycle completed successfully.")
+    logger.info(f"Starting trading day orchestrator for {target_date.strftime('%Y-%m-%d')}")
+    
+    # Phase 1: Pre-Market
+    await _pre_market_phase(target_date)
+    
+    # Phase 2: Market Hours
+    await _market_hours_phase(target_date)
+    
+    # Phase 3: Post-Market
+    await _post_market_phase(target_date)
+    
+    logger.info(f"Trading day orchestrator completed for {target_date.strftime('%Y-%m-%d')}")
+
+async def _pre_market_phase(target_date: datetime) -> None:
+    logger.info("=== PRE-MARKET PHASE ===")
+    # Placeholder hooks for P1+ components
+    # - Load market data
+    # - Calculate factors
+    # - AI decision making
+    logger.info("Pre-market phase completed (placeholder).")
+
+async def _market_hours_phase(target_date: datetime) -> None:
+    logger.info("=== MARKET HOURS PHASE ===")
+    # Placeholder hooks for P1+ components
+    # - Order execution
+    # - Position monitoring
+    # - Risk management
+    logger.info("Market hours phase completed (placeholder).")
+
+async def _post_market_phase(target_date: datetime) -> None:
+    logger.info("=== POST-MARKET PHASE ===")
+    # Placeholder hooks for P1+ components
+    # - Reconciliation
+    # - Portfolio snapshot
+    # - Daily reporting
+    logger.info("Post-market phase completed (placeholder).")

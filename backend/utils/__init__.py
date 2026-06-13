@@ -13,6 +13,7 @@ from backend.utils.exceptions import (
     BrokerAPIError,
     RiskLimitExceededError,
     OrderValidationError,
+    TypeValidationError,
 )
 from backend.utils.decorators import strict_types, retry
 
@@ -29,6 +30,7 @@ __all__ = [
     "BrokerAPIError",
     "RiskLimitExceededError",
     "OrderValidationError",
+    "TypeValidationError",
     "strict_types",
     "retry",
 ]
