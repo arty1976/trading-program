@@ -1,93 +1,99 @@
 import functools
 import inspect
-import types
 import time
 import logging
-from typing import Callable, Any, TypeVar, cast, get_origin, get_args
-
-from .exceptions import TradingSystemError
+import types
+import typing
+from typing import get_type_hints, get_origin, get_args, Any, Callable
 
 logger = logging.getLogger(__name__)
 
-F = TypeVar('F', bound=Callable[..., Any])
+def _check_type(value: Any, expected_type: Any) -> bool:
+    if expected_type is Any:
+        return True
+        
+    origin = get_origin(expected_type)
+    args = get_args(expected_type)
+    
+    # Handle Union types (e.g., int | str, Union[int, str])
+    if origin is types.UnionType or origin is typing.Union:
+        return any(_check_type(value, arg) for arg in args)
+        
+    # For actual generic collections like list, dict, etc., skip deep validation
+    if origin is not None:
+        try:
+            return isinstance(value, origin)
+        except TypeError:
+            return True
+        
+    # Basic type check
+    try:
+        return isinstance(value, expected_type)
+    except TypeError:
+        return True
 
-def strict_types(func: F) -> F:
+def strict_types(func: Callable) -> Callable:
     """
-    Decorator that validates function arguments against their type hints at runtime.
-    Supports Python 3.12 syntax including PEP 604 unions (X | Y).
+    Decorator that validates the types of arguments and return values at runtime.
+    Supports Union types (e.g., int | str, Union[int, str]).
     """
-    sig = inspect.signature(func)
+    hints = get_type_hints(func)
     
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
-        bound_args = sig.bind(*args, **kwargs)
-        bound_args.apply_defaults()
+        sig = inspect.signature(func)
+        bound = sig.bind(*args, **kwargs)
+        bound.apply_defaults()
         
-        for name, value in bound_args.arguments.items():
-            if name in sig.parameters:
-                param = sig.parameters[name]
-                if param.annotation is not inspect.Parameter.empty:
-                    expected_type = param.annotation
+        for name, value in bound.arguments.items():
+            if name in hints:
+                expected_type = hints[name]
+                if not _check_type(value, expected_type):
+                    raise TypeError(
+                        f"Argument '{name}' expected {expected_type}, got {type(value).__name__}"
+                    )
                     
-                    origin = get_origin(expected_type)
-                    if origin is not None:
-                        # Skip deep validation for generic types like list[int], dict[str, int]
-                        # to avoid false positives and performance overhead.
-                        continue
-                        
-                    if isinstance(expected_type, type):
-                        if not isinstance(value, expected_type):
-                            raise TypeError(
-                                f"Argument '{name}' expected {expected_type.__name__}, "
-                                f"got {type(value).__name__}"
-                            )
-                    elif isinstance(expected_type, types.UnionType):
-                        # Handle PEP 604 unions (e.g., int | str | None)
-                        valid_types = tuple(
-                            t for t in get_args(expected_type) if isinstance(t, type)
-                        )
-                        if valid_types and not isinstance(value, valid_types):
-                            raise TypeError(
-                                f"Argument '{name}' expected one of {valid_types}, "
-                                f"got {type(value).__name__}"
-                            )
-        return func(*args, **kwargs)
-    
-    return cast(F, wrapper)
+        result = func(*args, **kwargs)
+        
+        if 'return' in hints:
+            expected_return = hints['return']
+            if not _check_type(result, expected_return):
+                raise TypeError(
+                    f"Return value expected {expected_return}, got {type(result).__name__}"
+                )
+                
+        return result
+    return wrapper
 
 def retry(
     max_retries: int = 3,
     delay: float = 1.0,
     backoff: float = 2.0,
     exceptions: tuple[type[Exception], ...] = (Exception,)
-) -> Callable[[F], F]:
+):
     """
-    Decorator that retries a function call with exponential backoff.
+    Decorator that retries a function with exponential backoff.
     """
-    def decorator(func: F) -> F:
+    def decorator(func: Callable) -> Callable:
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
-            _delay = delay
-            last_exception: Exception | None = None
+            current_delay = delay
+            last_exception = None
             for attempt in range(max_retries + 1):
                 try:
                     return func(*args, **kwargs)
                 except exceptions as e:
                     last_exception = e
                     if attempt == max_retries:
-                        logger.error(
-                            f"Function {func.__name__} failed after {max_retries + 1} attempts. "
-                            f"Last error: {e}"
-                        )
+                        logger.error(f"Function {func.__name__} failed after {max_retries + 1} attempts: {e}")
                         raise
                     logger.warning(
-                        f"Function {func.__name__} failed on attempt {attempt + 1}. "
-                        f"Retrying in {_delay:.2f}s. Error: {e}"
+                        f"Function {func.__name__} failed (attempt {attempt + 1}/{max_retries + 1}): {e}. "
+                        f"Retrying in {current_delay:.2f}s..."
                     )
-                    time.sleep(_delay)
-                    _delay *= backoff
+                    time.sleep(current_delay)
+                    current_delay *= backoff
             if last_exception:
                 raise last_exception
-            raise TradingSystemError("Retry loop exited unexpectedly")
-        return cast(F, wrapper)
+        return wrapper
     return decorator

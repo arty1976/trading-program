@@ -7,7 +7,7 @@ class ConfigurationError(TradingSystemError):
     pass
 
 class DataQualityError(TradingSystemError):
-    """Raised when data quality issues are detected."""
+    """Raised when data quality issues are detected (e.g., missing data)."""
     pass
 
 class BrokerAPIError(TradingSystemError):

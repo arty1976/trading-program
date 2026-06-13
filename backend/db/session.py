@@ -1,53 +1,40 @@
-import os
 import logging
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.pool import NullPool, AsyncAdaptedQueuePool
 
-from backend.db.base import Base
+from backend.config import get_settings
 
 logger = logging.getLogger(__name__)
+settings = get_settings()
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./local.db")
+# SQLite does not support pool_size and max_overflow with the default pool
+pool_class = NullPool if "sqlite" in settings.DATABASE_URL else AsyncAdaptedQueuePool
 
-if DATABASE_URL.startswith("sqlite"):
-    pool_class = NullPool
-    connect_args = {"check_same_thread": False}
-else:
-    pool_class = AsyncAdaptedQueuePool
-    connect_args = {}
+engine = create_async_engine(
+    settings.DATABASE_URL,
+    echo=False,
+    pool_pre_ping=True,
+    poolclass=pool_class,
+)
 
-try:
-    engine = create_async_engine(
-        DATABASE_URL,
-        echo=False,
-        poolclass=pool_class,
-        pool_size=10,
-        max_overflow=20,
-        pool_pre_ping=True,
-        connect_args=connect_args,
-    )
-except Exception as e:
-    logger.error(f"Failed to create database engine: {e}")
-    raise
-
-AsyncSessionLocal = async_sessionmaker(
-    bind=engine,
+async_session_factory = async_sessionmaker(
+    engine,
     class_=AsyncSession,
     expire_on_commit=False,
 )
 
 @asynccontextmanager
 async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
-    async with AsyncSessionLocal() as session:
+    async with async_session_factory() as session:
         try:
             yield session
             await session.commit()
         except Exception as e:
             await session.rollback()
-            logger.error(f"Database session error: {e}")
+            logger.error(f"Database session error: {e}", exc_info=True)
             raise
         finally:
             await session.close()

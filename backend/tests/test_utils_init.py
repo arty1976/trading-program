@@ -1,19 +1,30 @@
-import pytest
-import backend.utils as utils
+from backend.utils import (
+    now_kst,
+    today_kst,
+    to_kst,
+    is_trading_day,
+    is_market_open,
+    TradingSystemError,
+    ConfigurationError,
+    DataQualityError,
+    BrokerAPIError,
+    RiskLimitExceededError,
+    OrderValidationError,
+    strict_types,
+    retry,
+)
 
-def test_exports():
-    assert hasattr(utils, 'now_kst')
-    assert hasattr(utils, 'today_kst')
-    assert hasattr(utils, 'to_kst')
-    assert hasattr(utils, 'is_trading_day')
-    assert hasattr(utils, 'is_market_open')
-    
-    assert hasattr(utils, 'TradingSystemError')
-    assert hasattr(utils, 'ConfigurationError')
-    assert hasattr(utils, 'DataQualityError')
-    assert hasattr(utils, 'BrokerAPIError')
-    assert hasattr(utils, 'RiskLimitExceededError')
-    assert hasattr(utils, 'OrderValidationError')
-    
-    assert hasattr(utils, 'strict_types')
-    assert hasattr(utils, 'retry')
+def test_imports():
+    assert callable(now_kst)
+    assert callable(today_kst)
+    assert callable(to_kst)
+    assert callable(is_trading_day)
+    assert callable(is_market_open)
+    assert issubclass(TradingSystemError, Exception)
+    assert issubclass(ConfigurationError, TradingSystemError)
+    assert issubclass(DataQualityError, TradingSystemError)
+    assert issubclass(BrokerAPIError, TradingSystemError)
+    assert issubclass(RiskLimitExceededError, TradingSystemError)
+    assert issubclass(OrderValidationError, TradingSystemError)
+    assert callable(strict_types)
+    assert callable(retry)

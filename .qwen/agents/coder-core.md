@@ -61,16 +61,21 @@ description: "시스템 설정, 데이터베이스 스키마 및 모델, 로깅 
     * Raise `ValueError` containing `"strictly requires ... but got ..."` for invalid TRADING_MODE and KIS_ENV combinations (e.g. if KIS_ENV does not match expected_env).
     * Raise `ValueError` containing `"is required"` if keys/passwords are missing for active trading modes.
 
-- **JSON Masking Formatter:** In `JsonMaskingFormatter` (in `backend/logging/logger.py`), apply `mask_string` individually to string values in the log dictionary (or specifically `message` and `exception`) *before* serializing them with `json.dumps()`, rather than calling `mask_string` on the serialized JSON string. Calling it on the serialized JSON string replaces matches with values that contain unescaped quotes/colons, violating JSON syntax and breaking tests with `JSONDecodeError`.
+- **JSON Masking Formatter & trade_id_var:**
+  * In `backend/logging/logger.py`, define a `contextvars.ContextVar[str | None]` named `trade_id_var` with a default of `None`.
+  * Define `ContextFilter` to inject `trade_id_var.get()` as the `trade_id` attribute of log records.
+  * Define both `MaskingFormatter` (the human-readable masking formatter) and `JsonMaskingFormatter` (the JSON structured masking formatter).
+  * Expose/export exactly these symbols from `backend/logging/logger.py` and `backend/logging/__init__.py`: `get_logger`, `trade_id_var`, `ContextFilter`, `MaskingFormatter`, `JsonMaskingFormatter`, and `mask_string`.
+  * In `JsonMaskingFormatter`, apply `mask_string` individually to string values in the log dictionary (like `message` and `exception`) *before* serializing them with `json.dumps()`, rather than calling `mask_string` on the serialized JSON string. Calling it on the serialized JSON string replaces matches with values that contain unescaped quotes/colons, violating JSON syntax and breaking tests with `JSONDecodeError`.
 
 - **Union Type Validation in strict_types:** In the `strict_types` decorator (in `backend/utils/decorators.py`), `get_origin(expected_type)` for union types like `int | str` or `Union[int, str]` returns a non-None value (e.g. `types.UnionType` or `typing.Union`). Make sure you do NOT skip validation for union types when checking `get_origin(expected_type) is not None`. Validate union types correctly by checking if `origin` is `types.UnionType` or `typing.Union`, and only skip deep validation for actual generic collections like `list`, `dict`, etc.
 
 - **Logger configuration check:** When implementing `get_logger()`, check `len(logger.handlers) == 0` or inspect `logger.handlers` directly instead of `logger.hasHandlers()`. `logger.hasHandlers()` checks parent/root loggers (which are populated by pytest during testing) and will return True even if your logger has no handlers, causing setup to be bypassed and tests to fail.
-- **Main imports:** In `backend/main.py`, make sure to import logging helpers from `backend.logging` or `backend.logging.logger`, NOT `backend.logger` (which does not exist).
+- **Main & Orchestrator imports:** 
+  * In `backend/main.py`, make sure to import logging helpers from `backend.logging` or `backend.logging.logger`, NOT `backend.logger` (which does not exist).
+  * In `backend/main.py` and `backend/run_trading_day.py`, import `Base` from `backend.db` (which exports `Base` from `backend/db/base.py`), NOT from `backend.db.models` (which does not export `Base`).
 - **DAILY_LOSS_LIMIT validation:** Note that `.env` configures `DAILY_LOSS_LIMIT` (and potentially other loss limits) as a negative value (e.g., `-0.02`). Therefore, in `Settings` (in `backend/config.py`), define `DAILY_LOSS_LIMIT` with validation that permits negative numbers (e.g., `ge=-1.0, le=1.0` or without `ge=0.0`) so that it doesn't fail validation when loading `-0.02`.
 - **Utility functions naming (backend/utils/datetime_utils.py):** Implement exactly these function names: `now_kst()`, `today_kst()`, `to_kst(dt)`, `is_trading_day(d=None)`, and `is_market_open(dt=None)` (do not name it `is_market_hours`).
 - **Decorators naming (backend/utils/decorators.py):** Implement exactly these decorator names: `strict_types` (do not name it `validate_types`) and `retry`. You can define `retry` in `backend/utils/decorators.py` or re-export it from `backend/utils/retry.py`.
 - **Exceptions naming (backend/utils/exceptions.py):** Implement exactly these exception classes, inheriting from a base `TradingSystemError` class: `TradingSystemError`, `ConfigurationError`, `DataQualityError`, `BrokerAPIError`, `RiskLimitExceededError`, `OrderValidationError` (do not use names like `BaseAppError`, `ConfigError`, or `DataError`).
 - **Database helper naming (backend/db/session.py):** Implement the database session context manager function/contextmanager as `get_db_session` (do not name it `get_session` or `get_db`).
-
-
