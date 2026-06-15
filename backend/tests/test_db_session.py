@@ -64,7 +64,8 @@ async def test_get_db_session_rolls_back_on_unexpected_error():
 
 
 @pytest.mark.asyncio
-async def test_init_db():
+@pytest.mark.asyncio
+async def test_create_test_schema():
     mock_engine = MagicMock()
     mock_conn = AsyncMock()
     
@@ -76,10 +77,19 @@ async def test_init_db():
             
     mock_engine.begin.return_value = AsyncContextManagerMock()
     
-    with patch("backend.db.session.engine", mock_engine):
-        await init_db()
+    from backend.db.session import create_test_schema
+    await create_test_schema(mock_engine)
         
     mock_conn.run_sync.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_init_db_calls_verify():
+    mock_engine = MagicMock()
+    with patch("backend.db.session.engine", mock_engine), \
+         patch("backend.db.session.verify_database_revision", new_callable=AsyncMock) as mock_verify:
+        await init_db()
+        mock_verify.assert_awaited_once_with(mock_engine)
 
 
 def test_engine_exists():

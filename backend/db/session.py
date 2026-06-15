@@ -7,6 +7,7 @@ from typing import AsyncGenerator
 logger = logging.getLogger(__name__)
 
 from backend.config import get_settings
+from backend.db.migration_guard import verify_database_revision
 settings = get_settings()
 DATABASE_URL = getattr(settings, "DATABASE_URL", "sqlite+aiosqlite:///./db/trading.db")
 
@@ -50,11 +51,14 @@ async def get_session() -> AsyncGenerator[AsyncSession, None]:
 
 get_db_session = get_session
 
-async def init_db():
+async def create_test_schema(engine) -> None:
     from backend.db.base import Base
     import backend.db.models  # noqa: F401
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+
+async def init_db() -> None:
+    await verify_database_revision(engine)
 
 async def test_connection() -> bool:
     from sqlalchemy import text

@@ -9,7 +9,15 @@
 
 v2, 개별주식 매매 추가문서, 런타임 환경 설계, 공식 KIS Open API 참조 규칙을 기준으로 한국 주식시장용 자동매매 시스템을 안전 우선 순서로 구현한다. 1차 제품은 국내 개별주식 현물의 종목 단위 판단·주문이며, 개발·검증과 실전 운용 환경을 분리한다.
 
-**현재 단계: P1 안전 코어 완료 / P2 데이터·브로커 통합 준비** — P1 REWORK 결함을 수정하고 회귀·CLI·마이그레이션 검증을 완료했다. 다음 목표는 공식 KIS 어댑터, KRX·DART 수집, Universe Builder와 실제 운영 프로세스 통합이다.
+**현재 단계: P1 안전 코어 완료 / P2 PR1 구현 및 검증** — P2-00 DB 부트스트랩·revision guard와 P2-01 설정·공통 데이터 계약 구현을 완료하고 회귀 검증 중이다.
+
+## P2 PR1 handoff (2026-06-15)
+
+- 현재 목표: PR1의 migration/adoption 안전 경로와 설정·snapshot 계약을 병합 가능한 상태로 마무리한다.
+- 변경 파일: `backend/db/`, `db/versions/003_existing_schema_baseline.py`, `db/migration_metadata/metadata_003.py`, `backend/config.py`, `backend/data/contracts.py` 및 관련 테스트.
+- 검증 결과: SQLite의 5-table·14-table migration/adoption, 잘못된 legacy schema 거부, revision guard와 전체 회귀를 검증했다. PostgreSQL 테스트는 UUID 임시 DB만 생성·삭제하고 5-table·14-table dump/restore를 각각 검사하도록 구성했다.
+- 다음 단계: PR1을 draft PR에 반영한 뒤 P2 데이터 schema/repository 패키지로 진행한다.
+- 남은 위험: 현재 셸에는 `P2_TEST_POSTGRES_URL`이 없어 PostgreSQL 통합 테스트 재실행은 CI secret이 주입된 job에서 필수다. KRX·DART·KIS 실제 endpoint와 운영 권한도 후속 구현 시 공식 문서로 재검증해야 한다.
 
 ## 변경 파일
 
@@ -20,6 +28,7 @@ v2, 개별주식 매매 추가문서, 런타임 환경 설계, 공식 KIS Open A
 - `docs/individual_stock_trading_design_addendum_v1.md`: 개별주식 현물 매매 상세 설계
 - `docs/quant_ai_trading_runtime_environment_design_v1.md`: 작동 환경과 운영 프로세스 설계, 실행 모드 5단계 통일과 §5.3 일치 매트릭스 반영
 - `docs/kis_open_api_implementation_reference_v1.md`: 공식 KIS 샘플 저장소·API 포털 참조 우선순위, 어댑터 경계, 추적성·검증 규칙 신규 작성
+- `docs/p2_data_signal_integration_implementation_plan_v1.md`: P2 데이터·신호 통합 작업 패키지, 안전 불변식, 마이그레이션, 검증 및 완료 기준
 - `docs/antigravity_qwen_harness_orchestration_prompts_v1.md`: KIS 구현 작업에 공식 저장소 참조 커밋·경로·TR ID 기록 의무와 OMS 전용 주문 어댑터 규칙 반영
 - `docs/ai_decision_codes_v1.md`: AI 판단 코드 레지스트리 정본 신규 작성
 - `docs/schemas/ai_decision.schema.json`: AI 판단 JSON Schema 정본 신규 작성

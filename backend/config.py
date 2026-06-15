@@ -5,6 +5,7 @@ and provides typed access to all configuration values.
 """
 
 from typing import Literal
+from decimal import Decimal
 from pydantic import AliasChoices, Field, model_validator
 
 try:
@@ -97,6 +98,44 @@ class Settings(BaseSettings):
     # Logging
     LOG_LEVEL: str = 'INFO'
 
+    # P2 Settings
+    # Factor Weights (Must sum to 1.0)
+    FACTOR_WEIGHT_VALUE: float = 0.20
+    FACTOR_WEIGHT_MOMENTUM: float = 0.25
+    FACTOR_WEIGHT_QUALITY: float = 0.20
+    FACTOR_WEIGHT_LOW_VOLATILITY: float = 0.10
+    FACTOR_WEIGHT_LIQUIDITY: float = 0.10
+    FACTOR_WEIGHT_FUTURES_CONFIRMATION: float = 0.10
+    FACTOR_WEIGHT_EVENT_RISK: float = 0.05
+
+    # Minimum Completeness Check
+    EOD_MIN_COMPLETENESS: float = 0.98
+
+    # Quote Max Age Limits
+    QUOTE_MAX_AGE_REGULAR_SECONDS: int = 5
+    QUOTE_MAX_AGE_CLOSE_SECONDS: int = 60
+
+    # Maximum Spread Limit (between 0.0 and 0.05)
+    QUOTE_MAX_SPREAD_RATIO: float = 0.01
+
+    # Collector Settings
+    COLLECTOR_TIMEOUT_SECONDS: int = 10
+    COLLECTOR_MAX_RETRIES: int = 3
+    COLLECTOR_RATE_LIMIT_PER_SECOND: float = 5.0
+
+    # Market Regime Thresholds and Multipliers
+    REGIME_TREND_THRESHOLD: float = 0.0
+    REGIME_BASIS_THRESHOLD: float = 0.0
+    REGIME_VOLATILITY_THRESHOLD: float = 0.02
+    REGIME_MULTIPLIER_RISK_ON: float = 1.0
+    REGIME_MULTIPLIER_NEUTRAL: float = 0.8
+    REGIME_MULTIPLIER_RISK_OFF: float = 0.3
+    REGIME_MULTIPLIER_PANIC: float = 0.0
+
+    # Manifest Max Age Settings
+    DART_MANIFEST_MAX_AGE_MINUTES: int = 1440
+    CORPORATE_ACTION_MANIFEST_MAX_AGE_MINUTES: int = 1440
+
     model_config = {
         "env_file": ".env",
         "env_file_encoding": "utf-8",
@@ -105,12 +144,58 @@ class Settings(BaseSettings):
         "populate_by_name": True,
     }
 
+    @property
+    def config_hash(self) -> str:
+        """
+        Computes a stable SHA-256 hash of all P2 settings using canonical unrounded Decimals.
+        Excludes sensitive API credentials.
+        """
+        import json
+        import hashlib
+        p2_keys = [
+            "FACTOR_WEIGHT_VALUE",
+            "FACTOR_WEIGHT_MOMENTUM",
+            "FACTOR_WEIGHT_QUALITY",
+            "FACTOR_WEIGHT_LOW_VOLATILITY",
+            "FACTOR_WEIGHT_LIQUIDITY",
+            "FACTOR_WEIGHT_FUTURES_CONFIRMATION",
+            "FACTOR_WEIGHT_EVENT_RISK",
+            "EOD_MIN_COMPLETENESS",
+            "QUOTE_MAX_AGE_REGULAR_SECONDS",
+            "QUOTE_MAX_AGE_CLOSE_SECONDS",
+            "QUOTE_MAX_SPREAD_RATIO",
+            "COLLECTOR_TIMEOUT_SECONDS",
+            "COLLECTOR_MAX_RETRIES",
+            "COLLECTOR_RATE_LIMIT_PER_SECOND",
+            "REGIME_TREND_THRESHOLD",
+            "REGIME_BASIS_THRESHOLD",
+            "REGIME_VOLATILITY_THRESHOLD",
+            "REGIME_MULTIPLIER_RISK_ON",
+            "REGIME_MULTIPLIER_NEUTRAL",
+            "REGIME_MULTIPLIER_RISK_OFF",
+            "REGIME_MULTIPLIER_PANIC",
+            "DART_MANIFEST_MAX_AGE_MINUTES",
+            "CORPORATE_ACTION_MANIFEST_MAX_AGE_MINUTES",
+        ]
+        canonical_dict = {}
+        for key in sorted(p2_keys):
+            val = getattr(self, key)
+            if isinstance(val, (float, Decimal)):
+                # str(Decimal(str(val))) preserves exact precision without floating point errors
+                canonical_dict[key] = str(Decimal(str(val)))
+            else:
+                canonical_dict[key] = str(val)
+        canonical_json = json.dumps(canonical_dict, sort_keys=True, ensure_ascii=True)
+        return hashlib.sha256(canonical_json.encode("utf-8")).hexdigest()
+
     @model_validator(mode='after')
     def validate_mode_and_env_matrix(self) -> 'Settings':
         """
         Validates the TRADING_MODE and KIS_ENV combination according to §5.3 matrix.
         Enforces fail-closed behavior for invalid combinations or missing secrets in live modes.
+        Enforces P2 validation constraints on weights, completeness, limits, and multipliers.
         """
+        # Validate matrix
         matrix = {
             'dry_run': [''],
             'paper_trading': [''],
@@ -136,7 +221,73 @@ class Settings(BaseSettings):
             missing = [k for k in required_keys if not getattr(self, k)]
             if missing:
                 raise ValueError(f"{', '.join(missing)} is required")
-                
+
+        # P2 Weights Validation
+        w_val = Decimal(str(self.FACTOR_WEIGHT_VALUE))
+        w_mom = Decimal(str(self.FACTOR_WEIGHT_MOMENTUM))
+        w_qlty = Decimal(str(self.FACTOR_WEIGHT_QUALITY))
+        w_vol = Decimal(str(self.FACTOR_WEIGHT_LOW_VOLATILITY))
+        w_liq = Decimal(str(self.FACTOR_WEIGHT_LIQUIDITY))
+        w_fut = Decimal(str(self.FACTOR_WEIGHT_FUTURES_CONFIRMATION))
+        w_evt = Decimal(str(self.FACTOR_WEIGHT_EVENT_RISK))
+
+        # Check ranges
+        for name, w in [
+            ("FACTOR_WEIGHT_VALUE", w_val),
+            ("FACTOR_WEIGHT_MOMENTUM", w_mom),
+            ("FACTOR_WEIGHT_QUALITY", w_qlty),
+            ("FACTOR_WEIGHT_LOW_VOLATILITY", w_vol),
+            ("FACTOR_WEIGHT_LIQUIDITY", w_liq),
+            ("FACTOR_WEIGHT_FUTURES_CONFIRMATION", w_fut),
+            ("FACTOR_WEIGHT_EVENT_RISK", w_evt)
+        ]:
+            if not (Decimal("0.0") <= w <= Decimal("1.0")):
+                raise ValueError(f"{name} must be between 0.0 and 1.0")
+
+        total_weight = w_val + w_mom + w_qlty + w_vol + w_liq + w_fut + w_evt
+        if abs(total_weight - Decimal("1.0")) > Decimal("1e-6"):
+            raise ValueError(f"Factor weights must sum to 1.0 (got {total_weight})")
+
+        # Positive and Safe Bounds Verification
+        if self.EOD_MIN_COMPLETENESS <= 0.0 or self.EOD_MIN_COMPLETENESS > 1.0:
+            raise ValueError("EOD_MIN_COMPLETENESS must be between 0.0 (exclusive) and 1.0")
+        if self.QUOTE_MAX_AGE_REGULAR_SECONDS <= 0:
+            raise ValueError("QUOTE_MAX_AGE_REGULAR_SECONDS must be strictly positive")
+        if self.QUOTE_MAX_AGE_CLOSE_SECONDS <= 0:
+            raise ValueError("QUOTE_MAX_AGE_CLOSE_SECONDS must be strictly positive")
+        if not (0.0 < self.QUOTE_MAX_SPREAD_RATIO <= 0.05):
+            raise ValueError("QUOTE_MAX_SPREAD_RATIO must be positive and not exceed 0.05")
+        if self.COLLECTOR_TIMEOUT_SECONDS <= 0:
+            raise ValueError("COLLECTOR_TIMEOUT_SECONDS must be strictly positive")
+        if self.COLLECTOR_MAX_RETRIES < 0:
+            raise ValueError("COLLECTOR_MAX_RETRIES must be non-negative")
+        if self.COLLECTOR_RATE_LIMIT_PER_SECOND <= 0.0:
+            raise ValueError("COLLECTOR_RATE_LIMIT_PER_SECOND must be strictly positive")
+        if self.REGIME_VOLATILITY_THRESHOLD <= 0.0:
+            raise ValueError("REGIME_VOLATILITY_THRESHOLD must be strictly positive")
+        if self.DART_MANIFEST_MAX_AGE_MINUTES <= 0:
+            raise ValueError("DART_MANIFEST_MAX_AGE_MINUTES must be strictly positive")
+        if self.CORPORATE_ACTION_MANIFEST_MAX_AGE_MINUTES <= 0:
+            raise ValueError("CORPORATE_ACTION_MANIFEST_MAX_AGE_MINUTES must be strictly positive")
+
+        # Multipliers Checks
+        m_on = self.REGIME_MULTIPLIER_RISK_ON
+        m_neu = self.REGIME_MULTIPLIER_NEUTRAL
+        m_off = self.REGIME_MULTIPLIER_RISK_OFF
+        m_pan = self.REGIME_MULTIPLIER_PANIC
+
+        for name, m in [
+            ("REGIME_MULTIPLIER_RISK_ON", m_on),
+            ("REGIME_MULTIPLIER_NEUTRAL", m_neu),
+            ("REGIME_MULTIPLIER_RISK_OFF", m_off),
+            ("REGIME_MULTIPLIER_PANIC", m_pan)
+        ]:
+            if not (0.0 <= m <= 1.0):
+                raise ValueError(f"{name} must be between 0.0 and 1.0")
+
+        if not (m_on >= m_neu >= m_off >= m_pan):
+            raise ValueError(f"Regime multipliers order constraint violated: RISK_ON({m_on}) >= NEUTRAL({m_neu}) >= RISK_OFF({m_off}) >= PANIC({m_pan})")
+
         return self
 
 

@@ -1,6 +1,6 @@
 from .base import Base
 from .engine import engine, SessionLocal, get_db, check_db_connection
-from .session import get_db_session, async_session_factory, init_db, test_connection
+from .session import get_db_session, async_session_factory, init_db, test_connection, create_test_schema
 from . import models
 from .models import (
     MarketDailyPrice, ListedStockHistory, StockFactor, 
@@ -19,6 +19,7 @@ __all__ = [
     "get_db_session",
     "async_session_factory",
     "init_db",
+    "create_test_schema",
     "test_connection",
     "models",
     "MarketDailyPrice", "ListedStockHistory", "StockFactor", 

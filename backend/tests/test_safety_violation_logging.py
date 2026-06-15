@@ -15,10 +15,16 @@ class CaptureHandler(logging.Handler):
 @pytest.fixture
 def capture_handler():
     logger = get_logger("safety.violation")
+    original_level = logger.level
+    original_disabled = logger.disabled
+    logger.setLevel(logging.DEBUG)
+    logger.disabled = False
     handler = CaptureHandler()
     logger.addHandler(handler)
     yield handler
     logger.removeHandler(handler)
+    logger.setLevel(original_level)
+    logger.disabled = original_disabled
     handler.records.clear()
 
 
