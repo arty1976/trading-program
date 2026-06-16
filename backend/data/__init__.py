@@ -1,4 +1,4 @@
-from .quality_guard import DataQualityGuard, MarketData, GuardResult
+from .quality_guard import DataQualityGuard, MarketData, GuardResult, KrxKisComparisonInterface
 from .contracts import (
     BaseSnapshot,
     SymbolSnapshot,
@@ -25,6 +25,7 @@ __all__ = [
     "DataQualityGuard",
     "MarketData",
     "GuardResult",
+    "KrxKisComparisonInterface",
     "BaseSnapshot",
     "SymbolSnapshot",
     "EodPriceSnapshot",
