@@ -9,7 +9,16 @@
 
 v2, 개별주식 매매 추가문서, 런타임 환경 설계, 공식 KIS Open API 참조 규칙을 기준으로 한국 주식시장용 자동매매 시스템을 안전 우선 순서로 구현한다. 1차 제품은 국내 개별주식 현물의 종목 단위 판단·주문이며, 개발·검증과 실전 운용 환경을 분리한다.
 
-**현재 단계: P1 안전 코어 완료 / P2 PR2 구현 및 검증 완료** — P2-00 DB 부트스트랩, P2-01 설정·공통 데이터 계약, P2-02 스키마·repository 계층을 구현하고 SQLite·PostgreSQL 회귀 검증을 완료했다.
+**현재 단계: P1 안전 코어 완료 / P2 PR3 구현 및 검증 완료** — P2-00 DB 부트스트랩, P2-01 설정·공통 데이터 계약, P2-02 스키마·repository 계층, P2-03 안전한 수집 기반을 구현하고 회귀 검증을 완료했다.
+
+## P2 PR3 handoff (2026-06-16)
+
+- 현재 목표: P2-03 안전한 수집 기반을 API 키 없이 검증 가능한 공통 collector 경계로 구현한다.
+- 변경 파일: `backend/data/base_collector.py`, `backend/data/manifest.py`, `backend/data/raw_ingestion.py`, `backend/data/krx_collector.py`, `backend/data/dart_collector.py`, `backend/data/financial_collector.py`, `backend/data/__init__.py`, `backend/tests/test_p2_collectors.py`.
+- 검증 결과: 신규 collector/data 테스트 `31 passed`; 전체 pytest `379 passed, 3 skipped`; `compileall` PASS; SQLite `alembic upgrade head`와 `alembic check` PASS; `backend/main.py --selfcheck` PASS.
+- 주요 구현: GET/idempotent 조회만 exponential backoff retry, JSON 파싱 실패 원문 미저장, HTTP header 제거, 계좌·토큰·secret 포함 payload 저장 거부, dataset allowlist 기반 payload 정규화, masking 이후 `payload_hash` 계산, 종목별 partial exclusion audit, DART 0건 성공 조건 검증.
+- 다음 단계: P2-04 데이터셋별 Quality Guard를 구현해 EOD 가격, 공시, 재무, 기업행사별 completeness/freshness/coverage 규칙을 거래 차단 신호와 연결한다.
+- 남은 위험: 실제 KRX/DART/KIS endpoint 호출, pagination 필드, rate limit, 인증 오류 분류는 공식 문서와 계정 권한을 확인한 뒤 collector 구현체에 연결해야 한다. 현재 P2-03은 안전한 공통 경계와 테스트 가능한 스텁 범위다.
 
 ## P2 PR2 handoff (2026-06-16)
 
