@@ -56,7 +56,7 @@ def load_env(base_dir: Path = BASE_DIR) -> None:
         if separator:
             k = key.strip()
             v = value.strip()
-            if k == "OPENROUTER_API_KEY" or k not in os.environ:
+            if k not in os.environ:
                 os.environ[k] = v
 
 

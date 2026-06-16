@@ -4,6 +4,10 @@ Validates incoming market and volume data.
 Rejects invalid or missing data with NO_TRADE signal to ensure fail-closed operation.
 Implements PASS/WARN/FAIL status model, OHLCV integrity, outlier detection, 
 and KRX/KIS comparison interface.
+
+NOTE: Freshness/stale data validation (comparing trade_date with current market date/time) 
+is deferred to Phase 3 (P3) as it requires integration with the live market schedule, 
+calendar, and real-time listener state.
 """
 
 from datetime import date
@@ -266,9 +270,15 @@ class DataQualityGuard:
         """
         Enforces fail-closed policy for live/virtual modes.
         If data quality is FAIL, blocks Qwen call, order generation, and OMS submission.
+        If status is WARN and mode is live_auto, blocks execution.
         """
         if not result.is_valid and trading_mode in ("kis_virtual", "live_approval", "live_auto"):
             raise DataQualityError(
                 f"FAIL-CLOSED TRIGGERED: Data quality FAIL for {result.symbol} in {trading_mode} mode. "
                 f"Reason: {result.reason}. Blocking Qwen, Order Gen, and OMS."
+            )
+        if result.status == "WARN" and trading_mode == "live_auto":
+            raise DataQualityError(
+                f"FAIL-CLOSED TRIGGERED: Data quality WARN for {result.symbol} in live_auto mode. "
+                f"Warnings: {result.warnings}. Blocking automatic execution."
             )

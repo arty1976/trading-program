@@ -168,3 +168,21 @@ def test_none_data_fail():
     res = DataQualityGuard.validate(None)
     assert res.status == "FAIL"
     assert "None" in res.reason
+
+
+def test_fail_closed_enforcement_warn_live_auto():
+    # Create a WARN status result (price change > 30%)
+    res = DataQualityGuard.validate(_valid_data(close_price=140.0, high_price=145.0, prev_close_price=100.0))
+    assert res.status == "WARN"
+
+    # Should raise error for live_auto
+    with pytest.raises(DataQualityError) as excinfo:
+        DataQualityGuard.enforce_fail_closed(res, "live_auto")
+    assert "FAIL-CLOSED TRIGGERED" in str(excinfo.value)
+    assert "WARN" in str(excinfo.value)
+
+    # Should NOT raise error for live_approval, kis_virtual, dry_run, paper_trading
+    DataQualityGuard.enforce_fail_closed(res, "live_approval")
+    DataQualityGuard.enforce_fail_closed(res, "kis_virtual")
+    DataQualityGuard.enforce_fail_closed(res, "dry_run")
+    DataQualityGuard.enforce_fail_closed(res, "paper_trading")
