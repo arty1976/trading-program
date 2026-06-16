@@ -117,9 +117,9 @@ def test_003_existing_tables_validation():
     # Setup: Create 14 tables using create_test_schema (legacy state before migration)
     engine = create_engine(TEST_SYNC_URL)
     try:
-        # create all tables via metadata
-        from backend.db.base import Base
-        Base.metadata.create_all(engine)
+        # Create the immutable revision-003 schema, not the current ORM schema.
+        from db.migration_metadata.metadata_003 import target_metadata
+        target_metadata.create_all(engine)
 
         # Stamp it to 002 so it thinks it is at 002 with all 14 tables present
         # Setup Alembic Config
@@ -499,7 +499,7 @@ def _require_postgres_tools(request) -> None:
     ("bootstrap_revision", "expected_stamp"),
     [
         ("002_order_intent_idempotency", "002_order_intent_idempotency"),
-        ("head", "003_existing_schema_baseline"),
+        ("003_existing_schema_baseline", "003_existing_schema_baseline"),
     ],
 )
 def test_postgres_integration_dump_restore(

@@ -1,11 +1,33 @@
-from .market import MarketDailyPrice, ListedStockHistory, StockFactor, StockFuturesDaily, IndexFuturesDaily, MarketRegime
+from .market import (
+    ActiveFactorSnapshot,
+    CollectionManifest,
+    CorporateAction,
+    CorporateDisclosure,
+    DisclosureCorrection,
+    FactorSnapshot,
+    FinancialFact,
+    FinancialReport,
+    IndexFuturesDaily,
+    ListedStockHistory,
+    MarketDailyPrice,
+    MarketRawData,
+    MarketRegime,
+    MarketRegimeSnapshot,
+    StockFactor,
+    StockFuturesDaily,
+    StockStatusEvent,
+)
 from .portfolio import Position, PortfolioSnapshot
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent
 from .system import SystemHealth
 
 __all__ = [
-    "MarketDailyPrice", "ListedStockHistory", "StockFactor", 
-    "StockFuturesDaily", "IndexFuturesDaily", "MarketRegime",
+    "ActiveFactorSnapshot", "CollectionManifest", "CorporateAction",
+    "CorporateDisclosure", "DisclosureCorrection", "FactorSnapshot",
+    "FinancialFact", "FinancialReport", "IndexFuturesDaily",
+    "ListedStockHistory", "MarketDailyPrice", "MarketRawData",
+    "MarketRegime", "MarketRegimeSnapshot", "StockFactor",
+    "StockFuturesDaily", "StockStatusEvent",
     "Position", "PortfolioSnapshot",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "SystemHealth"

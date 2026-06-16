@@ -9,7 +9,16 @@
 
 v2, 개별주식 매매 추가문서, 런타임 환경 설계, 공식 KIS Open API 참조 규칙을 기준으로 한국 주식시장용 자동매매 시스템을 안전 우선 순서로 구현한다. 1차 제품은 국내 개별주식 현물의 종목 단위 판단·주문이며, 개발·검증과 실전 운용 환경을 분리한다.
 
-**현재 단계: P1 안전 코어 완료 / P2 PR1 구현 및 검증** — P2-00 DB 부트스트랩·revision guard와 P2-01 설정·공통 데이터 계약 구현을 완료하고 회귀 검증 중이다.
+**현재 단계: P1 안전 코어 완료 / P2 PR2 구현 및 검증 완료** — P2-00 DB 부트스트랩, P2-01 설정·공통 데이터 계약, P2-02 스키마·repository 계층을 구현하고 SQLite·PostgreSQL 회귀 검증을 완료했다.
+
+## P2 PR2 handoff (2026-06-16)
+
+- 현재 목표: P2-02의 15개 데이터 테이블 계약과 repository 계층을 revision `004_p2_data_signals`로 고정한다.
+- 변경 파일: `backend/db/models/market.py`, `backend/db/models/__init__.py`, `backend/db/repositories/`, `db/versions/004_p2_data_signals.py`, P2 migration·repository 테스트.
+- 검증 결과: 전체 pytest `373 passed`; 실제 PostgreSQL 18 UUID 임시 DB를 사용한 `--require-postgres` 통과; SQLite·PostgreSQL upgrade/downgrade 통과; `alembic check`에서 drift 없음; `backend/main.py --selfcheck` PASS.
+- 주요 구현: 신규 P2 테이블 11개, 기존 가격·선물·팩터 테이블 conflict key, SQLite/PostgreSQL DB-native upsert, 원시 payload 불변 삽입, `known_at <= as_of` 수정주가, 최신 기업행사 version 선택, factor snapshot·활성 포인터 원자 교체, 시장 레짐 snapshot 조회.
+- 다음 단계: P2-03 안전한 수집 기반을 구현한다. KRX·DART·KIS 호출은 공식 문서와 참조 커밋을 재검증하고 repository 경계를 통해서만 저장한다.
+- 남은 위험: 운영 CI에는 `P2_TEST_POSTGRES_URL`과 PostgreSQL client 도구 경로를 secret으로 주입해야 한다. 이번 구현은 Codex가 직접 작성·감사했으며 Qwen-Harness coder/tester/auditor 결과 파일과 단계 승인 토큰은 생성하지 않았다.
 
 ## P2 PR1 handoff (2026-06-15)
 
