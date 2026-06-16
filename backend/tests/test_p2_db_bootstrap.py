@@ -118,7 +118,13 @@ def test_003_existing_tables_validation():
     engine = create_engine(TEST_SYNC_URL)
     try:
         # Create the immutable revision-003 schema, not the current ORM schema.
-        from db.migration_metadata.metadata_003 import target_metadata
+        import sys
+        original_path = list(sys.path)
+        sys.path = [p for p in sys.path if not p.endswith("backend")]
+        try:
+            from db.migration_metadata.metadata_003 import target_metadata
+        finally:
+            sys.path = original_path
         target_metadata.create_all(engine)
 
         # Stamp it to 002 so it thinks it is at 002 with all 14 tables present

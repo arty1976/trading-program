@@ -97,17 +97,38 @@ if ENABLE_REST and APPROVAL_TOKEN == "secure_default_token":
 
 
 def mask_secrets(data: str) -> str:
+    if not isinstance(data, str):
+        data = str(data)
     masked = data
+    
+    # 1. Dynamic scanning of environment variables
+    for key, value in os.environ.items():
+        key_upper = key.upper()
+        if any(term in key_upper for term in ("KEY", "SECRET", "TOKEN", "PASSWORD", "PASS", "NO", "URL")):
+            if value and len(value) > 4 and value not in ("development", "production", "dry_run", "paper_trading", "kis_virtual", "live_approval", "live_auto", "virtual", "real"):
+                masked = masked.replace(value, "********")
+                
+    # 2. Hardcoded list to ensure critical project secrets are always covered
     for key in (
         "OPENROUTER_API_KEY",
+        "KRX_API_KEY",
         "KIS_APP_KEY",
         "KIS_APP_SECRET",
         "KIS_ACCOUNT_NO",
+        "KIS_ACCOUNT_PASSWORD",
+        "DART_API_KEY",
+        "TELEGRAM_BOT_TOKEN",
+        "TELEGRAM_CHAT_ID",
         "HARNESS_APPROVAL_TOKEN",
+        "DATABASE_URL"
     ):
         value = os.environ.get(key)
         if value and len(value) > 4:
             masked = masked.replace(value, "********")
+            
+    # 3. Pattern matching for OpenRouter keys to catch unregistered key leakages
+    import re
+    masked = re.sub(r'sk-or-v1-[a-zA-Z0-9]+', '********', masked)
     return masked
 
 
