@@ -1,9 +1,12 @@
-import json
+from inspect import isawaitable
 from typing import Callable, Any, Awaitable
-from backend.data.quality_guard import DataQualityGuard, GuardResult, DataQualityError
+from backend.data.quality_guard import DataQualityGuard, DataQualityError
 from backend.trading.pipeline_context import TradingPipelineContext
 from backend.trading.trading_modes import TradingMode
 from backend.logging.audit_events import AuditEvent, log_audit_event, save_audit_event_to_db
+from backend.risk.guard import RiskGuard
+from backend.risk.risk_events import save_risk_event_to_db
+from backend.risk.risk_result import RiskGuardInput, RiskGuardResult
 from pydantic import BaseModel, Field
 
 class PipelineResult(BaseModel):
@@ -13,6 +16,96 @@ class PipelineResult(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     audit_event: AuditEvent | None = None
     order_record: Any | None = None
+    risk_result: RiskGuardResult | None = None
+    risk_event: AuditEvent | None = None
+    candidate_order: Any | None = None
+    adjusted_order: Any | None = None
+
+
+RiskGuardFn = Callable[
+    [TradingPipelineContext, Any],
+    Awaitable[RiskGuardResult] | RiskGuardResult | dict[str, Any],
+]
+
+
+def _build_risk_input(
+    context: TradingPipelineContext,
+    candidate_order: Any,
+    qwen_decision: Any,
+) -> RiskGuardInput:
+    return RiskGuardInput(
+        symbol=context.symbol,
+        trading_mode=context.trading_mode,
+        candidate_order=candidate_order,
+        qwen_decision=qwen_decision,
+        portfolio_snapshot=context.portfolio_snapshot,
+        account_snapshot=context.account_snapshot,
+        market_snapshot=context.market_snapshot,
+        run_id=context.run_id,
+        strategy_id=context.strategy_id,
+    )
+
+
+async def _evaluate_risk_guard(
+    context: TradingPipelineContext,
+    candidate_order: Any,
+    qwen_decision: Any,
+    risk_guard_fn: RiskGuardFn | None,
+) -> RiskGuardResult:
+    if risk_guard_fn is None:
+        result = RiskGuard().evaluate(
+            _build_risk_input(context, candidate_order, qwen_decision)
+        )
+    else:
+        maybe_result = risk_guard_fn(context, candidate_order)
+        result = await maybe_result if isawaitable(maybe_result) else maybe_result
+
+    if isinstance(result, RiskGuardResult):
+        return result
+    if isinstance(result, dict):
+        return RiskGuardResult(**result)
+    raise TypeError(f"risk_guard_fn returned unsupported result type: {type(result)}")
+
+
+def _risk_event(
+    context: TradingPipelineContext,
+    risk_result: RiskGuardResult,
+    *,
+    event_type: str,
+    status: str,
+    blocked_stage: str | None,
+    reason: str | None = None,
+) -> AuditEvent:
+    return AuditEvent(
+        event_type=event_type,
+        status=status,
+        symbol=context.symbol,
+        trading_mode=context.trading_mode,
+        blocked_stage=blocked_stage,
+        reason=reason or risk_result.reason,
+        warnings=risk_result.warnings,
+        run_id=context.run_id,
+        strategy_id=context.strategy_id,
+    )
+
+
+async def _record_risk_result(
+    context: TradingPipelineContext,
+    risk_result: RiskGuardResult,
+    event: AuditEvent | None = None,
+) -> tuple[RiskGuardResult, AuditEvent]:
+    risk_event = event or risk_result.audit_event or _risk_event(
+        context,
+        risk_result,
+        event_type=f"RISK_GUARD_{risk_result.status}",
+        status=risk_result.status,
+        blocked_stage=None,
+    )
+    logged_result = risk_result.model_copy(update={"audit_event": risk_event})
+    log_audit_event(risk_event)
+    await save_audit_event_to_db(risk_event)
+    await save_risk_event_to_db(context, logged_result)
+    return logged_result, risk_event
 
 async def run_trading_pipeline(
     context: TradingPipelineContext,
@@ -20,6 +113,7 @@ async def run_trading_pipeline(
     qwen_decision_fn: Callable[[TradingPipelineContext, Any], Awaitable[Any]],
     candidate_order_fn: Callable[[TradingPipelineContext, Any], Awaitable[Any]],
     oms_submit_fn: Callable[[TradingPipelineContext, Any], Awaitable[Any]],
+    risk_guard_fn: RiskGuardFn | None = None,
 ) -> PipelineResult:
     """
     Executes the sequential trading pipeline stages starting with Data Quality checks.
@@ -29,7 +123,8 @@ async def run_trading_pipeline(
       2. Signal Generation
       3. Qwen Decision Worker
       4. Candidate Order Generation
-      5. OMS Order Submission
+      5. Risk Guard
+      6. OMS Order Submission
     """
     # 1. Data Quality Gate
     guard_result = DataQualityGuard.validate(context.market_data)
@@ -154,9 +249,91 @@ async def run_trading_pipeline(
             reason="Candidate order generation returned None",
             warnings=guard_result.warnings if guard_result.status == "WARN" else [],
             audit_event=event,
+            candidate_order=candidate_order,
         )
 
-    # 4b. Live approval mode WARN check: signal/Qwen/candidate can run, but automatic OMS submission is blocked
+    # 5. Risk Guard
+    risk_result = await _evaluate_risk_guard(
+        context, candidate_order, qwen_decision, risk_guard_fn
+    )
+    risk_warnings = risk_result.warnings
+    combined_warnings = (
+        guard_result.warnings if guard_result.status == "WARN" else []
+    ) + risk_warnings
+
+    if risk_result.status == "FAIL" or not risk_result.is_allowed:
+        event = _risk_event(
+            context,
+            risk_result,
+            event_type="RISK_GUARD_BLOCKED",
+            status="BLOCKED",
+            blocked_stage="RISK_GUARD_BLOCKED",
+        )
+        risk_result, risk_event = await _record_risk_result(context, risk_result, event)
+        return PipelineResult(
+            status="BLOCKED",
+            blocked_stage="RISK_GUARD_BLOCKED",
+            reason=risk_result.reason,
+            warnings=combined_warnings,
+            audit_event=event,
+            risk_result=risk_result,
+            risk_event=risk_event,
+            candidate_order=candidate_order,
+            adjusted_order=risk_result.adjusted_order,
+        )
+
+    if risk_result.status == "WARN":
+        if context.trading_mode == TradingMode.LIVE_AUTO:
+            event = _risk_event(
+                context,
+                risk_result,
+                event_type="RISK_GUARD_BLOCKED",
+                status="BLOCKED",
+                blocked_stage="RISK_GUARD_WARN_LIVE_AUTO_BLOCKED",
+                reason="Risk Guard WARN blocks automatic OMS submission in live_auto",
+            )
+            risk_result, risk_event = await _record_risk_result(
+                context, risk_result, event
+            )
+            return PipelineResult(
+                status="BLOCKED",
+                blocked_stage="RISK_GUARD_WARN_LIVE_AUTO_BLOCKED",
+                reason="Risk Guard WARN blocks automatic OMS submission in live_auto",
+                warnings=combined_warnings,
+                audit_event=event,
+                risk_result=risk_result,
+                risk_event=risk_event,
+                candidate_order=candidate_order,
+                adjusted_order=risk_result.adjusted_order,
+            )
+        if context.trading_mode == TradingMode.LIVE_APPROVAL:
+            event = _risk_event(
+                context,
+                risk_result,
+                event_type="RISK_GUARD_MANUAL_APPROVAL_REQUIRED",
+                status="MANUAL_APPROVAL_REQUIRED",
+                blocked_stage="RISK_GUARD_WARN_LIVE_APPROVAL_MANUAL_REQUIRED",
+                reason="Risk Guard WARN requires manual approval in live_approval",
+            )
+            risk_result, risk_event = await _record_risk_result(
+                context, risk_result, event
+            )
+            return PipelineResult(
+                status="MANUAL_APPROVAL_REQUIRED",
+                blocked_stage="RISK_GUARD_WARN_LIVE_APPROVAL_MANUAL_REQUIRED",
+                reason="Risk Guard WARN requires manual approval in live_approval",
+                warnings=combined_warnings,
+                audit_event=event,
+                risk_result=risk_result,
+                risk_event=risk_event,
+                candidate_order=candidate_order,
+                adjusted_order=risk_result.adjusted_order,
+            )
+
+    risk_result, risk_event = await _record_risk_result(context, risk_result)
+
+    # 5b. Live approval mode data-quality WARN check: signal/Qwen/candidate/risk can run,
+    # but automatic OMS submission is blocked.
     if guard_result.status == "WARN" and context.trading_mode == TradingMode.LIVE_APPROVAL:
         event = AuditEvent(
             event_type="ORDER_BLOCKED",
@@ -177,10 +354,19 @@ async def run_trading_pipeline(
             reason="Manual approval required due to data quality warning in live_approval mode",
             warnings=guard_result.warnings,
             audit_event=event,
+            risk_result=risk_result,
+            risk_event=risk_event,
+            candidate_order=candidate_order,
+            adjusted_order=risk_result.adjusted_order,
         )
 
-    # 5. OMS Submission
-    order_record = await oms_submit_fn(context, candidate_order)
+    # 6. OMS Submission
+    order_to_submit = (
+        risk_result.adjusted_order
+        if risk_result.adjusted_order is not None
+        else candidate_order
+    )
+    order_record = await oms_submit_fn(context, order_to_submit)
     if order_record is None:
         event = AuditEvent(
             event_type="OMS_BLOCKED",
@@ -201,10 +387,14 @@ async def run_trading_pipeline(
             reason="OMS order submission returned None",
             warnings=guard_result.warnings if guard_result.status == "WARN" else [],
             audit_event=event,
+            risk_result=risk_result,
+            risk_event=risk_event,
+            candidate_order=candidate_order,
+            adjusted_order=order_to_submit,
         )
 
     # Pipeline executed successfully
-    status = "WARN" if guard_result.status == "WARN" else "PASS"
+    status = "WARN" if combined_warnings else "PASS"
     event = AuditEvent(
         event_type="PIPELINE_SUCCESS",
         status=status,
@@ -212,7 +402,7 @@ async def run_trading_pipeline(
         trading_mode=context.trading_mode,
         blocked_stage=None,
         reason="Pipeline executed successfully",
-        warnings=guard_result.warnings if guard_result.status == "WARN" else [],
+        warnings=combined_warnings,
         run_id=context.run_id,
         strategy_id=context.strategy_id,
     )
@@ -220,7 +410,11 @@ async def run_trading_pipeline(
     await save_audit_event_to_db(event)
     return PipelineResult(
         status=status,
-        warnings=guard_result.warnings if guard_result.status == "WARN" else [],
+        warnings=combined_warnings,
         audit_event=event,
         order_record=order_record,
+        risk_result=risk_result,
+        risk_event=risk_event,
+        candidate_order=candidate_order,
+        adjusted_order=order_to_submit,
     )
