@@ -12,7 +12,16 @@ class MockPipelineTracker:
         self.calls = []
         self.signal_return = "BUY"
         self.qwen_return = {"decision": "BUY"}
-        self.candidate_return = {"order": "dummy"}
+        self.candidate_return = {
+            "symbol": "005930",
+            "side": "BUY",
+            "quantity": 10,
+            "price": 70000.0,
+            "order_value": 700000.0,
+            "target_weight": 0.07,
+            "order_type": "LIMIT",
+            "client_order_id": "dummy-client-order",
+        }
         self.oms_return = {"order_record": "created"}
 
     async def signal_engine(self, context: TradingPipelineContext) -> Any:
@@ -73,6 +82,26 @@ def get_base_context(trading_mode: str, status: str = "PASS") -> TradingPipeline
         trade_date=date(2026, 6, 16),
         trading_mode=trading_mode,
         market_data=market_data,
+        portfolio_snapshot={
+            "total_equity": 10_000_000.0,
+            "cash": 5_000_000.0,
+            "current_positions": {},
+            "current_symbol_weight": 0.0,
+            "sector_weights": {},
+            "theme_weights": {},
+            "daily_pnl": 0.0,
+            "monthly_pnl": 0.0,
+            "max_drawdown": 0.0,
+            "pending_orders": [],
+        },
+        account_snapshot={},
+        market_snapshot={
+            "avg_trading_value_20d": 1_000_000_000.0,
+            "bid_ask_spread_pct": 0.001,
+            "volatility_20d": 0.01,
+            "is_market_open": True,
+            "market_regime": "risk_on",
+        },
         source="KRX",
         run_id="run-123",
         strategy_id="strat-456",

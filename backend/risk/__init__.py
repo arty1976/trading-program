@@ -6,10 +6,16 @@ from .live_gate import (
     LiveAutoDisabledError,
     OperatorApprovalGate,
 )
+from .risk_policy import RiskPolicy
+from .risk_result import RiskGuardError, RiskGuardInput, RiskGuardResult
 
 __all__ = [
     "RiskGuard",
     "RiskCheckResult",
+    "RiskPolicy",
+    "RiskGuardError",
+    "RiskGuardInput",
+    "RiskGuardResult",
     "KillSwitch",
     "KillSwitchError",
     "OperatorApprovalGate",

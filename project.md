@@ -11,6 +11,15 @@ v2, 개별주식 매매 추가문서, 런타임 환경 설계, 공식 KIS Open A
 
 **현재 단계: P1 안전 코어 완료 / P2 PR3 구현 및 검증 완료** — P2-00 DB 부트스트랩, P2-01 설정·공통 데이터 계약, P2-02 스키마·repository 계층, P2-03 안전한 수집 기반을 구현하고 회귀 검증을 완료했다.
 
+## P3-02 Risk Guard Integration Gate handoff (2026-06-17)
+
+- 현재 목표: Candidate Order와 OMS Submit 사이에 필수 Risk Guard 단계를 삽입해 계좌 위험 한도 위반 주문이 OMS callback에 도달하지 않도록 한다.
+- 변경 파일: `backend/risk/risk_policy.py`, `backend/risk/risk_result.py`, `backend/risk/risk_events.py`, `backend/risk/guard.py`, `backend/risk/__init__.py`, `backend/trading/pipeline.py`, `backend/trading/pipeline_context.py`, `backend/tests/test_p3_quality_gate_pipeline.py`, `backend/tests/test_p3_risk_guard_pipeline.py`.
+- 검증 결과: P3-02 신규 테스트 `14 passed`; 기존 P3-01 파이프라인 테스트 `9 passed`; 품질 가드 테스트 `24 passed`; 기존 리스크 가드 테스트 `12 passed`; 전체 pytest `443 passed, 3 skipped, 7 warnings`.
+- 주요 구현: `RiskPolicy`, `RiskGuardInput`, `RiskGuardResult`를 추가하고 기존 `RiskGuard.validate_pre_trade()` API를 유지하면서 `RiskGuard.evaluate()`를 파이프라인용 구조화 결과로 확장했다. 파이프라인은 Candidate Order 이후 Risk Guard를 항상 실행하고, FAIL은 모든 모드에서 OMS 미호출, WARN은 `dry_run`/`paper_trading`/`kis_virtual`만 통과하며 `live_approval`은 수동 승인 필요, `live_auto`는 차단한다. Risk audit event와 optional `risk_events` DB fallback 저장을 추가했다.
+- 다음 단계: Qwen-Harness auditor는 별도 실행이 필요하다. 현재 하네스는 OpenRouter API key와 자체 task orchestration을 요구하므로, 수동 변경분을 기준으로 바로 실행하지 않았다. Codex 수동 checkpoint commit은 생성했다.
+- 남은 위험: 실제 KIS 주문 전송은 구현하지 않았고 mock/dry-run callback 테스트만 수행했다. 단독 `backend/tests/test_main.py` 실행은 `backend.data` package import와 테스트의 `backend.db` mock 순서에 민감하지만, 전체 pytest 순서에서는 통과한다.
+
 ## P2 PR3 handoff (2026-06-16)
 
 - 현재 목표: P2-03 안전한 수집 기반을 API 키 없이 검증 가능한 공통 collector 경계로 구현한다.
