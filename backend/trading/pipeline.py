@@ -1,6 +1,7 @@
 from inspect import isawaitable
 from typing import Callable, Any, Awaitable
 from backend.ai.validator import AIDecisionPayload, AIDecisionValidator
+from backend.ai.validation_result import AIDecisionValidationResult
 from backend.data.quality_guard import DataQualityGuard, DataQualityError
 from backend.trading.pipeline_context import TradingPipelineContext
 from backend.trading.trading_modes import TradingMode
@@ -22,6 +23,7 @@ class PipelineResult(BaseModel):
     candidate_order: Any | None = None
     adjusted_order: Any | None = None
     validated_decision: AIDecisionPayload | None = None
+    ai_validation_result: AIDecisionValidationResult | None = None
     ai_validation_event: AuditEvent | None = None
 
 
@@ -32,35 +34,39 @@ RiskGuardFn = Callable[
 
 AIDecisionValidatorFn = Callable[
     [TradingPipelineContext, Any],
-    Awaitable[AIDecisionPayload | dict[str, Any]]
+    Awaitable[AIDecisionValidationResult | AIDecisionPayload | dict[str, Any] | str]
+    | AIDecisionValidationResult
     | AIDecisionPayload
-    | dict[str, Any],
+    | dict[str, Any]
+    | str,
 ]
 
 
-async def _validate_ai_decision(
+async def _evaluate_ai_decision(
     context: TradingPipelineContext,
     qwen_decision: Any,
     ai_validator_fn: AIDecisionValidatorFn | None,
-) -> AIDecisionPayload:
+) -> AIDecisionValidationResult:
     if ai_validator_fn is None:
-        return AIDecisionValidator().validate(
+        return AIDecisionValidator().evaluate(
             qwen_decision,
             expected_symbol=context.symbol,
         )
 
     maybe_result = ai_validator_fn(context, qwen_decision)
     result = await maybe_result if isawaitable(maybe_result) else maybe_result
+    if isinstance(result, AIDecisionValidationResult):
+        return result
     if isinstance(result, AIDecisionPayload):
         normalized_result = result.model_dump(mode="json", exclude_none=True)
-    elif isinstance(result, dict):
+    elif isinstance(result, (dict, str)):
         normalized_result = result
     else:
         raise TypeError(
             "ai_validator_fn returned unsupported result type: "
             f"{type(result)}"
         )
-    return AIDecisionValidator().validate(
+    return AIDecisionValidator().evaluate(
         normalized_result,
         expected_symbol=context.symbol,
     )
@@ -167,6 +173,16 @@ async def _record_risk_result(
     await save_risk_event_to_db(context, logged_result)
     return logged_result, risk_event
 
+
+async def _record_ai_validation_result(
+    result: AIDecisionValidationResult,
+    event: AuditEvent,
+) -> tuple[AIDecisionValidationResult, AuditEvent]:
+    logged_result = result.model_copy(update={"audit_event": event})
+    log_audit_event(event)
+    await save_audit_event_to_db(event)
+    return logged_result, event
+
 async def run_trading_pipeline(
     context: TradingPipelineContext,
     signal_engine_fn: Callable[[TradingPipelineContext], Awaitable[Any]],
@@ -269,42 +285,113 @@ async def run_trading_pipeline(
     # 4. AI Decision Validator
     quality_warnings = guard_result.warnings if guard_result.status == "WARN" else []
     try:
-        validated_decision = await _validate_ai_decision(
+        ai_validation_result = await _evaluate_ai_decision(
             context,
             qwen_decision,
             ai_validator_fn,
         )
     except Exception as exc:
-        reason = f"AI Decision Validator rejected Qwen output: {exc}"
+        ai_validation_result = AIDecisionValidationResult.fail_result(
+            reason=f"AI Decision Validator failed closed: {exc}",
+            violation_codes=["AI_VALIDATOR_RUNTIME_ERROR"],
+        )
+
+    ai_warnings = ai_validation_result.warnings
+    validation_warnings = quality_warnings + ai_warnings
+
+    if ai_validation_result.status == "FAIL" or not ai_validation_result.is_allowed:
+        reason = ai_validation_result.reason or "AI Decision Validator rejected Qwen output"
         event = _ai_validation_event(
             context,
             event_type="AI_DECISION_VALIDATION_BLOCKED",
             status="BLOCKED",
             blocked_stage="AI_DECISION_VALIDATOR_BLOCKED",
             reason=reason,
-            warnings=quality_warnings,
+            warnings=validation_warnings,
         )
-        log_audit_event(event)
-        await save_audit_event_to_db(event)
+        ai_validation_result, ai_validation_event = await _record_ai_validation_result(
+            ai_validation_result,
+            event,
+        )
         return PipelineResult(
             status="BLOCKED",
             blocked_stage="AI_DECISION_VALIDATOR_BLOCKED",
             reason=reason,
-            warnings=quality_warnings,
+            warnings=validation_warnings,
             audit_event=event,
-            ai_validation_event=event,
+            ai_validation_result=ai_validation_result,
+            ai_validation_event=ai_validation_event,
         )
 
-    ai_validation_event = _ai_validation_event(
+    if ai_validation_result.status == "WARN":
+        if context.trading_mode == TradingMode.LIVE_AUTO:
+            reason = "AI Decision Validator WARN blocks automatic OMS submission in live_auto"
+            event = _ai_validation_event(
+                context,
+                event_type="AI_DECISION_VALIDATION_BLOCKED",
+                status="BLOCKED",
+                blocked_stage="AI_DECISION_VALIDATOR_WARN_LIVE_AUTO_BLOCKED",
+                reason=reason,
+                warnings=validation_warnings,
+            )
+            ai_validation_result, ai_validation_event = await _record_ai_validation_result(
+                ai_validation_result,
+                event,
+            )
+            return PipelineResult(
+                status="BLOCKED",
+                blocked_stage="AI_DECISION_VALIDATOR_WARN_LIVE_AUTO_BLOCKED",
+                reason=reason,
+                warnings=validation_warnings,
+                audit_event=event,
+                validated_decision=ai_validation_result.validated_decision,
+                ai_validation_result=ai_validation_result,
+                ai_validation_event=ai_validation_event,
+            )
+        if context.trading_mode == TradingMode.LIVE_APPROVAL:
+            reason = "AI Decision Validator WARN requires manual approval in live_approval"
+            event = _ai_validation_event(
+                context,
+                event_type="AI_DECISION_VALIDATION_MANUAL_APPROVAL_REQUIRED",
+                status="MANUAL_APPROVAL_REQUIRED",
+                blocked_stage="AI_DECISION_VALIDATOR_WARN_LIVE_APPROVAL_MANUAL_REQUIRED",
+                reason=reason,
+                warnings=validation_warnings,
+            )
+            ai_validation_result, ai_validation_event = await _record_ai_validation_result(
+                ai_validation_result,
+                event,
+            )
+            return PipelineResult(
+                status="MANUAL_APPROVAL_REQUIRED",
+                blocked_stage="AI_DECISION_VALIDATOR_WARN_LIVE_APPROVAL_MANUAL_REQUIRED",
+                reason=reason,
+                warnings=validation_warnings,
+                audit_event=event,
+                validated_decision=ai_validation_result.validated_decision,
+                ai_validation_result=ai_validation_result,
+                ai_validation_event=ai_validation_event,
+            )
+
+        event_type = "AI_DECISION_VALIDATION_WARN"
+        event_status = "WARN"
+    else:
+        event_type = "AI_DECISION_VALIDATION_PASS"
+        event_status = "PASS"
+
+    event = _ai_validation_event(
         context,
-        event_type="AI_DECISION_VALIDATION_PASS",
-        status="PASS",
+        event_type=event_type,
+        status=event_status,
         blocked_stage=None,
-        reason="AI decision validation passed",
-        warnings=quality_warnings,
+        reason=ai_validation_result.reason or "AI decision validation passed",
+        warnings=validation_warnings,
     )
-    log_audit_event(ai_validation_event)
-    await save_audit_event_to_db(ai_validation_event)
+    ai_validation_result, ai_validation_event = await _record_ai_validation_result(
+        ai_validation_result,
+        event,
+    )
+    validated_decision = ai_validation_result.validated_decision
 
     decision_str = validated_decision.decision
     
@@ -316,7 +403,7 @@ async def run_trading_pipeline(
             trading_mode=context.trading_mode,
             blocked_stage="QWEN_DECISION_BLOCKED",
             reason="Qwen decision is HOLD",
-            warnings=guard_result.warnings if guard_result.status == "WARN" else [],
+            warnings=validation_warnings,
             run_id=context.run_id,
             strategy_id=context.strategy_id,
         )
@@ -326,9 +413,10 @@ async def run_trading_pipeline(
             status="BLOCKED",
             blocked_stage="QWEN_DECISION_BLOCKED",
             reason="Qwen decision is HOLD",
-            warnings=guard_result.warnings if guard_result.status == "WARN" else [],
+            warnings=validation_warnings,
             audit_event=event,
             validated_decision=validated_decision,
+            ai_validation_result=ai_validation_result,
             ai_validation_event=ai_validation_event,
         )
 
@@ -343,7 +431,7 @@ async def run_trading_pipeline(
             trading_mode=context.trading_mode,
             blocked_stage="CANDIDATE_ORDER_BLOCKED",
             reason="Candidate order generation returned None",
-            warnings=guard_result.warnings if guard_result.status == "WARN" else [],
+            warnings=validation_warnings,
             run_id=context.run_id,
             strategy_id=context.strategy_id,
         )
@@ -353,10 +441,11 @@ async def run_trading_pipeline(
             status="BLOCKED",
             blocked_stage="CANDIDATE_ORDER_BLOCKED",
             reason="Candidate order generation returned None",
-            warnings=guard_result.warnings if guard_result.status == "WARN" else [],
+            warnings=validation_warnings,
             audit_event=event,
             candidate_order=candidate_order,
             validated_decision=validated_decision,
+            ai_validation_result=ai_validation_result,
             ai_validation_event=ai_validation_event,
         )
 
@@ -365,9 +454,7 @@ async def run_trading_pipeline(
         context, candidate_order, canonical_decision, risk_guard_fn
     )
     risk_warnings = risk_result.warnings
-    combined_warnings = (
-        guard_result.warnings if guard_result.status == "WARN" else []
-    ) + risk_warnings
+    combined_warnings = validation_warnings + risk_warnings
 
     if risk_result.status == "FAIL" or not risk_result.is_allowed:
         event = _risk_event(
@@ -389,6 +476,7 @@ async def run_trading_pipeline(
             candidate_order=candidate_order,
             adjusted_order=risk_result.adjusted_order,
             validated_decision=validated_decision,
+            ai_validation_result=ai_validation_result,
             ai_validation_event=ai_validation_event,
         )
 
@@ -416,6 +504,7 @@ async def run_trading_pipeline(
                 candidate_order=candidate_order,
                 adjusted_order=risk_result.adjusted_order,
                 validated_decision=validated_decision,
+                ai_validation_result=ai_validation_result,
                 ai_validation_event=ai_validation_event,
             )
         if context.trading_mode == TradingMode.LIVE_APPROVAL:
@@ -441,6 +530,7 @@ async def run_trading_pipeline(
                 candidate_order=candidate_order,
                 adjusted_order=risk_result.adjusted_order,
                 validated_decision=validated_decision,
+                ai_validation_result=ai_validation_result,
                 ai_validation_event=ai_validation_event,
             )
 
@@ -473,6 +563,7 @@ async def run_trading_pipeline(
             candidate_order=candidate_order,
             adjusted_order=risk_result.adjusted_order,
             validated_decision=validated_decision,
+            ai_validation_result=ai_validation_result,
             ai_validation_event=ai_validation_event,
         )
 
@@ -491,7 +582,7 @@ async def run_trading_pipeline(
             trading_mode=context.trading_mode,
             blocked_stage="OMS_SUBMIT_BLOCKED",
             reason="OMS order submission returned None",
-            warnings=guard_result.warnings if guard_result.status == "WARN" else [],
+            warnings=combined_warnings,
             run_id=context.run_id,
             strategy_id=context.strategy_id,
         )
@@ -501,13 +592,14 @@ async def run_trading_pipeline(
             status="BLOCKED",
             blocked_stage="OMS_SUBMIT_BLOCKED",
             reason="OMS order submission returned None",
-            warnings=guard_result.warnings if guard_result.status == "WARN" else [],
+            warnings=combined_warnings,
             audit_event=event,
             risk_result=risk_result,
             risk_event=risk_event,
             candidate_order=candidate_order,
             adjusted_order=order_to_submit,
             validated_decision=validated_decision,
+            ai_validation_result=ai_validation_result,
             ai_validation_event=ai_validation_event,
         )
 
@@ -536,5 +628,6 @@ async def run_trading_pipeline(
         candidate_order=candidate_order,
         adjusted_order=order_to_submit,
         validated_decision=validated_decision,
+        ai_validation_result=ai_validation_result,
         ai_validation_event=ai_validation_event,
     )

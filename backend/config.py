@@ -84,6 +84,31 @@ class Settings(BaseSettings):
 
     # AI Decision Validation
     MIN_AI_CONFIDENCE: float = Field(default=0.70, ge=0.0, le=1.0)
+    MIN_AI_CONFIDENCE_BUY: float = Field(
+        default=0.75,
+        ge=0.0,
+        le=1.0,
+    )
+    MIN_AI_CONFIDENCE_SELL: float = Field(
+        default=0.70,
+        ge=0.0,
+        le=1.0,
+    )
+    MIN_AI_CONFIDENCE_HOLD: float = Field(
+        default=0.50,
+        ge=0.0,
+        le=1.0,
+    )
+    MIN_AI_CONFIDENCE_REDUCE: float = Field(
+        default=0.60,
+        ge=0.0,
+        le=1.0,
+    )
+    MIN_AI_CONFIDENCE_EXIT: float = Field(
+        default=0.55,
+        ge=0.0,
+        le=1.0,
+    )
     
     # Safety & Emergency Stop Settings
     KILL_SWITCH_ENABLED: bool = True
@@ -198,6 +223,18 @@ class Settings(BaseSettings):
         Enforces fail-closed behavior for invalid combinations or missing secrets in live modes.
         Enforces P2 validation constraints on weights, completeness, limits, and multipliers.
         """
+        fields_set = set(self.model_fields_set)
+        if "MIN_AI_CONFIDENCE" in fields_set:
+            for field_name in (
+                "MIN_AI_CONFIDENCE_BUY",
+                "MIN_AI_CONFIDENCE_SELL",
+                "MIN_AI_CONFIDENCE_HOLD",
+                "MIN_AI_CONFIDENCE_REDUCE",
+                "MIN_AI_CONFIDENCE_EXIT",
+            ):
+                if field_name not in fields_set:
+                    setattr(self, field_name, self.MIN_AI_CONFIDENCE)
+
         # Validate matrix
         matrix = {
             'dry_run': [''],

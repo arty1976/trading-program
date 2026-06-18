@@ -157,7 +157,6 @@ async def test_validator_runs_between_qwen_and_candidate_order():
         {"decision": "BUY"},
         valid_decision(valid_until="2026-06-17T09:00:00+09:00"),
         valid_decision(symbol="000660"),
-        valid_decision(confidence=0.69),
         valid_decision(reason_codes=["UNREGISTERED_REASON"]),
     ],
 )
