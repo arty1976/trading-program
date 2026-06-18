@@ -109,6 +109,13 @@ class Settings(BaseSettings):
         ge=0.0,
         le=1.0,
     )
+    OPENROUTER_API_KEY: str | None = None
+    OPENROUTER_MODEL: str = "qwen/qwen3.7-max"
+    OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
+    AI_TIMEOUT_SECONDS: float = Field(default=20.0, gt=0.0, le=300.0)
+    AI_MAX_RETRY: int = Field(default=2, ge=0, le=10)
+    AI_RETRY_BACKOFF_SECONDS: float = Field(default=0.5, ge=0.0, le=60.0)
+    AI_DECISION_TTL_SECONDS: int = Field(default=600, ge=1, le=3600)
     
     # Safety & Emergency Stop Settings
     KILL_SWITCH_ENABLED: bool = True
