@@ -1,17 +1,34 @@
 import pytest
-from datetime import date
+from datetime import date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 from backend.trading.pipeline_context import TradingPipelineContext
 from backend.trading.trading_modes import TradingMode
 from backend.trading.pipeline import run_trading_pipeline, PipelineResult
 from backend.data.quality_guard import DataQualityError
 from backend.security.masking import mask_string
 
+KST = ZoneInfo("Asia/Seoul")
+
+
+def valid_ai_decision(decision: str = "BUY") -> dict[str, Any]:
+    return {
+        "symbol": "005930",
+        "decision": decision,
+        "confidence": 0.85,
+        "target_weight": 0.07,
+        "max_order_value": 1_000_000,
+        "valid_until": (datetime.now(KST) + timedelta(minutes=10)).isoformat(),
+        "reason_codes": ["POSITIVE_20D_MOMENTUM"],
+        "risk_notes": ["CASH_RATIO_SUFFICIENT"],
+        "invalidate_if": ["DATA_QUALITY_FAILURE"],
+    }
+
 class MockPipelineTracker:
     def __init__(self):
         self.calls = []
         self.signal_return = "BUY"
-        self.qwen_return = {"decision": "BUY"}
+        self.qwen_return = valid_ai_decision()
         self.candidate_return = {
             "symbol": "005930",
             "side": "BUY",
@@ -205,7 +222,7 @@ async def test_no_trade_signal_blocks_subsequent_stages():
 @pytest.mark.asyncio
 async def test_hold_decision_blocks_subsequent_stages():
     tracker = MockPipelineTracker()
-    tracker.qwen_return = {"decision": "HOLD"}
+    tracker.qwen_return = valid_ai_decision("HOLD")
     ctx = get_base_context(TradingMode.DRY_RUN, "PASS")
     result = await run_trading_pipeline(
         ctx,

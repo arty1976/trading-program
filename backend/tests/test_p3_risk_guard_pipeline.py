@@ -1,6 +1,7 @@
 import json
-from datetime import date
+from datetime import date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -12,6 +13,8 @@ from backend.security.masking import mask_string
 from backend.trading.pipeline import run_trading_pipeline
 from backend.trading.pipeline_context import TradingPipelineContext
 from backend.trading.trading_modes import TradingMode
+
+KST = ZoneInfo("Asia/Seoul")
 
 
 def valid_order(**overrides: Any) -> dict[str, Any]:
@@ -162,7 +165,17 @@ class PipelineTracker:
 
     async def qwen_decision(self, context: TradingPipelineContext, signal: Any) -> dict[str, Any]:
         self.calls.append("qwen")
-        return {"decision": "BUY"}
+        return {
+            "symbol": "005930",
+            "decision": "BUY",
+            "confidence": 0.85,
+            "target_weight": 0.07,
+            "max_order_value": 1_000_000,
+            "valid_until": (datetime.now(KST) + timedelta(minutes=10)).isoformat(),
+            "reason_codes": ["POSITIVE_20D_MOMENTUM"],
+            "risk_notes": ["CASH_RATIO_SUFFICIENT"],
+            "invalidate_if": ["DATA_QUALITY_FAILURE"],
+        }
 
     async def candidate_order(self, context: TradingPipelineContext, decision: Any) -> dict[str, Any]:
         self.calls.append("candidate")
