@@ -283,6 +283,13 @@ class AIDecisionValidator:
                 f"AI decision confidence is below {setting_name}: "
                 f"{payload.confidence} < {threshold}"
             )
+            # BUY and SELL are capital-moving decisions: fail-closed
+            if decision in ("BUY", "SELL"):
+                return self._fail(
+                    reason,
+                    f"AI_CONFIDENCE_BELOW_{decision}_THRESHOLD",
+                )
+            # HOLD, REDUCE, EXIT: warn only, mode-specific handling applies
             return AIDecisionValidationResult.warn_result(
                 reason=reason,
                 warnings=[f"AI_CONFIDENCE_BELOW_{decision}_THRESHOLD"],

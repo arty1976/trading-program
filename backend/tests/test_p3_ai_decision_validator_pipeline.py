@@ -216,7 +216,10 @@ def test_invalid_now_provider_fails_closed():
     ("payload", "expected_status"),
     [
         (decision_payload(confidence=0.85), "PASS"),
-        (decision_payload(confidence=0.70), "WARN"),
+        # P3-03C: BUY low-confidence is now FAIL
+        (decision_payload(confidence=0.70), "FAIL"),
+        # REDUCE low-confidence is still WARN (capital-preserving decision)
+        (decision_payload(decision="REDUCE", confidence=0.55), "WARN"),
         ('{"decision":', "FAIL"),
     ],
 )
@@ -235,8 +238,9 @@ def test_confidence_threshold_is_decision_specific():
         decision_payload(decision="EXIT", confidence=0.65)
     )
 
-    assert buy.status == "WARN"
-    assert buy.confidence_threshold == 0.75
+    # P3-03C: BUY low-confidence is FAIL, not WARN
+    assert buy.status == "FAIL"
+    assert buy.violation_codes == ["AI_CONFIDENCE_BELOW_BUY_THRESHOLD"]
     assert exit_decision.status == "PASS"
     assert exit_decision.confidence_threshold == 0.55
 
@@ -269,35 +273,36 @@ def test_each_code_registry_is_enforced(field, value, violation_code):
         TradingMode.KIS_VIRTUAL,
     ],
 )
-async def test_ai_validation_warn_allows_non_live_modes(mode):
+async def test_ai_validation_buy_low_confidence_blocks_non_live_modes(mode):
+    # P3-03C: BUY low-confidence is FAIL, blocks all modes
     tracker = PipelineTracker(decision_payload(confidence=0.70))
 
     result = await run_tracker(tracker, mode)
 
-    assert result.status == "WARN"
-    assert result.ai_validation_result.status == "WARN"
-    assert tracker.calls == ["signal", "qwen", "validator", "candidate", "risk", "oms"]
-
-
-@pytest.mark.asyncio
-async def test_ai_validation_warn_requires_live_approval():
-    tracker = PipelineTracker(decision_payload(confidence=0.70))
-
-    result = await run_tracker(tracker, TradingMode.LIVE_APPROVAL)
-
-    assert result.status == "MANUAL_APPROVAL_REQUIRED"
-    assert result.blocked_stage == (
-        "AI_DECISION_VALIDATOR_WARN_LIVE_APPROVAL_MANUAL_REQUIRED"
-    )
+    assert result.status == "BLOCKED"
+    assert result.blocked_stage == "AI_DECISION_VALIDATOR_BLOCKED"
     assert tracker.calls == ["signal", "qwen", "validator"]
 
 
 @pytest.mark.asyncio
-async def test_ai_validation_warn_blocks_live_auto():
+async def test_ai_validation_buy_low_confidence_blocks_live_approval():
+    # P3-03C: BUY low-confidence is FAIL, not WARN/MANUAL_APPROVAL_REQUIRED
+    tracker = PipelineTracker(decision_payload(confidence=0.70))
+
+    result = await run_tracker(tracker, TradingMode.LIVE_APPROVAL)
+
+    assert result.status == "BLOCKED"
+    assert result.blocked_stage == "AI_DECISION_VALIDATOR_BLOCKED"
+    assert tracker.calls == ["signal", "qwen", "validator"]
+
+
+@pytest.mark.asyncio
+async def test_ai_validation_buy_low_confidence_blocks_live_auto():
+    # P3-03C: BUY low-confidence is FAIL, not just WARN-blocked
     tracker = PipelineTracker(decision_payload(confidence=0.70))
 
     result = await run_tracker(tracker, TradingMode.LIVE_AUTO)
 
     assert result.status == "BLOCKED"
-    assert result.blocked_stage == "AI_DECISION_VALIDATOR_WARN_LIVE_AUTO_BLOCKED"
+    assert result.blocked_stage == "AI_DECISION_VALIDATOR_BLOCKED"
     assert tracker.calls == ["signal", "qwen", "validator"]

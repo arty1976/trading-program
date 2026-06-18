@@ -163,6 +163,7 @@ class QwenDecisionWorker:
         retries_used = 0
         attempts = 0
         last_error: QwenProviderError | None = None
+        schema_fallback_used = False
 
         while True:
             attempts += 1
@@ -172,6 +173,9 @@ class QwenDecisionWorker:
                     messages,
                     mode,
                 )
+                result_warnings: list[str] = []
+                if schema_fallback_used:
+                    result_warnings.append("QWEN_RUNTIME_SCHEMA_FALLBACK")
                 return QwenDecisionWorkerResult(
                     status="SUCCESS",
                     source="openrouter",
@@ -179,11 +183,13 @@ class QwenDecisionWorker:
                     reason="OpenRouter Qwen decision completed",
                     attempts=attempts,
                     response_format=mode,
+                    warnings=result_warnings,
                 )
             except QwenProviderError as exc:
                 last_error = exc
                 if mode == "json_schema" and exc.schema_fallback_allowed:
                     mode = "json_object"
+                    schema_fallback_used = True
                     continue
                 if exc.retryable and retries_used < self.settings.AI_MAX_RETRY:
                     delay = self._retry_delay(retries_used, exc.retry_after_seconds)

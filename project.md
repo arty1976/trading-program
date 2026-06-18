@@ -5,6 +5,26 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P3-04 Qwen Runtime Adapter & P3-03C Confidence Hard Fail Handoff (2026-06-19)
+
+- 현재 목표: Qwen/OpenRouter structured output adapter를 구현해 파이프라인 계약을 안전하게 연동하고, BUY/SELL low-confidence 결정을 fail-closed로 차단하는 P3-03C 정책을 통합 반영한다.
+- 변경 파일:
+  - `backend/ai/validator.py`
+  - `backend/ai/qwen_worker.py`
+  - `backend/ai/qwen_adapter.py` [NEW]
+  - `backend/ai/__init__.py`
+  - `backend/trading/pipeline.py`
+  - `backend/tests/test_p3_03c_confidence_hard_fail.py` [NEW]
+  - `backend/tests/test_p3_qwen_runtime_adapter.py` [NEW]
+  - `backend/tests/test_p3_ai_decision_validator_pipeline.py`
+- 검증 결과: 신규 테스트 22개를 포함하여 전체 pytest `496 passed, 3 skipped, 7 warnings`로 회귀 테스트 모두 통과. `compileall` PASS, `git diff --check` PASS, SQLite DB 마이그레이션 적용 후 `backend/main.py --selfcheck` PASS.
+- 주요 구현:
+  - **P3-03C**: BUY/SELL confidence 미달 시 `FAIL` 반환 및 `AI_CONFIDENCE_BELOW_{decision}_THRESHOLD` violation code 생성. HOLD/REDUCE/EXIT은 기존의 `WARN` 유지.
+  - **P3-04B**: `create_qwen_pipeline_adapter`를 통해 `QwenDecisionWorkerResult`를 파이프라인에 안전하게 연동. `FAIL` 또는 raw_decision이 없는 fallback 시 `QwenRuntimeBlockedError`를 발생시켜 파이프라인 candidate/risk/oms 단계를 fail-closed로 차단.
+  - **Audit Event & Schema Fallback**: `QWEN_RUNTIME_SUCCESS`, `QWEN_RUNTIME_FALLBACK`, `QWEN_RUNTIME_BLOCKED`, `QWEN_RUNTIME_SCHEMA_FALLBACK` 감사 이벤트를 DB 및 로그에 기록. OpenRouter JSON Schema 미지원 400 에러 시 `json_object` fallback 지원 및 경고 누적. API key 등 자격증명/보안 마스킹 보장.
+- 다음 단계: 실제 KIS broker 주문 전송 및 REST/WebSocket 실연동 및 2단계 파생계좌 reconciliation/OMS 연동.
+- 남은 위험: 실제 OpenRouter API 및 KIS API 호출 권한/제한 검증, DART 공시 API 연동, 실운영 환경 구성 등.
+
 ## P3-03 AI Decision Validator 1차 보완 handoff (2026-06-18)
 
 - 현재 목표: Qwen JSON 문자열 응답부터 AI 판단 검증 결과와 모드별 WARN 처리까지 P3-03 런타임 계약을 fail-closed로 보완한다.

@@ -2,6 +2,8 @@ from inspect import isawaitable
 from typing import Callable, Any, Awaitable
 from backend.ai.validator import AIDecisionPayload, AIDecisionValidator
 from backend.ai.validation_result import AIDecisionValidationResult
+from backend.ai.qwen_adapter import QwenRuntimeBlockedError
+from backend.ai.qwen_worker import QwenDecisionWorkerResult
 from backend.data.quality_guard import DataQualityGuard, DataQualityError
 from backend.trading.pipeline_context import TradingPipelineContext
 from backend.trading.trading_modes import TradingMode
@@ -280,7 +282,37 @@ async def run_trading_pipeline(
         )
 
     # 3. Qwen Decision
-    qwen_decision = await qwen_decision_fn(context, signal)
+    qwen_runtime_warnings: list[str] = []
+    try:
+        qwen_output = await qwen_decision_fn(context, signal)
+    except QwenRuntimeBlockedError as exc:
+        event = AuditEvent(
+            event_type="QWEN_RUNTIME_BLOCKED",
+            status="BLOCKED",
+            symbol=context.symbol,
+            trading_mode=context.trading_mode,
+            blocked_stage="QWEN_RUNTIME_BLOCKED",
+            reason=exc.reason,
+            warnings=exc.warnings,
+            run_id=context.run_id,
+            strategy_id=context.strategy_id,
+        )
+        log_audit_event(event)
+        await save_audit_event_to_db(event)
+        return PipelineResult(
+            status="BLOCKED",
+            blocked_stage="QWEN_RUNTIME_BLOCKED",
+            reason=exc.reason,
+            warnings=exc.warnings,
+            audit_event=event,
+        )
+
+    # Unwrap QwenDecisionWorkerResult if the adapter returned the full result
+    if isinstance(qwen_output, QwenDecisionWorkerResult):
+        qwen_runtime_warnings = list(qwen_output.warnings)
+        qwen_decision = qwen_output.raw_decision
+    else:
+        qwen_decision = qwen_output
 
     # 4. AI Decision Validator
     quality_warnings = guard_result.warnings if guard_result.status == "WARN" else []
@@ -297,7 +329,7 @@ async def run_trading_pipeline(
         )
 
     ai_warnings = ai_validation_result.warnings
-    validation_warnings = quality_warnings + ai_warnings
+    validation_warnings = quality_warnings + qwen_runtime_warnings + ai_warnings
 
     if ai_validation_result.status == "FAIL" or not ai_validation_result.is_allowed:
         reason = ai_validation_result.reason or "AI Decision Validator rejected Qwen output"
