@@ -1,5 +1,6 @@
 from inspect import isawaitable
 from typing import Callable, Any, Awaitable
+from backend.ai.validator import AIDecisionPayload, AIDecisionValidator
 from backend.data.quality_guard import DataQualityGuard, DataQualityError
 from backend.trading.pipeline_context import TradingPipelineContext
 from backend.trading.trading_modes import TradingMode
@@ -20,12 +21,71 @@ class PipelineResult(BaseModel):
     risk_event: AuditEvent | None = None
     candidate_order: Any | None = None
     adjusted_order: Any | None = None
+    validated_decision: AIDecisionPayload | None = None
+    ai_validation_event: AuditEvent | None = None
 
 
 RiskGuardFn = Callable[
     [TradingPipelineContext, Any],
     Awaitable[RiskGuardResult] | RiskGuardResult | dict[str, Any],
 ]
+
+AIDecisionValidatorFn = Callable[
+    [TradingPipelineContext, Any],
+    Awaitable[AIDecisionPayload | dict[str, Any]]
+    | AIDecisionPayload
+    | dict[str, Any],
+]
+
+
+async def _validate_ai_decision(
+    context: TradingPipelineContext,
+    qwen_decision: Any,
+    ai_validator_fn: AIDecisionValidatorFn | None,
+) -> AIDecisionPayload:
+    if ai_validator_fn is None:
+        return AIDecisionValidator().validate(
+            qwen_decision,
+            expected_symbol=context.symbol,
+        )
+
+    maybe_result = ai_validator_fn(context, qwen_decision)
+    result = await maybe_result if isawaitable(maybe_result) else maybe_result
+    if isinstance(result, AIDecisionPayload):
+        normalized_result = result.model_dump(mode="json", exclude_none=True)
+    elif isinstance(result, dict):
+        normalized_result = result
+    else:
+        raise TypeError(
+            "ai_validator_fn returned unsupported result type: "
+            f"{type(result)}"
+        )
+    return AIDecisionValidator().validate(
+        normalized_result,
+        expected_symbol=context.symbol,
+    )
+
+
+def _ai_validation_event(
+    context: TradingPipelineContext,
+    *,
+    event_type: str,
+    status: str,
+    blocked_stage: str | None,
+    reason: str,
+    warnings: list[str],
+) -> AuditEvent:
+    return AuditEvent(
+        event_type=event_type,
+        status=status,
+        symbol=context.symbol,
+        trading_mode=context.trading_mode,
+        blocked_stage=blocked_stage,
+        reason=reason,
+        warnings=warnings,
+        run_id=context.run_id,
+        strategy_id=context.strategy_id,
+    )
 
 
 def _build_risk_input(
@@ -114,6 +174,7 @@ async def run_trading_pipeline(
     candidate_order_fn: Callable[[TradingPipelineContext, Any], Awaitable[Any]],
     oms_submit_fn: Callable[[TradingPipelineContext, Any], Awaitable[Any]],
     risk_guard_fn: RiskGuardFn | None = None,
+    ai_validator_fn: AIDecisionValidatorFn | None = None,
 ) -> PipelineResult:
     """
     Executes the sequential trading pipeline stages starting with Data Quality checks.
@@ -122,9 +183,10 @@ async def run_trading_pipeline(
       1. Data Quality Gate (using DataQualityGuard)
       2. Signal Generation
       3. Qwen Decision Worker
-      4. Candidate Order Generation
-      5. Risk Guard
-      6. OMS Order Submission
+      4. AI Decision Validator
+      5. Candidate Order Generation
+      6. Risk Guard
+      7. OMS Order Submission
     """
     # 1. Data Quality Gate
     guard_result = DataQualityGuard.validate(context.market_data)
@@ -203,7 +265,48 @@ async def run_trading_pipeline(
 
     # 3. Qwen Decision
     qwen_decision = await qwen_decision_fn(context, signal)
-    decision_str = qwen_decision if isinstance(qwen_decision, str) else qwen_decision.get("decision", "HOLD")
+
+    # 4. AI Decision Validator
+    quality_warnings = guard_result.warnings if guard_result.status == "WARN" else []
+    try:
+        validated_decision = await _validate_ai_decision(
+            context,
+            qwen_decision,
+            ai_validator_fn,
+        )
+    except Exception as exc:
+        reason = f"AI Decision Validator rejected Qwen output: {exc}"
+        event = _ai_validation_event(
+            context,
+            event_type="AI_DECISION_VALIDATION_BLOCKED",
+            status="BLOCKED",
+            blocked_stage="AI_DECISION_VALIDATOR_BLOCKED",
+            reason=reason,
+            warnings=quality_warnings,
+        )
+        log_audit_event(event)
+        await save_audit_event_to_db(event)
+        return PipelineResult(
+            status="BLOCKED",
+            blocked_stage="AI_DECISION_VALIDATOR_BLOCKED",
+            reason=reason,
+            warnings=quality_warnings,
+            audit_event=event,
+            ai_validation_event=event,
+        )
+
+    ai_validation_event = _ai_validation_event(
+        context,
+        event_type="AI_DECISION_VALIDATION_PASS",
+        status="PASS",
+        blocked_stage=None,
+        reason="AI decision validation passed",
+        warnings=quality_warnings,
+    )
+    log_audit_event(ai_validation_event)
+    await save_audit_event_to_db(ai_validation_event)
+
+    decision_str = validated_decision.decision
     
     if decision_str == "HOLD":
         event = AuditEvent(
@@ -225,10 +328,13 @@ async def run_trading_pipeline(
             reason="Qwen decision is HOLD",
             warnings=guard_result.warnings if guard_result.status == "WARN" else [],
             audit_event=event,
+            validated_decision=validated_decision,
+            ai_validation_event=ai_validation_event,
         )
 
-    # 4. Candidate Order Generation
-    candidate_order = await candidate_order_fn(context, qwen_decision)
+    # 5. Candidate Order Generation
+    canonical_decision = validated_decision.model_dump(mode="json", exclude_none=True)
+    candidate_order = await candidate_order_fn(context, canonical_decision)
     if candidate_order is None:
         event = AuditEvent(
             event_type="ORDER_BLOCKED",
@@ -250,11 +356,13 @@ async def run_trading_pipeline(
             warnings=guard_result.warnings if guard_result.status == "WARN" else [],
             audit_event=event,
             candidate_order=candidate_order,
+            validated_decision=validated_decision,
+            ai_validation_event=ai_validation_event,
         )
 
-    # 5. Risk Guard
+    # 6. Risk Guard
     risk_result = await _evaluate_risk_guard(
-        context, candidate_order, qwen_decision, risk_guard_fn
+        context, candidate_order, canonical_decision, risk_guard_fn
     )
     risk_warnings = risk_result.warnings
     combined_warnings = (
@@ -280,6 +388,8 @@ async def run_trading_pipeline(
             risk_event=risk_event,
             candidate_order=candidate_order,
             adjusted_order=risk_result.adjusted_order,
+            validated_decision=validated_decision,
+            ai_validation_event=ai_validation_event,
         )
 
     if risk_result.status == "WARN":
@@ -305,6 +415,8 @@ async def run_trading_pipeline(
                 risk_event=risk_event,
                 candidate_order=candidate_order,
                 adjusted_order=risk_result.adjusted_order,
+                validated_decision=validated_decision,
+                ai_validation_event=ai_validation_event,
             )
         if context.trading_mode == TradingMode.LIVE_APPROVAL:
             event = _risk_event(
@@ -328,6 +440,8 @@ async def run_trading_pipeline(
                 risk_event=risk_event,
                 candidate_order=candidate_order,
                 adjusted_order=risk_result.adjusted_order,
+                validated_decision=validated_decision,
+                ai_validation_event=ai_validation_event,
             )
 
     risk_result, risk_event = await _record_risk_result(context, risk_result)
@@ -358,9 +472,11 @@ async def run_trading_pipeline(
             risk_event=risk_event,
             candidate_order=candidate_order,
             adjusted_order=risk_result.adjusted_order,
+            validated_decision=validated_decision,
+            ai_validation_event=ai_validation_event,
         )
 
-    # 6. OMS Submission
+    # 7. OMS Submission
     order_to_submit = (
         risk_result.adjusted_order
         if risk_result.adjusted_order is not None
@@ -391,6 +507,8 @@ async def run_trading_pipeline(
             risk_event=risk_event,
             candidate_order=candidate_order,
             adjusted_order=order_to_submit,
+            validated_decision=validated_decision,
+            ai_validation_event=ai_validation_event,
         )
 
     # Pipeline executed successfully
@@ -417,4 +535,6 @@ async def run_trading_pipeline(
         risk_event=risk_event,
         candidate_order=candidate_order,
         adjusted_order=order_to_submit,
+        validated_decision=validated_decision,
+        ai_validation_event=ai_validation_event,
     )

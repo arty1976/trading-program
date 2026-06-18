@@ -81,6 +81,9 @@ class Settings(BaseSettings):
         le=1000,
         validation_alias=AliasChoices("MAX_DAILY_TRADES", "MAX_DAILY_ORDER_COUNT"),
     )
+
+    # AI Decision Validation
+    MIN_AI_CONFIDENCE: float = Field(default=0.70, ge=0.0, le=1.0)
     
     # Safety & Emergency Stop Settings
     KILL_SWITCH_ENABLED: bool = True

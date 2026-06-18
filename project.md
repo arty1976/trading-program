@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P3-03 AI Decision Validator Runtime Integration handoff (2026-06-18)
+
+- 현재 목표: `Data Quality -> Signal -> Qwen Decision -> AI Decision Validator -> Candidate Order -> Risk Guard -> OMS Submit` 순서를 런타임 파이프라인의 필수 계약으로 고정한다.
+- 변경 파일: `backend/config.py`, `backend/ai/validator.py`, `backend/trading/pipeline.py`, `backend/tests/test_ai_validator.py`, `backend/tests/test_p3_ai_validator_pipeline.py`, `backend/tests/test_p3_quality_gate_pipeline.py`, `backend/tests/test_p3_risk_guard_pipeline.py`.
+- 검증 결과: P3-03 및 연관 P3 테스트 `49 passed`; 설정/실행기 회귀 `29 passed`; 전체 pytest `455 passed, 3 skipped, 7 warnings`; `compileall` 및 `git diff --check` PASS. 격리 SQLite DB를 revision `004_p2_data_signals`까지 올린 뒤 `backend/main.py --selfcheck` PASS, `backend/run_trading_day.py --mode dry_run`은 `NO_TRADE`와 `broker_submission=false`로 정상 종료했다.
+- 주요 구현: Qwen 출력은 Candidate Order 생성 전에 JSON Schema, 코드 레지스트리, KST 만료, 파이프라인 종목 일치, `MIN_AI_CONFIDENCE`, `MAX_SINGLE_ORDER_VALUE_KRW` 검사를 통과해야 한다. 실패 또는 Validator 장애는 모든 실행 모드에서 fail-closed로 Candidate/Risk/OMS를 차단하고 `AI_DECISION_VALIDATION_BLOCKED` 감사 이벤트를 남긴다. 통과한 정규화 payload만 Candidate Order와 Risk Guard에 전달한다. HOLD도 Validator 통과 후 주문 없이 종료한다.
+- 다음 단계: 실제 Qwen/OpenRouter structured output을 이 파이프라인 callback에 연결할 때 정식 payload가 그대로 전달되는지 통합 검증한다.
+- 남은 위험: 이번 작업은 mock Qwen/OMS 경로만 검증했다. 실제 OpenRouter 응답 파싱 실패, 네트워크 timeout/retry, 실제 KIS 주문 전송은 범위 밖이며 계속 비활성 상태다. 로컬 `.env`의 PostgreSQL 계정은 현재 인증 실패하므로 외부 DB smoke test는 격리 SQLite로 대체했다.
+
 ## 현재 목표
 
 v2, 개별주식 매매 추가문서, 런타임 환경 설계, 공식 KIS Open API 참조 규칙을 기준으로 한국 주식시장용 자동매매 시스템을 안전 우선 순서로 구현한다. 1차 제품은 국내 개별주식 현물의 종목 단위 판단·주문이며, 개발·검증과 실전 운용 환경을 분리한다.

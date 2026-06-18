@@ -13,6 +13,7 @@ from jsonschema.exceptions import SchemaError, ValidationError as JsonSchemaVali
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from backend.logging_utils import get_logger
+from backend.config import Settings, get_settings
 
 logger = get_logger(__name__)
 KST = ZoneInfo("Asia/Seoul")
@@ -76,7 +77,12 @@ class AIDecisionValidator:
     def setup(cls, schema_path: str | None = None) -> "AIDecisionValidator":
         return cls.initialize(schema_path=schema_path)
 
-    def __init__(self, schema_path: str | None = None):
+    def __init__(
+        self,
+        schema_path: str | None = None,
+        settings: Settings | None = None,
+    ):
+        self.settings = settings or get_settings()
         project_root = Path(__file__).resolve().parents[2]
         self.schema_path = Path(schema_path) if schema_path else (
             project_root / "docs" / "schemas" / "ai_decision.schema.json"
@@ -101,7 +107,12 @@ class AIDecisionValidator:
         logger.info(f"Loaded AI decision schema from {self.schema_path}")
         return schema
 
-    def validate(self, raw_decision: dict[str, Any]) -> AIDecisionPayload:
+    def validate(
+        self,
+        raw_decision: dict[str, Any],
+        *,
+        expected_symbol: str | None = None,
+    ) -> AIDecisionPayload:
         if not isinstance(raw_decision, dict):
             raise ValueError("raw_decision must be a dictionary")
 
@@ -112,5 +123,20 @@ class AIDecisionValidator:
             raise ValueError(f"JSON Schema validation failed: {e.message}") from e
 
         payload = AIDecisionPayload.model_validate(raw_decision)
+        if expected_symbol is not None and payload.symbol != expected_symbol:
+            raise ValueError(
+                "AI decision symbol does not match the pipeline symbol: "
+                f"expected {expected_symbol}, got {payload.symbol}"
+            )
+        if payload.confidence < self.settings.MIN_AI_CONFIDENCE:
+            raise ValueError(
+                "AI decision confidence is below MIN_AI_CONFIDENCE: "
+                f"{payload.confidence} < {self.settings.MIN_AI_CONFIDENCE}"
+            )
+        if payload.max_order_value > self.settings.MAX_SINGLE_ORDER_VALUE_KRW:
+            raise ValueError(
+                "AI decision max_order_value exceeds MAX_SINGLE_ORDER_VALUE_KRW: "
+                f"{payload.max_order_value} > {self.settings.MAX_SINGLE_ORDER_VALUE_KRW}"
+            )
         logger.info(f"Successfully validated decision for {payload.symbol}")
         return payload

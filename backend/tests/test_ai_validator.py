@@ -78,6 +78,23 @@ def test_validate_requires_kst_offset(validator, valid_decision_dict):
         validator.validate(valid_decision_dict)
 
 
+def test_validate_rejects_confidence_below_policy(validator, valid_decision_dict):
+    valid_decision_dict["confidence"] = 0.69
+    with pytest.raises(ValueError, match="MIN_AI_CONFIDENCE"):
+        validator.validate(valid_decision_dict)
+
+
+def test_validate_rejects_order_cap_above_policy(validator, valid_decision_dict):
+    valid_decision_dict["max_order_value"] = 2_000_001
+    with pytest.raises(ValueError, match="MAX_SINGLE_ORDER_VALUE_KRW"):
+        validator.validate(valid_decision_dict)
+
+
+def test_validate_rejects_pipeline_symbol_mismatch(validator, valid_decision_dict):
+    with pytest.raises(ValueError, match="does not match"):
+        validator.validate(valid_decision_dict, expected_symbol="000660")
+
+
 def test_validate_missing_required_fields(validator):
     with pytest.raises(ValueError, match="JSON Schema validation failed"):
         validator.validate({"symbol": "005930"})
