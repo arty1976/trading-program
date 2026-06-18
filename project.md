@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P3-03 AI Decision Validator 1차 보완 handoff (2026-06-18)
+
+- 현재 목표: Qwen JSON 문자열 응답부터 AI 판단 검증 결과와 모드별 WARN 처리까지 P3-03 런타임 계약을 fail-closed로 보완한다.
+- 변경 파일: `.env.example`, `backend/config.py`, `backend/ai/validation_policy.py`, `backend/ai/validation_result.py`, `backend/ai/validator.py`, `backend/ai/__init__.py`, `backend/trading/pipeline.py`, `backend/tests/test_ai_validator.py`, `backend/tests/test_config.py`, `backend/tests/test_p3_ai_validator_pipeline.py`, `backend/tests/test_p3_ai_decision_validator_pipeline.py`.
+- 검증 결과: 관련 Validator/P3/설정/실행기 테스트 `81 passed`; 전체 pytest `474 passed, 3 skipped, 7 warnings`; `compileall` 및 `git diff --check` PASS. 격리 SQLite DB를 revision `004_p2_data_signals`까지 올린 뒤 `backend/main.py --selfcheck` PASS, dry-run은 `NO_TRADE`와 `broker_submission=false`로 정상 종료했다.
+- 주요 구현: dict와 JSON string Qwen 응답을 지원하고 malformed JSON은 `MALFORMED_JSON` FAIL로 차단한다. `now_provider`로 만료 시각을 결정론적으로 검증하며, JSON Schema의 `reason_codes`/`risk_notes`/`invalidate_if` enum을 런타임 레지스트리로 명시 검증한다. `AIDecisionValidationResult`가 PASS/WARN/FAIL, 위반 코드, 경고, 검증 payload를 전달한다. confidence 기준은 BUY/SELL/HOLD/REDUCE/EXIT별 설정으로 분리하고 기존 `MIN_AI_CONFIDENCE`는 개별 설정이 없을 때 fallback으로 유지한다. confidence 미달 WARN은 `dry_run`/`paper_trading`/`kis_virtual`만 진행하고 `live_approval`은 수동 승인 필요, `live_auto`는 차단한다.
+- 다음 단계: 실제 OpenRouter structured output adapter가 문자열/객체 응답과 timeout/재시도 오류를 이 결과 계약으로 변환하도록 연결한다.
+- 남은 위험: 실제 OpenRouter 호출과 KIS 주문 전송은 검증하지 않았으며 계속 비활성 상태다. 로컬 `.env` PostgreSQL 인증 문제로 외부 DB smoke test는 격리 SQLite로 대체했다.
+
 ## P3-03 AI Decision Validator Runtime Integration handoff (2026-06-18)
 
 - 현재 목표: `Data Quality -> Signal -> Qwen Decision -> AI Decision Validator -> Candidate Order -> Risk Guard -> OMS Submit` 순서를 런타임 파이프라인의 필수 계약으로 고정한다.

@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -43,6 +44,11 @@ def test_validate_success(validator, valid_decision_dict):
     assert payload.valid_until.tzinfo is not None
 
 
+def test_validate_json_string_success(validator, valid_decision_dict):
+    payload = validator.validate(json.dumps(valid_decision_dict))
+    assert payload.symbol == "005930"
+
+
 def test_validate_expired_decision(validator, valid_decision_dict):
     valid_decision_dict["valid_until"] = (
         datetime.now(KST) - timedelta(minutes=1)
@@ -60,7 +66,7 @@ def test_validate_invalid_decision_type(validator, valid_decision_dict, decision
 
 def test_validate_rejects_non_registry_code(validator, valid_decision_dict):
     valid_decision_dict["reason_codes"] = ["MADE_UP_REASON"]
-    with pytest.raises(ValueError, match="JSON Schema validation failed"):
+    with pytest.raises(ValueError, match="unregistered"):
         validator.validate(valid_decision_dict)
 
 
@@ -100,8 +106,8 @@ def test_validate_missing_required_fields(validator):
         validator.validate({"symbol": "005930"})
 
 
-def test_validate_non_dict_input(validator):
-    with pytest.raises(ValueError, match="raw_decision must be a dictionary"):
+def test_validate_malformed_json_string(validator):
+    with pytest.raises(ValueError, match="Malformed Qwen JSON response"):
         validator.validate("not a dict")
 
 
