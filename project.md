@@ -5,6 +5,30 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P3-06 OMS State Machine & Order Lifecycle Contract Handoff (2026-06-19)
+
+- 현재 목표: P3-06 OMS State Machine 및 Order Lifecycle Contract 구현 및 기존 테스트와의 정밀 통합.
+- 변경 파일:
+  - `backend/execution/order_state_machine.py` [MODIFY]
+  - `backend/execution/reconciler.py` [MODIFY]
+  - `backend/execution/oms.py` [NEW]
+  - `backend/execution/__init__.py` [MODIFY]
+  - `backend/tests/test_p3_oms_lifecycle.py` [NEW]
+  - `backend/tests/test_order_state_machine.py` [MODIFY]
+  - `backend/tests/test_reconciler.py` [MODIFY]
+  - `backend/tests/test_execution_reconciler.py` [MODIFY]
+  - `backend/db/engine.py` [MODIFY]
+- 검증 결과: 신규 테스트 및 기존 레거시 테스트를 포함하여 전체 pytest `540 passed, 3 skipped, 7 warnings`로 회귀 테스트 전원 성공적으로 통과. `compileall` PASS.
+- 주요 구현:
+  - **OrderStatus 및 전이 규격화**: `CREATED`, `VALIDATED`, `SUBMITTED`, `PARTIALLY_FILLED`, `FILLED`, `CANCEL_REQUESTED`, `CANCELLED`, `REJECTED`, `EXPIRED`, `ERROR` 상태 확장 및 `normalize_order_status` 구현.
+  - **DB 상태 영속화**: `transition_persistent()` 비동기 메소드 도입하여 DB `orders.status`, `updated_at`, `broker_order_id` 갱신 및 `AuditLog` 기록.
+  - **멱등성 및 ID 생성**: `order_intent_id` (50자 이하) 및 `client_order_id` (100자 이하)의 고유성 규칙 및 멱등성 검증 강화.
+  - **Reconciler 오탐 방지**: `dry_run` / `paper_trading` 등 offline 모드 및 broker adapter 부재 시 실제 브로커 대조 단계를 건너뛰도록 처리하여 오탐 차단.
+  - **파이프라인 어댑터**: OMS 연동을 위한 `create_oms_submit_fn(oms)` 어댑터 함수 제공.
+  - **SQLite 엔진 호환성**: `backend/db/engine.py`에서 SQLite 엔진 생성 시 `pool_size` 및 `max_overflow` 인자가 넘어가서 에러가 발생하는 예외를 DB 종류(SQLite 여부)에 맞춤 설정하도록 구조 개선.
+- 다음 단계: KIS 브로커 실주문 전송 모듈(API 어댑터) 구현 및 REST/WebSocket 실연동.
+- 남은 위험: KIS API Rate limits 및 실제 실거래 환경에서의 계정 불일치 검증 절차 확립.
+
 ## P3-05 Candidate Order Builder & OrderIntent Contract Handoff (2026-06-19)
 
 - 현재 목표: Validated AI Decision, 계좌/포트폴리오 스냅샷, 시장 가격 정보를 결합하여 안전한 `OrderIntent`를 빌드하고 Risk Guard 호환 필드 및 주문량 계산, KRX 호가단위(tick size) 반올림 처리를 구현한다.

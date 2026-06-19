@@ -5,6 +5,13 @@ from .order_state_machine import (
     OrderStateError,
     VALID_TRANSITIONS,
     TERMINAL_STATES,
+    normalize_order_status,
+)
+from .oms import (
+    OrderManagementSystem,
+    create_oms_submit_fn,
+    generate_order_intent_id,
+    generate_client_order_id,
 )
 
 __all__ = [
@@ -14,4 +21,9 @@ __all__ = [
     "OrderStateError",
     "VALID_TRANSITIONS",
     "TERMINAL_STATES",
+    "normalize_order_status",
+    "OrderManagementSystem",
+    "create_oms_submit_fn",
+    "generate_order_intent_id",
+    "generate_client_order_id",
 ]

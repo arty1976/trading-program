@@ -23,46 +23,97 @@ logger = get_logger(__name__)
 
 class OrderStatus(str, Enum):
     """Enumeration of all possible order states."""
+    # Legacy / Backward compatibility
     PENDING = "PENDING"
+    CANCELED = "CANCELED"
+
+    # New standard lifecycles
+    CREATED = "CREATED"
+    VALIDATED = "VALIDATED"
     SUBMITTED = "SUBMITTED"
     PARTIALLY_FILLED = "PARTIALLY_FILLED"
     FILLED = "FILLED"
+    CANCEL_REQUESTED = "CANCEL_REQUESTED"
+    CANCELLED = "CANCELLED"
     REJECTED = "REJECTED"
-    CANCELED = "CANCELED"
+    EXPIRED = "EXPIRED"
     ERROR = "ERROR"
+
+
+def normalize_order_status(status: OrderStatus | str) -> OrderStatus:
+    """Normalize legacy order status values to new standard values."""
+    if isinstance(status, str):
+        status_str = status
+    else:
+        status_str = status.value
+    if status_str == "PENDING":
+        return OrderStatus.CREATED
+    if status_str == "CANCELED":
+        return OrderStatus.CANCELLED
+    return OrderStatus(status_str)
 
 
 # Define valid state transitions to enforce the state machine contract
 VALID_TRANSITIONS: dict[OrderStatus, set[OrderStatus]] = {
-    OrderStatus.PENDING: {
-        OrderStatus.SUBMITTED, 
-        OrderStatus.REJECTED, 
-        OrderStatus.CANCELED, 
-        OrderStatus.ERROR
+    OrderStatus.CREATED: {
+        OrderStatus.VALIDATED,
+        OrderStatus.REJECTED,
+        OrderStatus.CANCELLED,
+        OrderStatus.ERROR,
+    },
+    OrderStatus.VALIDATED: {
+        OrderStatus.SUBMITTED,
+        OrderStatus.REJECTED,
+        OrderStatus.CANCELLED,
+        OrderStatus.EXPIRED,
+        OrderStatus.ERROR,
     },
     OrderStatus.SUBMITTED: {
-        OrderStatus.PARTIALLY_FILLED, 
-        OrderStatus.FILLED, 
-        OrderStatus.REJECTED, 
-        OrderStatus.CANCELED, 
-        OrderStatus.ERROR
+        OrderStatus.PARTIALLY_FILLED,
+        OrderStatus.FILLED,
+        OrderStatus.CANCEL_REQUESTED,
+        OrderStatus.CANCELLED,
+        OrderStatus.REJECTED,
+        OrderStatus.EXPIRED,
+        OrderStatus.ERROR,
     },
     OrderStatus.PARTIALLY_FILLED: {
-        OrderStatus.FILLED, 
-        OrderStatus.CANCELED, 
-        OrderStatus.ERROR
+        OrderStatus.FILLED,
+        OrderStatus.CANCEL_REQUESTED,
+        OrderStatus.CANCELLED,
+        OrderStatus.EXPIRED,
+        OrderStatus.ERROR,
     },
+    OrderStatus.CANCEL_REQUESTED: {
+        OrderStatus.CANCELLED,
+        OrderStatus.FILLED,
+        OrderStatus.ERROR,
+    },
+    # Legacy support
+    OrderStatus.PENDING: {
+        OrderStatus.VALIDATED,
+        OrderStatus.SUBMITTED,
+        OrderStatus.REJECTED,
+        OrderStatus.CANCELLED,
+        OrderStatus.CANCELED,
+        OrderStatus.ERROR,
+    },
+    # Terminal states
     OrderStatus.FILLED: set(),
     OrderStatus.REJECTED: set(),
-    OrderStatus.CANCELED: set(),
+    OrderStatus.CANCELLED: set(),
+    OrderStatus.CANCELED: set(),  # Legacy
+    OrderStatus.EXPIRED: set(),
     OrderStatus.ERROR: set(),
 }
 
 TERMINAL_STATES: set[OrderStatus] = {
-    OrderStatus.FILLED, 
-    OrderStatus.REJECTED, 
-    OrderStatus.CANCELED, 
-    OrderStatus.ERROR
+    OrderStatus.FILLED,
+    OrderStatus.REJECTED,
+    OrderStatus.CANCELLED,
+    OrderStatus.CANCELED,  # Legacy
+    OrderStatus.EXPIRED,
+    OrderStatus.ERROR,
 }
 
 
@@ -81,7 +132,7 @@ class OrderRecord(BaseModel):
     decision: str = "BUY"
     quantity: int = 0
     price: float = 0.0
-    status: OrderStatus = OrderStatus.PENDING
+    status: OrderStatus = OrderStatus.CREATED
     broker_order_id: str | None = None
     filled_quantity: int = 0
     avg_fill_price: float | None = None
@@ -115,7 +166,7 @@ class OrderStateMachine:
         price: float = 0.0,
     ) -> OrderRecord:
         """
-        Creates a new order in PENDING state.
+        Creates a new order in CREATED state.
         
         Enforces idempotency:
         1. If the exact `client_order_id` already exists, returns the existing record.
@@ -151,7 +202,7 @@ class OrderStateMachine:
             decision=decision,
             quantity=quantity,
             price=price,
-            status=OrderStatus.PENDING,
+            status=OrderStatus.CREATED,
             created_at=now,
             updated_at=now
         )
@@ -159,7 +210,7 @@ class OrderStateMachine:
         self._orders_by_client_id[client_order_id] = record
         self._intent_to_client_ids.setdefault(order_intent_id, []).append(client_order_id)
         
-        logger.info(f"Order created: intent={order_intent_id}, client={client_order_id}, symbol={symbol}, status=PENDING")
+        logger.info(f"Order created: intent={order_intent_id}, client={client_order_id}, symbol={symbol}, status=CREATED")
         return record
         
     def transition(
@@ -183,21 +234,26 @@ class OrderStateMachine:
             raise OrderStateError(f"Order with client_order_id {client_order_id} not found.")
             
         record = self._orders_by_client_id[client_order_id]
-        prev_status = record.status
         
-        if expected_current_status is not None and prev_status != expected_current_status:
-             raise OrderStateError(
-                f"Concurrent modification detected for {client_order_id}: "
-                f"expected {expected_current_status}, found {prev_status}"
-            )
+        # Normalize statuses for comparison
+        prev_status = normalize_order_status(record.status)
+        norm_new_status = normalize_order_status(new_status)
+
+        if expected_current_status is not None:
+            norm_expected = normalize_order_status(expected_current_status)
+            if prev_status != norm_expected:
+                 raise OrderStateError(
+                    f"Concurrent modification detected for {client_order_id}: "
+                    f"expected {expected_current_status}, found {record.status}"
+                )
             
-        if new_status not in VALID_TRANSITIONS[prev_status]:
+        if norm_new_status not in VALID_TRANSITIONS.get(prev_status, set()):
             raise OrderStateError(
                 f"Invalid state transition for {client_order_id}: "
-                f"{prev_status} -> {new_status}"
+                f"{record.status} -> {new_status}"
             )
             
-        record.status = new_status
+        record.status = norm_new_status
         record.updated_at = datetime.now(ZoneInfo("Asia/Seoul"))
         
         if broker_order_id is not None:
@@ -207,8 +263,67 @@ class OrderStateMachine:
         if avg_fill_price is not None:
             record.avg_fill_price = avg_fill_price
         
-        logger.info(f"Order transitioned: client={client_order_id}, {prev_status} -> {new_status}")
+        logger.info(f"Order transitioned: client={client_order_id}, {prev_status} -> {norm_new_status}")
         return record
+
+    async def transition_persistent(
+        self,
+        client_order_id: str,
+        new_status: OrderStatus,
+        expected_current_status: OrderStatus | None = None,
+        broker_order_id: str | None = None,
+        filled_quantity: int | None = None,
+        avg_fill_price: float | None = None,
+    ) -> OrderRecord:
+        """Transitions an order to a new status and persists the change to the database."""
+        from backend.db.models import Order, AuditLog
+        from backend.db.session import get_session
+
+        # Memory state transition validation & apply
+        self.transition(
+            client_order_id=client_order_id,
+            new_status=new_status,
+            expected_current_status=expected_current_status,
+            broker_order_id=broker_order_id,
+            filled_quantity=filled_quantity,
+            avg_fill_price=avg_fill_price,
+        )
+
+        record = self._orders_by_client_id[client_order_id]
+        norm_new_status = normalize_order_status(new_status)
+
+        async with get_session() as session:
+            db_order = await session.scalar(
+                select(Order).where(Order.client_order_id == client_order_id)
+            )
+            if db_order is None:
+                raise OrderStateError(f"Persistent order with client_order_id {client_order_id} not found in DB.")
+
+            old_status = db_order.status
+            db_order.status = norm_new_status.value
+            db_order.updated_at = datetime.now(ZoneInfo("Asia/Seoul"))
+            if broker_order_id is not None:
+                db_order.broker_order_id = broker_order_id
+
+            # Record AuditLog
+            audit = AuditLog(
+                action="ORDER_STATUS_CHANGED",
+                entity_type="Order",
+                entity_id=client_order_id,
+                details={
+                    "order_intent_id": record.order_intent_id,
+                    "symbol": record.symbol,
+                    "previous_status": old_status,
+                    "new_status": norm_new_status.value,
+                    "broker_order_id": broker_order_id,
+                    "filled_quantity": filled_quantity,
+                    "avg_fill_price": avg_fill_price,
+                }
+            )
+            session.add(audit)
+            await session.flush()
+
+            return self._remember_db_order(db_order)
 
     def get_order(self, client_order_id: str) -> OrderRecord | None:
         """Retrieves an order by its client_order_id."""
@@ -270,7 +385,7 @@ class OrderStateMachine:
                 decision=decision,
                 quantity=quantity,
                 price=price,
-                status=OrderStatus.PENDING.value,
+                status=OrderStatus.CREATED.value,
             )
             session.add(db_order)
             try:
@@ -282,6 +397,8 @@ class OrderStateMachine:
             return self._remember_db_order(db_order)
 
     def _remember_db_order(self, db_order: Any) -> OrderRecord:
+        # Normalize status when reading from DB
+        norm_status = normalize_order_status(db_order.status)
         record = OrderRecord(
             order_intent_id=db_order.order_intent_id,
             client_order_id=db_order.client_order_id,
@@ -289,7 +406,7 @@ class OrderStateMachine:
             decision=db_order.decision,
             quantity=db_order.quantity,
             price=float(db_order.price),
-            status=OrderStatus(db_order.status),
+            status=norm_status,
             broker_order_id=db_order.broker_order_id,
             created_at=db_order.created_at or datetime.now(ZoneInfo("Asia/Seoul")),
             updated_at=db_order.updated_at or datetime.now(ZoneInfo("Asia/Seoul")),
