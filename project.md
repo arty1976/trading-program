@@ -20,7 +20,7 @@
 - 주요 구현:
   - **OrderIntent**: `order_intent_id`, `client_order_id`, `symbol`, `side`, `quantity`, `price`, `order_value` 등 Risk Guard 및 OMS와 완벽히 호환되는 Pydantic 기반 데이터 계약 구현.
   - **CandidateOrderBuilder**: `BUY` 주문 시 최대 예산(설정 한도 및 가용 현금 고려)을 기반으로 수량 계산, `SELL/REDUCE/EXIT` 주문 시 현재 보유 수량(잔고)을 초과하지 않도록 안전 수량 계산. `HOLD` 판단 시 주문 생성 원천 차단.
-  - **KRX Tick Size Utility**: 한국 거래소(KRX)의 가격대별 호가단위(1원, 5원, 10원, 50원, 100원, 500원, 1,000원)에 맞추어 `BUY`는 버림(floor), `SELL/REDUCE/EXIT`은 올림(ceil) 처리하여 호가 공백 및 잔고 초과 방지.
+  - **KRX Tick Size Utility**: 한국 거래소(KRX)의 가격대별 호가단위(1원, 5원, 10원, 50원, 100원, 500원, 1,000원)에 맞추어 `BUY`는 올림(ceil), `SELL/REDUCE/EXIT`은 내림(floor) 처리하여 호가 공백 및 잔고 초과 방지.
   - **Audit Event / CandidateOrderResult**: 주문 빌드 결과 상태(`PASS` 또는 차단 사유)와 경고, 생성된 `OrderIntent`를 포함하는 `CandidateOrderResult` 반환 구조 설계 및 감사 이벤트 기록.
 - 다음 단계: OMS(Order Management System) 통합 및 KIS 실주문 전송 모듈(API 어댑터) 구현.
 - 남은 위험: KIS Open API rate limits 및 동적 시장 호가 변화에 따른 체결 거부 가능성, WebSocket 호가 수신 시점과의 시차 검증.
