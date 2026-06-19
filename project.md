@@ -5,6 +5,26 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P3-05 Candidate Order Builder & OrderIntent Contract Handoff (2026-06-19)
+
+- 현재 목표: Validated AI Decision, 계좌/포트폴리오 스냅샷, 시장 가격 정보를 결합하여 안전한 `OrderIntent`를 빌드하고 Risk Guard 호환 필드 및 주문량 계산, KRX 호가단위(tick size) 반올림 처리를 구현한다.
+- 변경 파일:
+  - `backend/orders/order_intent.py` [NEW]
+  - `backend/orders/candidate_builder.py` [NEW]
+  - `backend/orders/tick_size.py` [NEW]
+  - `backend/orders/order_events.py` [NEW]
+  - `backend/orders/__init__.py` [NEW]
+  - `backend/tests/test_p3_candidate_order_builder.py` [NEW]
+  - `backend/tests/test_p3_candidate_order_pipeline.py` [NEW]
+- 검증 결과: 신규 테스트 32개를 포함하여 전체 pytest `528 passed, 3 skipped, 7 warnings`로 회귀 테스트 모두 성공적으로 통과. `compileall` PASS.
+- 주요 구현:
+  - **OrderIntent**: `order_intent_id`, `client_order_id`, `symbol`, `side`, `quantity`, `price`, `order_value` 등 Risk Guard 및 OMS와 완벽히 호환되는 Pydantic 기반 데이터 계약 구현.
+  - **CandidateOrderBuilder**: `BUY` 주문 시 최대 예산(설정 한도 및 가용 현금 고려)을 기반으로 수량 계산, `SELL/REDUCE/EXIT` 주문 시 현재 보유 수량(잔고)을 초과하지 않도록 안전 수량 계산. `HOLD` 판단 시 주문 생성 원천 차단.
+  - **KRX Tick Size Utility**: 한국 거래소(KRX)의 가격대별 호가단위(1원, 5원, 10원, 50원, 100원, 500원, 1,000원)에 맞추어 `BUY`는 버림(floor), `SELL/REDUCE/EXIT`은 올림(ceil) 처리하여 호가 공백 및 잔고 초과 방지.
+  - **Audit Event / CandidateOrderResult**: 주문 빌드 결과 상태(`PASS` 또는 차단 사유)와 경고, 생성된 `OrderIntent`를 포함하는 `CandidateOrderResult` 반환 구조 설계 및 감사 이벤트 기록.
+- 다음 단계: OMS(Order Management System) 통합 및 KIS 실주문 전송 모듈(API 어댑터) 구현.
+- 남은 위험: KIS Open API rate limits 및 동적 시장 호가 변화에 따른 체결 거부 가능성, WebSocket 호가 수신 시점과의 시차 검증.
+
 ## P3-04 Qwen Runtime Adapter & P3-03C Confidence Hard Fail Handoff (2026-06-19)
 
 - 현재 목표: Qwen/OpenRouter structured output adapter를 구현해 파이프라인 계약을 안전하게 연동하고, BUY/SELL low-confidence 결정을 fail-closed로 차단하는 P3-03C 정책을 통합 반영한다.
