@@ -123,6 +123,13 @@ class Settings(BaseSettings):
     KILL_SWITCH_ENABLED: bool = True
     EMERGENCY_STOP_ENABLED: bool = True
     LIVE_AUTO_ENABLED: bool = False
+    LIVE_AUTO_RELEASE_MANIFEST_PATH: str = "state/live_auto_release_manifest.json"
+    LIVE_AUTO_REQUIRE_RELEASE_MANIFEST: bool = True
+    LIVE_AUTO_REQUIRE_RECONCILER_CLEAN: bool = True
+    LIVE_AUTO_REQUIRE_NO_PENDING_APPROVALS: bool = True
+    LIVE_AUTO_MAX_ORDER_VALUE_KRW: int = Field(default=1_000_000, ge=0)
+    LIVE_AUTO_MAX_DAILY_NOTIONAL_KRW: int = Field(default=5_000_000, ge=0)
+    LIVE_AUTO_MAX_DAILY_ORDER_COUNT: int = Field(default=5, ge=1, le=100)
     RECONCILIATION_INTERVAL_SECONDS: int = Field(
         default=120,
         ge=10,

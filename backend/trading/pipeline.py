@@ -12,6 +12,7 @@ from backend.risk.guard import RiskGuard
 from backend.risk.risk_events import save_risk_event_to_db
 from backend.risk.risk_result import RiskGuardInput, RiskGuardResult
 from backend.trading.approval_gate import OperatorApprovalResult, OperatorApprovalGate
+from backend.trading.live_auto_gate import LiveAutoGateResult, LiveAutoReleaseGate
 from backend.execution.order_state_machine import OrderStateError
 from pydantic import BaseModel, Field
 
@@ -31,6 +32,8 @@ class PipelineResult(BaseModel):
     ai_validation_event: AuditEvent | None = None
     operator_approval_result: OperatorApprovalResult | None = None
     operator_approval_event: AuditEvent | None = None
+    live_auto_gate_result: LiveAutoGateResult | None = None
+    live_auto_gate_event: AuditEvent | None = None
 
 
 RiskGuardFn = Callable[
@@ -45,6 +48,17 @@ AIDecisionValidatorFn = Callable[
     | AIDecisionPayload
     | dict[str, Any]
     | str,
+]
+
+LiveAutoGateFn = Callable[
+    [
+        TradingPipelineContext,
+        Any,
+        RiskGuardResult,
+        AIDecisionValidationResult,
+        OperatorApprovalResult | None,
+    ],
+    Awaitable[LiveAutoGateResult],
 ]
 
 
@@ -198,6 +212,7 @@ async def run_trading_pipeline(
     risk_guard_fn: RiskGuardFn | None = None,
     ai_validator_fn: AIDecisionValidatorFn | None = None,
     approval_gate_fn: Callable[[TradingPipelineContext, Any], Awaitable[OperatorApprovalResult]] | None = None,
+    live_auto_gate_fn: LiveAutoGateFn | None = None,
 ) -> PipelineResult:
     """
     Executes the sequential trading pipeline stages starting with Data Quality checks.
@@ -531,41 +546,43 @@ async def run_trading_pipeline(
         else candidate_order
     )
 
-    if approval_gate_fn is None:
-        approval_gate_fn = OperatorApprovalGate().process_approval
+    approval_res: OperatorApprovalResult | None = None
+    if context.trading_mode != TradingMode.LIVE_AUTO:
+        if approval_gate_fn is None:
+            approval_gate_fn = OperatorApprovalGate().process_approval
 
-    try:
-        approval_res = await approval_gate_fn(context, order_to_submit)
-    except OrderStateError as exc:
-        event = AuditEvent(
-            event_type="OPERATOR_APPROVAL_REJECTED",
-            status="BLOCKED",
-            symbol=context.symbol,
-            trading_mode=context.trading_mode,
-            blocked_stage="OPERATOR_APPROVAL_GATE",
-            reason=str(exc),
-            warnings=combined_warnings,
-            run_id=context.run_id,
-            strategy_id=context.strategy_id,
-        )
-        log_audit_event(event)
-        await save_audit_event_to_db(event)
-        return PipelineResult(
-            status="BLOCKED",
-            blocked_stage="OPERATOR_APPROVAL_GATE",
-            reason=str(exc),
-            warnings=combined_warnings,
-            audit_event=event,
-            risk_result=risk_result,
-            risk_event=risk_event,
-            candidate_order=candidate_order,
-            adjusted_order=order_to_submit,
-            validated_decision=validated_decision,
-            ai_validation_result=ai_validation_result,
-            ai_validation_event=ai_validation_event,
-        )
+        try:
+            approval_res = await approval_gate_fn(context, order_to_submit)
+        except OrderStateError as exc:
+            event = AuditEvent(
+                event_type="OPERATOR_APPROVAL_REJECTED",
+                status="BLOCKED",
+                symbol=context.symbol,
+                trading_mode=context.trading_mode,
+                blocked_stage="OPERATOR_APPROVAL_GATE",
+                reason=str(exc),
+                warnings=combined_warnings,
+                run_id=context.run_id,
+                strategy_id=context.strategy_id,
+            )
+            log_audit_event(event)
+            await save_audit_event_to_db(event)
+            return PipelineResult(
+                status="BLOCKED",
+                blocked_stage="OPERATOR_APPROVAL_GATE",
+                reason=str(exc),
+                warnings=combined_warnings,
+                audit_event=event,
+                risk_result=risk_result,
+                risk_event=risk_event,
+                candidate_order=candidate_order,
+                adjusted_order=order_to_submit,
+                validated_decision=validated_decision,
+                ai_validation_result=ai_validation_result,
+                ai_validation_event=ai_validation_event,
+            )
 
-    if approval_res.status != "APPROVED":
+    if approval_res is not None and approval_res.status != "APPROVED":
         event_type = f"OPERATOR_APPROVAL_{approval_res.status}"
         event = AuditEvent(
             event_type=event_type,
@@ -597,7 +614,74 @@ async def run_trading_pipeline(
             operator_approval_event=event,
         )
 
-    # 7. OMS Submission
+    # 7. Final Live Auto Release Gate
+    if live_auto_gate_fn is None:
+        live_auto_gate_fn = LiveAutoReleaseGate(
+            data_quality_status=guard_result.status
+        ).evaluate
+    try:
+        live_auto_result = await live_auto_gate_fn(
+            context,
+            order_to_submit,
+            risk_result,
+            ai_validation_result,
+            approval_res,
+        )
+    except Exception:
+        event = AuditEvent(
+            event_type="LIVE_AUTO_RELEASE_GATE_ERROR",
+            status="BLOCKED",
+            symbol=context.symbol,
+            trading_mode=context.trading_mode,
+            blocked_stage="LIVE_AUTO_RELEASE_GATE_ERROR",
+            reason="Live auto release gate could not be evaluated",
+            warnings=combined_warnings,
+            run_id=context.run_id,
+            strategy_id=context.strategy_id,
+        )
+        log_audit_event(event)
+        await save_audit_event_to_db(event)
+        return PipelineResult(
+            status="BLOCKED",
+            blocked_stage="LIVE_AUTO_RELEASE_GATE_ERROR",
+            reason="Live auto release gate could not be evaluated",
+            warnings=combined_warnings,
+            audit_event=event,
+            risk_result=risk_result,
+            risk_event=risk_event,
+            candidate_order=candidate_order,
+            adjusted_order=order_to_submit,
+            validated_decision=validated_decision,
+            ai_validation_result=ai_validation_result,
+            ai_validation_event=ai_validation_event,
+            operator_approval_result=approval_res,
+            live_auto_gate_event=event,
+        )
+
+    live_auto_event = live_auto_result.audit_event
+    if live_auto_event is not None:
+        log_audit_event(live_auto_event)
+        await save_audit_event_to_db(live_auto_event)
+    if not live_auto_result.is_allowed or live_auto_result.status != "PASS":
+        return PipelineResult(
+            status="BLOCKED",
+            blocked_stage="LIVE_AUTO_RELEASE_GATE_BLOCKED",
+            reason=live_auto_result.reason,
+            warnings=combined_warnings + live_auto_result.warnings,
+            audit_event=live_auto_event,
+            risk_result=risk_result,
+            risk_event=risk_event,
+            candidate_order=candidate_order,
+            adjusted_order=order_to_submit,
+            validated_decision=validated_decision,
+            ai_validation_result=ai_validation_result,
+            ai_validation_event=ai_validation_event,
+            operator_approval_result=approval_res,
+            live_auto_gate_result=live_auto_result,
+            live_auto_gate_event=live_auto_event,
+        )
+
+    # 8. OMS Submission
     order_record = await oms_submit_fn(context, order_to_submit)
     if order_record is None:
         event = AuditEvent(
@@ -644,17 +728,19 @@ async def run_trading_pipeline(
     log_audit_event(event)
     await save_audit_event_to_db(event)
 
-    approval_event = AuditEvent(
-        event_type="OPERATOR_APPROVAL_APPROVED" if approval_res.operator_name != "SYSTEM" else "OPERATOR_APPROVAL_AUTO_APPROVED",
-        status="APPROVED",
-        symbol=context.symbol,
-        trading_mode=context.trading_mode,
-        blocked_stage=None,
-        reason=approval_res.reason or "Approved",
-        warnings=combined_warnings,
-        run_id=context.run_id,
-        strategy_id=context.strategy_id,
-    )
+    approval_event = None
+    if approval_res is not None:
+        approval_event = AuditEvent(
+            event_type="OPERATOR_APPROVAL_APPROVED" if approval_res.operator_name != "SYSTEM" else "OPERATOR_APPROVAL_AUTO_APPROVED",
+            status="APPROVED",
+            symbol=context.symbol,
+            trading_mode=context.trading_mode,
+            blocked_stage=None,
+            reason=approval_res.reason or "Approved",
+            warnings=combined_warnings,
+            run_id=context.run_id,
+            strategy_id=context.strategy_id,
+        )
 
     return PipelineResult(
         status=status,
@@ -670,4 +756,6 @@ async def run_trading_pipeline(
         ai_validation_event=ai_validation_event,
         operator_approval_result=approval_res,
         operator_approval_event=approval_event,
+        live_auto_gate_result=live_auto_result,
+        live_auto_gate_event=live_auto_event,
     )
