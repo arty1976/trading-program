@@ -13,6 +13,9 @@ from backend.db.models.trade import OperatorApproval, Order
 from backend.db.session import get_session
 from backend.logging.audit_events import AuditEvent
 from backend.logging_utils import get_logger
+from backend.execution.reconciliation_evidence import (
+    has_unresolved_reconciliation_evidence,
+)
 from backend.risk.risk_result import RiskGuardResult
 from backend.trading.approval_gate import OperatorApprovalResult
 from backend.trading.live_auto_release_manifest import (
@@ -73,9 +76,18 @@ class LiveAutoReleaseGate:
             settings = get_settings()
         self.settings = settings
         self.manifest_loader = manifest_loader
-        self.reconciler_mismatch_checker = (
-            reconciler_mismatch_checker or has_unresolved_reconciliation_mismatch
-        )
+        if reconciler_mismatch_checker is None:
+            async def persisted_reconciliation_check(
+                context: TradingPipelineContext,
+            ) -> bool:
+                return await has_unresolved_reconciliation_mismatch(
+                    context,
+                    settings=self.settings,
+                )
+
+            self.reconciler_mismatch_checker = persisted_reconciliation_check
+        else:
+            self.reconciler_mismatch_checker = reconciler_mismatch_checker
         self.pending_approval_checker = (
             pending_approval_checker or has_pending_or_expired_operator_approvals
         )
@@ -355,9 +367,15 @@ class LiveAutoReleaseGate:
 
 async def has_unresolved_reconciliation_mismatch(
     context: TradingPipelineContext,
+    *,
+    settings: Any | None = None,
 ) -> bool:
-    """Fail-closed stub until a persisted reconciler health record exists."""
-    return True
+    """Require the latest real-broker reconciliation evidence to be fresh and clean."""
+    if settings is None:
+        from backend.config import get_settings
+
+        settings = get_settings()
+    return await has_unresolved_reconciliation_evidence(settings=settings)
 
 
 async def has_pending_or_expired_operator_approvals(

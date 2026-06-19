@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P3-10 Reconciler Health Persistence Handoff (2026-06-19)
+
+- 현재 목표: 실제 브로커 reconciliation 결과를 DB에 영속 증거로 남기고, P3-09 Live Auto Release Gate가 최신 authoritative checkpoint의 clean 여부와 freshness를 검증하도록 연결한다. GitHub 작업 이슈는 `arty1976/trading-program#8`이다.
+- 변경 파일: `.env.example`, `backend/config.py`, `backend/db/__init__.py`, `backend/db/models/__init__.py`, `backend/db/models/system.py`, `backend/execution/reconciler.py`, `backend/execution/reconciliation_evidence.py`, `backend/trading/live_auto_gate.py`, `backend/tests/test_p3_live_auto_gate.py`, `backend/tests/test_p3_reconciliation_evidence.py`, `db/versions/006_reconciliation_checkpoints.py`, `project.md`.
+- 검증 결과: P3-10/P3-09 전용 `36 passed`; reconciler/OMS/operator approval 영향 범위 `80 passed`; 전체 pytest `614 passed, 3 skipped`; `compileall`, `git diff --check`, fresh SQLite `alembic upgrade head`, `alembic check`, `backend/main.py --selfcheck` PASS.
+- 주요 구현: `reconciliation_checkpoints` append-only evidence 테이블과 `006` migration; live_auto 점검 시작 전 `RUNNING` 선커밋; 결과를 `CLEAN/MISMATCH/ERROR`로 종결; simulated/non-authoritative 기록 배제; 최신 기록 우선; 미래 timestamp, 만료, stale, mismatch count, 저장 실패를 모두 fail-closed 처리; 기본 freshness `300s`.
+- 다음 단계: P3-11에서 live broker adapter boundary와 실제 계정 조회/주문 경계를 독립적으로 리뷰하고, P3-12에서 production runbook, checkpoint 모니터링, kill switch drill을 확정한다.
+- 남은 위험: checkpoint retention/archival 정책은 아직 없고 운영 중 레코드가 누적된다. 실제 KIS real adapter와 live OMS 제출 경로는 계속 차단되어 있어 이 변경만으로 실주문은 활성화되지 않는다. `LIVE_AUTO_ENABLED=false` 기본값도 유지된다.
+
 ## P3-09 Live Auto Release Gate Handoff (2026-06-19)
 
 - 현재 목표: `live_auto`를 활성화하는 대신 OMS 직전의 최종 Release Gate를 구현해 모든 명시적 안전 조건이 PASS일 때만 진행하도록 fail-closed 계약을 고정한다. 정본 GitHub 이슈는 `arty1976/trading-program#6`이며 잘못 생성된 `urbanbus_onprem_solution#40`은 수정하지 않았다.

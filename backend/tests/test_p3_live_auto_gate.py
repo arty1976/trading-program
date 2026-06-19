@@ -168,6 +168,7 @@ def test_live_auto_settings_remain_disabled_and_fail_closed_by_default():
     assert settings.LIVE_AUTO_REQUIRE_RECONCILER_CLEAN is True
     assert settings.LIVE_AUTO_REQUIRE_NO_PENDING_APPROVALS is True
     assert settings.LIVE_AUTO_RELEASE_MANIFEST_PATH == "state/live_auto_release_manifest.json"
+    assert settings.LIVE_AUTO_RECONCILIATION_MAX_AGE_SECONDS == 300
 
 
 @pytest.mark.asyncio

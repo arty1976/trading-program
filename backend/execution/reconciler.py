@@ -16,6 +16,12 @@ from backend.logging_utils import get_logger, log_safety_violation
 from backend.db.session import get_session
 from backend.db.models import Position, Order
 from backend.execution.order_state_machine import OrderStatus
+from backend.execution.reconciliation_evidence import (
+    ReconciliationCheckpointStatus,
+    complete_reconciliation_checkpoint,
+    is_authoritative_live_auto_reconciliation,
+    start_reconciliation_checkpoint,
+)
 from backend.utils.exceptions import APIConnectionError, OrderExecutionError
 
 logger = get_logger(__name__)
@@ -132,6 +138,48 @@ class ExecutionReconciler:
         from backend.config import get_settings
         from backend.trading.trading_modes import TradingMode
         settings = get_settings()
+        checkpoint_id: str | None = None
+
+        if settings.TRADING_MODE == TradingMode.LIVE_AUTO:
+            if not is_authoritative_live_auto_reconciliation(settings):
+                self._halt_trading = True
+                self._last_result = ReconciliationResult(
+                    is_matched=False,
+                    message="live_auto reconciliation requires the real broker environment.",
+                )
+                return self._last_result
+            try:
+                checkpoint_id = await start_reconciliation_checkpoint(
+                    trading_mode=str(settings.TRADING_MODE),
+                    broker_environment=str(settings.KIS_ENV),
+                )
+            except Exception:
+                self._halt_trading = True
+                logger.exception("Failed to create reconciliation evidence checkpoint")
+                log_safety_violation(
+                    violation_type="RECONCILIATION_EVIDENCE_START_FAILURE",
+                    severity="CRITICAL",
+                    details={"reason_code": "EVIDENCE_START_FAILURE"},
+                )
+                self._last_result = ReconciliationResult(
+                    is_matched=False,
+                    message="Reconciliation evidence could not be started. Halting trading.",
+                )
+                return self._last_result
+
+            if not self.broker_adapter:
+                self._halt_trading = True
+                result = ReconciliationResult(
+                    is_matched=False,
+                    message="No broker adapter configured for live_auto reconciliation.",
+                )
+                return await self._finalize_checkpoint(
+                    checkpoint_id,
+                    result,
+                    status=ReconciliationCheckpointStatus.ERROR,
+                    reason_code="BROKER_ADAPTER_MISSING",
+                    settings=settings,
+                )
 
         # dry_run and paper_trading do not do external broker checks
         # internal-only lifecycle check: just ensure DB query succeeds
@@ -167,10 +215,16 @@ class ExecutionReconciler:
                 severity="CRITICAL",
                 details={"error": str(e)}
             )
-            self._last_result = ReconciliationResult(
+            result = ReconciliationResult(
                 is_matched=False, message=msg
             )
-            return self._last_result
+            return await self._finalize_checkpoint(
+                checkpoint_id,
+                result,
+                status=ReconciliationCheckpointStatus.ERROR,
+                reason_code="BROKER_API_FAILURE",
+                settings=settings,
+            )
         except Exception as e:
             self._halt_trading = True
             msg = f"Reconciliation failed due to unexpected error: {e}. Halting trading."
@@ -180,10 +234,16 @@ class ExecutionReconciler:
                 severity="CRITICAL",
                 details={"error": str(e)}
             )
-            self._last_result = ReconciliationResult(
+            result = ReconciliationResult(
                 is_matched=False, message=msg
             )
-            return self._last_result
+            return await self._finalize_checkpoint(
+                checkpoint_id,
+                result,
+                status=ReconciliationCheckpointStatus.ERROR,
+                reason_code="UNEXPECTED_RECONCILIATION_FAILURE",
+                settings=settings,
+            )
 
         broker_pos_map = {p.symbol: p for p in broker_positions}
         broker_ord_map = {o.client_order_id: o for o in broker_orders}
@@ -244,10 +304,16 @@ class ExecutionReconciler:
                 severity="CRITICAL",
                 details={"error": str(e)}
             )
-            self._last_result = ReconciliationResult(
+            result = ReconciliationResult(
                 is_matched=False, message=msg
             )
-            return self._last_result
+            return await self._finalize_checkpoint(
+                checkpoint_id,
+                result,
+                status=ReconciliationCheckpointStatus.ERROR,
+                reason_code="INTERNAL_DB_FAILURE",
+                settings=settings,
+            )
 
         is_matched = len(mismatched_symbols) == 0 and len(mismatched_orders) == 0
         
@@ -268,14 +334,69 @@ class ExecutionReconciler:
             msg = "Reconciliation successful. Internal and broker states match."
             logger.info(msg)
 
-        self._last_result = ReconciliationResult(
+        result = ReconciliationResult(
             is_matched=is_matched,
             mismatched_symbols=mismatched_symbols,
             mismatched_orders=mismatched_orders,
             message=msg
         )
-        
-        return self._last_result
+
+        return await self._finalize_checkpoint(
+            checkpoint_id,
+            result,
+            status=(
+                ReconciliationCheckpointStatus.CLEAN
+                if is_matched
+                else ReconciliationCheckpointStatus.MISMATCH
+            ),
+            reason_code=(
+                "RECONCILIATION_CLEAN"
+                if is_matched
+                else "RECONCILIATION_MISMATCH"
+            ),
+            settings=settings,
+        )
+
+    async def _finalize_checkpoint(
+        self,
+        checkpoint_id: str | None,
+        result: ReconciliationResult,
+        *,
+        status: ReconciliationCheckpointStatus,
+        reason_code: str,
+        settings: Any,
+    ) -> ReconciliationResult:
+        if checkpoint_id is None:
+            self._last_result = result
+            return result
+
+        try:
+            await complete_reconciliation_checkpoint(
+                checkpoint_id,
+                status=status,
+                mismatched_symbols=result.mismatched_symbols,
+                mismatched_orders=result.mismatched_orders,
+                reason_code=reason_code,
+                max_age_seconds=settings.LIVE_AUTO_RECONCILIATION_MAX_AGE_SECONDS,
+            )
+        except Exception:
+            self._halt_trading = True
+            logger.exception("Failed to finalize reconciliation evidence checkpoint")
+            log_safety_violation(
+                violation_type="RECONCILIATION_EVIDENCE_FINALIZE_FAILURE",
+                severity="CRITICAL",
+                details={"reason_code": "EVIDENCE_FINALIZE_FAILURE"},
+            )
+            self._last_result = ReconciliationResult(
+                is_matched=False,
+                mismatched_symbols=result.mismatched_symbols,
+                mismatched_orders=result.mismatched_orders,
+                message="Reconciliation evidence could not be finalized. Halting trading.",
+            )
+            return self._last_result
+
+        self._last_result = result
+        return result
 
     async def run_periodic_reconciliation(self, interval_seconds: int | None = None) -> None:
         """Runs reconciliation periodically."""
