@@ -5,6 +5,29 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P3-07 KIS Virtual Adapter & Broker Submission Boundary Handoff (2026-06-19)
+
+- 현재 목표: KIS Virtual Broker Adapter 구현을 통해 OMS 주문 생성 경계를 KIS OpenAPI(모의투자)에 연동하고, 브로커 주문번호를 영속화하며 Reconciler와 대조를 완료한다.
+- 변경 파일:
+  - `backend/execution/broker_adapter.py` [NEW]
+  - `backend/execution/kis_adapter.py` [NEW]
+  - `backend/execution/oms.py` [MODIFY]
+  - `backend/execution/__init__.py` [MODIFY]
+  - `backend/config.py` [MODIFY]
+  - `backend/tests/test_p3_kis_adapter.py` [NEW]
+- 검증 결과: 신규 KIS Adapter 6개 테스트를 포함하여 전체 pytest `546 passed, 3 skipped, 7 warnings`로 회귀 오류 없이 성공적으로 통과. `compileall` PASS, `backend/main.py --selfcheck` PASS.
+- 주요 구현:
+  - **BrokerAdapterInterface**: positions, open orders 및 submit order를 아우르는 공통 브로커 어댑터 프로토콜 선언.
+  - **KISVirtualAdapter**:
+    - OAuth 토큰 발급 및 로컬 파일 캐싱(`.kis_token_cache.json`)을 통해 API 호출율 제한(Rate Limit) 방지.
+    - 주문 제출(지정가, BUY/SELL 분기 및 TR ID `VTTC0801U`/`VTTC0802U` 매핑) 구현.
+    - 잔고/미체결 주문 연속 페이지네이션 조회(`tr_cont`, `ctx_area_fk100`/`ctx_area_nk100`) 처리.
+    - KIS 미체결 조회 시 응답의 `odno`(주문번호)를 내부 DB 테이블과 매핑하여 `client_order_id`로 역변환/복원 후 Reconciler에 반환하는 연동 완료.
+  - **OMS & KIS Adapter 연동**: `OrderManagementSystem`에 adapter를 주입하여, `VALIDATED` 상태에서 가상 브로커 API를 호출하고 수신한 `broker_order_id`를 `SUBMITTED` 상태와 함께 DB에 영속화.
+  - **환경 설정 확장**: `.env` 및 `backend/config.py`에 누락되었던 `KIS_PRODUCT_CODE` 설정 필드를 기본값 `"01"`로 추가.
+- 다음 단계: 운용자 수동 승인 게이트(Operator Approval Gate) 설계 및 구현.
+- 남은 위험: 실전투자 API와 모의투자 API 간의 상세 예외 및 체결 통보 WebSocket 연동에 따른 실시간 상태 동기화 이슈.
+
 ## P3-06 OMS State Machine & Order Lifecycle Contract Handoff (2026-06-19)
 
 - 현재 목표: P3-06 OMS State Machine 및 Order Lifecycle Contract 구현 및 기존 테스트와의 정밀 통합.

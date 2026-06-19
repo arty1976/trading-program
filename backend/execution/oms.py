@@ -93,8 +93,13 @@ def generate_client_order_id(
 class OrderManagementSystem:
     """Order Management System managing state transition workflow and persistence."""
 
-    def __init__(self, state_machine: OrderStateMachine | None = None) -> None:
+    def __init__(
+        self,
+        state_machine: OrderStateMachine | None = None,
+        broker_adapter: Any | None = None,
+    ) -> None:
         self.state_machine = state_machine or OrderStateMachine()
+        self.broker_adapter = broker_adapter
 
     async def submit_order_intent(
         self,
@@ -104,7 +109,7 @@ class OrderManagementSystem:
         """Process an OrderIntent or dict proposal through lifecycle transitions.
 
         Enforces CREATED -> VALIDATED -> SUBMITTED transitions with DB persistence
-        and idempotency.
+        and idempotency. If a broker adapter is configured, submits the order to KIS.
         """
         # Convert dict to OrderIntent if needed
         if isinstance(order_intent_or_dict, dict):
@@ -149,8 +154,6 @@ class OrderManagementSystem:
                 intent_id=intent_id,
             )
 
-        # In P3-06, we return the record which holds these IDs.
-
         # 2. Stage 1: CREATED (Persistent Creation & Idempotency)
         logger.info(
             f"[OMS] Creating order: intent={intent_id}, client={client_order_id}, status=CREATED"
@@ -183,12 +186,36 @@ class OrderManagementSystem:
             expected_current_status=OrderStatus.CREATED,
         )
 
-        # 4. Stage 3: SUBMITTED (Simulated submission in P3-06)
-        logger.info(f"[OMS] Transitioning order {client_order_id} to SUBMITTED (Simulated)")
+        # 4. Submit order via broker adapter if available
+        broker_order_id = None
+        if self.broker_adapter is not None:
+            logger.info(f"[OMS] Submitting order {client_order_id} to broker adapter...")
+            try:
+                resp = await self.broker_adapter.submit_order(
+                    symbol=symbol,
+                    decision=decision,
+                    quantity=quantity,
+                    price=price,
+                    client_order_id=client_order_id,
+                )
+                broker_order_id = resp.get("broker_order_id")
+            except Exception as e:
+                logger.error(f"[OMS] Broker submission failed for {client_order_id}: {e}")
+                # Transition order to ERROR state on failure
+                await self.state_machine.transition_persistent(
+                    client_order_id=client_order_id,
+                    new_status=OrderStatus.ERROR,
+                    expected_current_status=OrderStatus.VALIDATED,
+                )
+                raise
+
+        # 5. Stage 3: SUBMITTED
+        logger.info(f"[OMS] Transitioning order {client_order_id} to SUBMITTED")
         record = await self.state_machine.transition_persistent(
             client_order_id=client_order_id,
             new_status=OrderStatus.SUBMITTED,
             expected_current_status=OrderStatus.VALIDATED,
+            broker_order_id=broker_order_id,
         )
 
         return record

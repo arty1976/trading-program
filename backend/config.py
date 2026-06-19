@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     KIS_APP_SECRET: str | None = None
     KIS_ACCOUNT_NO: str | None = None
     KIS_ACCOUNT_PASSWORD: str | None = None
+    KIS_PRODUCT_CODE: str = Field(default="01")
     
     # Database
     DATABASE_URL: str = 'sqlite+aiosqlite:///./db/trading.db'
