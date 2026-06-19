@@ -130,6 +130,11 @@ class Settings(BaseSettings):
     LIVE_AUTO_MAX_ORDER_VALUE_KRW: int = Field(default=1_000_000, ge=0)
     LIVE_AUTO_MAX_DAILY_NOTIONAL_KRW: int = Field(default=5_000_000, ge=0)
     LIVE_AUTO_MAX_DAILY_ORDER_COUNT: int = Field(default=5, ge=1, le=100)
+    LIVE_AUTO_RECONCILIATION_MAX_AGE_SECONDS: int = Field(
+        default=300,
+        ge=10,
+        le=3600,
+    )
     RECONCILIATION_INTERVAL_SECONDS: int = Field(
         default=120,
         ge=10,

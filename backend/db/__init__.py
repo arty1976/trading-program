@@ -7,7 +7,7 @@ from .models import (
     StockFuturesDaily, IndexFuturesDaily, MarketRegime,
     Position, PortfolioSnapshot,
     AIDecision, Order, Execution, AuditLog, RiskEvent,
-    SystemHealth
+    ReconciliationCheckpoint, SystemHealth
 )
 
 __all__ = [
@@ -26,5 +26,5 @@ __all__ = [
     "StockFuturesDaily", "IndexFuturesDaily", "MarketRegime",
     "Position", "PortfolioSnapshot",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
-    "SystemHealth"
+    "ReconciliationCheckpoint", "SystemHealth"
 ]
