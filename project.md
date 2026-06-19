@@ -7,24 +7,30 @@
 
 ## P3-07 KIS Virtual Adapter & Broker Submission Boundary Handoff (2026-06-19)
 
-- 현재 목표: KIS Virtual Broker Adapter 구현을 통해 OMS 주문 생성 경계를 KIS OpenAPI(모의투자)에 연동하고, 브로커 주문번호를 영속화하며 Reconciler와 대조를 완료한다.
+- 현재 목표: KIS Virtual Broker Adapter 구현을 통해 OMS 주문 생성 경계를 KIS OpenAPI(모의투자)에 연동하고, 브로커 주문번호를 영속화하며 Reconciler와 대조를 완료한다. (안전 경계 보완 패치 완료)
 - 변경 파일:
   - `backend/execution/broker_adapter.py` [NEW]
-  - `backend/execution/kis_adapter.py` [NEW]
+  - `backend/execution/kis_adapter.py` [NEW/MODIFY]
   - `backend/execution/oms.py` [MODIFY]
   - `backend/execution/__init__.py` [MODIFY]
   - `backend/config.py` [MODIFY]
-  - `backend/tests/test_p3_kis_adapter.py` [NEW]
-- 검증 결과: 신규 KIS Adapter 6개 테스트를 포함하여 전체 pytest `546 passed, 3 skipped, 7 warnings`로 회귀 오류 없이 성공적으로 통과. `compileall` PASS, `backend/main.py --selfcheck` PASS.
+  - `backend/utils/exceptions.py` [MODIFY]
+  - `backend/tests/test_p3_kis_adapter.py` [NEW/MODIFY]
+- 검증 결과: 신규 보완 8개 테스트를 포함하여 전체 pytest `554 passed, 3 skipped, 7 warnings`로 회귀 오류 없이 성공적으로 통과. `compileall` PASS, `git diff --check` PASS, `backend/main.py --selfcheck` PASS.
 - 주요 구현:
   - **BrokerAdapterInterface**: positions, open orders 및 submit order를 아우르는 공통 브로커 어댑터 프로토콜 선언.
   - **KISVirtualAdapter**:
-    - OAuth 토큰 발급 및 로컬 파일 캐싱(`.kis_token_cache.json`)을 통해 API 호출율 제한(Rate Limit) 방지.
-    - 주문 제출(지정가, BUY/SELL 분기 및 TR ID `VTTC0801U`/`VTTC0802U` 매핑) 구현.
+    - OAuth 토큰 발급 및 `state/.kis_token_cache.json`에 atomic write(`.tmp` 파일 생성 후 `os.replace` 교체)로 로컬 파일 캐싱 처리. 1시간 버퍼를 통해 만료 전 갱신 보장.
+    - 실전(real) 환경 및 live 모드로의 초기화/생성을 차단하는 fail-closed 가드(`TRADING_MODE != "kis_virtual"` 혹은 `KIS_ENV != "virtual"` 시 `APIConnectionError` 발생) 구축.
+    - 주문 제출(지정가, BUY/SELL 분기 및 TR ID `VTTC0801U`/`VTTC0802U` 매핑) 및 hashkey API(`/oauth2/HASHKEY`) 연동 (`KIS_HASHKEY_REQUIRED=True` 일 때).
     - 잔고/미체결 주문 연속 페이지네이션 조회(`tr_cont`, `ctx_area_fk100`/`ctx_area_nk100`) 처리.
     - KIS 미체결 조회 시 응답의 `odno`(주문번호)를 내부 DB 테이블과 매핑하여 `client_order_id`로 역변환/복원 후 Reconciler에 반환하는 연동 완료.
+    - 민감한 OAuth 토큰 값을 로그에서 전면 제거하고 성공 메시지만 남겨 누출 차단. `submit_order()` 응답에서 raw payload를 제거하고 정제된 데이터 구조(`broker_order_id`, `status`, `tr_id`, `msg_cd`, `msg`)만 반환.
   - **OMS & KIS Adapter 연동**: `OrderManagementSystem`에 adapter를 주입하여, `VALIDATED` 상태에서 가상 브로커 API를 호출하고 수신한 `broker_order_id`를 `SUBMITTED` 상태와 함께 DB에 영속화.
-  - **환경 설정 확장**: `.env` 및 `backend/config.py`에 누락되었던 `KIS_PRODUCT_CODE` 설정 필드를 기본값 `"01"`로 추가.
+    - `live_approval`, `live_auto` 모드 진입 시 `ERROR`로 전이하고 즉각 차단.
+    - `kis_virtual` 모드에서 `broker_adapter`가 누락되거나 `broker_order_id`가 반환되지 않으면 `ERROR`로 전이 및 차단 (`SUBMITTED` 상태 진입 방지).
+    - API 에러 분류 세분화: KIS 주문 거부(`rt_cd != 0` 및 custom `KISOrderRejectedError` 발생) 시 `REJECTED` 상태로 전이하고, 네트워크/rate limit/포맷 에러 등은 `ERROR` 상태로 전이.
+  - **환경 설정 확장**: `.env` 및 `backend/config.py`에 누락되었던 `KIS_PRODUCT_CODE` 설정 필드를 기본값 `"01"`로 추가하고, `KIS_HASHKEY_REQUIRED` (기본값 `True`) 설정을 추가함.
 - 다음 단계: 운용자 수동 승인 게이트(Operator Approval Gate) 설계 및 구현.
 - 남은 위험: 실전투자 API와 모의투자 API 간의 상세 예외 및 체결 통보 WebSocket 연동에 따른 실시간 상태 동기화 이슈.
 
