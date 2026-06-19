@@ -20,6 +20,7 @@ from backend.execution.order_state_machine import (
     OrderRecord,
     OrderStateError,
 )
+from backend.utils.exceptions import KISOrderRejectedError
 
 logger = get_logger(__name__)
 KST = ZoneInfo("Asia/Seoul")
@@ -178,6 +179,25 @@ class OrderManagementSystem:
             )
             return record
 
+        # Enforce execution mode safety (P3-07 fail-closed)
+        if context.trading_mode in ("live_approval", "live_auto"):
+            logger.error(f"[OMS] Live mode {context.trading_mode} is not supported in P3-07. Fail-closed.")
+            await self.state_machine.transition_persistent(
+                client_order_id=client_order_id,
+                new_status=OrderStatus.ERROR,
+                expected_current_status=OrderStatus.CREATED,
+            )
+            raise OrderStateError(f"P3-07 OMS does not support live modes: {context.trading_mode}")
+
+        if context.trading_mode == "kis_virtual" and self.broker_adapter is None:
+            logger.error("[OMS] kis_virtual mode requires a valid broker_adapter. Fail-closed.")
+            await self.state_machine.transition_persistent(
+                client_order_id=client_order_id,
+                new_status=OrderStatus.ERROR,
+                expected_current_status=OrderStatus.CREATED,
+            )
+            raise OrderStateError("kis_virtual requires broker_adapter")
+
         # 3. Stage 2: VALIDATED
         logger.info(f"[OMS] Transitioning order {client_order_id} to VALIDATED")
         record = await self.state_machine.transition_persistent(
@@ -199,6 +219,16 @@ class OrderManagementSystem:
                     client_order_id=client_order_id,
                 )
                 broker_order_id = resp.get("broker_order_id")
+                if not broker_order_id:
+                    raise OrderStateError("Broker response missing broker_order_id")
+            except KISOrderRejectedError as e:
+                logger.warning(f"[OMS] KIS rejected order {client_order_id}: {e}")
+                await self.state_machine.transition_persistent(
+                    client_order_id=client_order_id,
+                    new_status=OrderStatus.REJECTED,
+                    expected_current_status=OrderStatus.VALIDATED,
+                )
+                raise
             except Exception as e:
                 logger.error(f"[OMS] Broker submission failed for {client_order_id}: {e}")
                 # Transition order to ERROR state on failure

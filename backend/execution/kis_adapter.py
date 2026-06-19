@@ -14,7 +14,12 @@ import httpx
 
 from backend.config import get_settings
 from backend.security.masking import mask_string
-from backend.utils.exceptions import APIConnectionError
+from backend.utils.exceptions import (
+    APIConnectionError,
+    KISRateLimitError,
+    KISOrderRejectedError,
+    KISResponseError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -27,15 +32,20 @@ class KISVirtualAdapter:
 
     def __init__(self) -> None:
         self.settings = get_settings()
-        self._token_lock = asyncio.Lock()
-        self.cache_file = ".kis_token_cache.json"
 
-        # Determine base URL based on trading mode
-        # 'kis_virtual' uses mock OpenAPI domain, others use production domain
-        if self.settings.TRADING_MODE == "kis_virtual":
-            self.base_url = "https://openapivts.koreainvestment.com:29443"
-        else:
-            self.base_url = "https://openapi.koreainvestment.com:29443"
+        # Enforce virtual-only gate for KISVirtualAdapter
+        if self.settings.TRADING_MODE != "kis_virtual" or self.settings.KIS_ENV != "virtual":
+            raise APIConnectionError(
+                "KISVirtualAdapter only supports TRADING_MODE=kis_virtual and KIS_ENV=virtual"
+            )
+
+        self._token_lock = asyncio.Lock()
+
+        # Ensure state directory exists and point token cache there
+        os.makedirs("state", exist_ok=True)
+        self.cache_file = os.path.join("state", ".kis_token_cache.json")
+
+        self.base_url = "https://openapivts.koreainvestment.com:29443"
 
     async def get_token(self) -> str:
         """
@@ -50,8 +60,9 @@ class KISVirtualAdapter:
                         cache = json.load(f)
                     expired_at = datetime.fromisoformat(cache["expired_at"])
                     # Buffer 1 hour to prevent using a near-expired token
+                    import datetime as dt
                     now = datetime.now(ZoneInfo("Asia/Seoul"))
-                    if expired_at > now:
+                    if expired_at > now + dt.timedelta(hours=1):
                         logger.debug("Using cached KIS access token.")
                         return cache["access_token"]
                 except Exception as e:
@@ -79,9 +90,8 @@ class KISVirtualAdapter:
                 logger.error(msg)
                 raise APIConnectionError(msg) from e
 
-            # Log masked response
-            masked_token = mask_string(data.get("access_token", ""))
-            logger.info(f"Received token: {masked_token}")
+            # Log successful token retrieval without printing the token value
+            logger.info("Received KIS access token successfully.")
 
             # Verify response
             access_token = data.get("access_token")
@@ -99,15 +109,47 @@ class KISVirtualAdapter:
             expired_at = now + dt.timedelta(seconds=expires_in_seconds - 60)
 
             try:
-                with open(self.cache_file, "w") as f:
+                tmp_file = self.cache_file + ".tmp"
+                with open(tmp_file, "w") as f:
                     json.dump({
                         "access_token": access_token,
                         "expired_at": expired_at.isoformat()
                     }, f)
+                os.replace(tmp_file, self.cache_file)
             except Exception as e:
-                logger.warning(f"Failed to write KIS token cache: {e}")
+                logger.warning(f"Failed to write KIS token cache atomically: {e}")
 
             return access_token
+
+    async def get_hashkey(self, payload: dict[str, Any]) -> str:
+        """
+        Retrieves a hashkey from KIS for POST requests.
+        """
+        if not self.settings.KIS_APP_KEY or not self.settings.KIS_APP_SECRET:
+            raise APIConnectionError("Missing KIS_APP_KEY or KIS_APP_SECRET settings")
+
+        url = f"{self.base_url}/oauth2/HASHKEY"
+        headers = {
+            "content-type": "application/json",
+            "appkey": self.settings.KIS_APP_KEY,
+            "appsecret": self.settings.KIS_APP_SECRET,
+        }
+
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.post(url, headers=headers, json=payload, timeout=10.0)
+                response.raise_for_status()
+                data = response.json()
+        except Exception as e:
+            msg = f"Failed KIS hashkey request: {e}"
+            logger.error(msg)
+            raise APIConnectionError(msg) from e
+
+        hashkey = data.get("HASHKEY")
+        if not hashkey:
+            raise KISResponseError("KIS hashkey response did not contain HASHKEY")
+
+        return hashkey
 
     async def submit_order(
         self,
@@ -150,6 +192,11 @@ class KISVirtualAdapter:
             "ALGO_NO": "",
         }
 
+        # Retrieve hashkey if required
+        if getattr(self.settings, "KIS_HASHKEY_REQUIRED", True):
+            hashkey = await self.get_hashkey(payload)
+            headers["hashkey"] = hashkey
+
         # Masked logger info
         logger.info(f"Submitting KIS order: client_order_id={client_order_id}, symbol={symbol}, tr_id={tr_id}")
         
@@ -157,34 +204,38 @@ class KISVirtualAdapter:
             async with httpx.AsyncClient() as client:
                 response = await client.post(url, headers=headers, json=payload, timeout=15.0)
                 if response.status_code == 429:
-                    raise APIConnectionError("KIS API Rate limit exceeded (429)")
+                    raise KISRateLimitError("KIS API Rate limit exceeded (429)")
                 response.raise_for_status()
                 data = response.json()
+        except KISRateLimitError:
+            raise
         except httpx.HTTPStatusError as e:
-            raise APIConnectionError(f"KIS order API HTTP error: {e}")
+            raise APIConnectionError(f"KIS order API HTTP error: {e}") from e
         except Exception as e:
-            raise APIConnectionError(f"KIS order submission unexpected error: {e}")
+            raise APIConnectionError(f"KIS order submission unexpected error: {e}") from e
 
         # Check return code
         rt_cd = data.get("rt_cd")
         msg = data.get("msg1", "No KIS message")
+        msg_cd = data.get("msg_cd", "")
         if rt_cd != "0":
             # Check for rate limit error code
-            msg_cd = data.get("msg_cd", "")
             if msg_cd in ("EGW00201", "EGW00203"):
-                raise APIConnectionError(f"KIS API Rate limit (msg_cd={msg_cd}): {msg}")
-            raise APIConnectionError(f"KIS order rejected: [{rt_cd}] {msg}")
+                raise KISRateLimitError(f"KIS API Rate limit (msg_cd={msg_cd}): {msg}")
+            raise KISOrderRejectedError(f"KIS order rejected: [{rt_cd}] {msg}")
 
         output = data.get("output", {})
         broker_order_id = output.get("ODNO")
         if not broker_order_id:
-            raise APIConnectionError("KIS order response missing broker order ID (ODNO)")
+            raise KISResponseError("KIS order response missing broker order ID (ODNO)")
 
         logger.info(f"KIS order submission succeeded. broker_order_id={broker_order_id}")
         return {
             "broker_order_id": broker_order_id,
+            "status": "ACCEPTED",
+            "tr_id": tr_id,
+            "msg_cd": msg_cd,
             "msg": msg,
-            "raw": data
         }
 
     async def get_positions(self) -> list[dict[str, Any]]:

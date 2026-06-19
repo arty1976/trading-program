@@ -22,7 +22,12 @@ from sqlalchemy import select
 from backend.db.base import Base
 from backend.db.models import Order, AuditLog
 from backend.config import Settings, settings
-from backend.utils.exceptions import APIConnectionError
+from backend.utils.exceptions import (
+    APIConnectionError,
+    KISOrderRejectedError,
+    KISRateLimitError,
+    KISResponseError,
+)
 from backend.trading.pipeline_context import TradingPipelineContext
 from backend.trading.trading_modes import TradingMode
 from backend.orders.order_intent import OrderIntent
@@ -78,33 +83,42 @@ async def db_session_ctx():
 @pytest.fixture
 def mock_kis_settings():
     """Provides validated mock settings for KIS Virtual Adapter."""
-    values = settings.model_dump()
+    import backend.config
+    values = backend.config.settings.model_dump()
     values["TRADING_MODE"] = "kis_virtual"
     values["KIS_ENV"] = "virtual"
     values["KIS_APP_KEY"] = "mock_app_key_123"
     values["KIS_APP_SECRET"] = "mock_app_secret_456"
     values["KIS_ACCOUNT_NO"] = "12345678"
     values["KIS_PRODUCT_CODE"] = "01"
+    values["KIS_HASHKEY_REQUIRED"] = False
     mock_sett = Settings(_env_file=None, **values)
+
+    old_settings = backend.config.settings
+    backend.config.settings = mock_sett
     with patch("backend.config.get_settings", return_value=mock_sett):
         yield mock_sett
+    backend.config.settings = old_settings
 
 
 @pytest_asyncio.fixture
 async def clean_cache_file():
     """Ensures token cache file is clean before and after each test."""
-    cache_file = ".kis_token_cache.json"
-    if os.path.exists(cache_file):
-        try:
-            os.remove(cache_file)
-        except Exception:
-            pass
+    cache_file = os.path.join("state", ".kis_token_cache.json")
+    tmp_file = cache_file + ".tmp"
+    for f_path in (cache_file, tmp_file):
+        if os.path.exists(f_path):
+            try:
+                os.remove(f_path)
+            except Exception:
+                pass
     yield cache_file
-    if os.path.exists(cache_file):
-        try:
-            os.remove(cache_file)
-        except Exception:
-            pass
+    for f_path in (cache_file, tmp_file):
+        if os.path.exists(f_path):
+            try:
+                os.remove(f_path)
+            except Exception:
+                pass
 
 
 @pytest.mark.asyncio
@@ -329,3 +343,270 @@ async def test_oms_submit_order_intent_with_kis_adapter(mock_kis_settings, db_se
                 assert db_ord is not None
                 assert db_ord.broker_order_id == "odno-mock-999"
                 assert db_ord.status == "SUBMITTED"
+
+
+@pytest.mark.asyncio
+async def test_adapter_creation_blocked_in_live():
+    """1. TRADING_MODE=live_approval or KIS_ENV=real blocks adapter creation."""
+    import backend.config
+    values = backend.config.settings.model_dump()
+    values["TRADING_MODE"] = "live_approval"
+    values["KIS_ENV"] = "real"
+    values["KIS_APP_KEY"] = "mock_app_key_123"
+    values["KIS_APP_SECRET"] = "mock_app_secret_456"
+    values["KIS_ACCOUNT_NO"] = "12345678"
+    values["KIS_ACCOUNT_PASSWORD"] = "password"
+    values["KIS_PRODUCT_CODE"] = "01"
+    mock_sett = Settings(_env_file=None, **values)
+
+    old_settings = backend.config.settings
+    backend.config.settings = mock_sett
+    try:
+        with patch("backend.config.get_settings", return_value=mock_sett):
+            with pytest.raises(APIConnectionError, match="only supports TRADING_MODE=kis_virtual"):
+                KISVirtualAdapter()
+    finally:
+        backend.config.settings = old_settings
+
+
+@pytest.mark.asyncio
+async def test_oms_error_when_broker_adapter_missing_in_kis_virtual(db_session_ctx):
+    """2. kis_virtual with broker_adapter=None forces OMS to transition order to ERROR."""
+    sm = OrderStateMachine()
+    oms = OrderManagementSystem(state_machine=sm, broker_adapter=None)
+
+    context = TradingPipelineContext(
+        symbol="005930",
+        trade_date=date(2026, 6, 19),
+        trading_mode="kis_virtual",
+        portfolio_snapshot={"cash": 10000000, "total_equity": 10000000},
+        account_snapshot={},
+        market_snapshot={},
+        market_data={"close_price": 70000.0},
+        source="test",
+        run_id="run-test",
+        strategy_id="MOMENTUM",
+    )
+
+    intent = OrderIntent(
+        symbol="005930",
+        side="BUY",
+        decision="BUY",
+        quantity=10,
+        price=70000,
+        notional_value=700000,
+        order_value=700000,
+        target_weight=0.1,
+        max_order_value=1000000,
+        order_reason="AI buy signal",
+        run_id="run-test",
+        strategy_id="MOMENTUM",
+    )
+
+    with patch("backend.db.session.get_session", db_session_ctx):
+        with pytest.raises(OrderStateError, match="kis_virtual requires broker_adapter"):
+            await oms.submit_order_intent(context, intent)
+
+        # Check order record in DB transitioned to ERROR
+        async with db_session_ctx() as session:
+            db_ord = await session.scalar(select(Order).where(Order.symbol == "005930"))
+            assert db_ord is not None
+            assert db_ord.status == OrderStatus.ERROR
+
+
+@pytest.mark.asyncio
+async def test_oms_error_when_broker_order_id_missing(mock_kis_settings, db_session_ctx, clean_cache_file):
+    """3. Missing broker_order_id in response transitions order to ERROR and blocks SUBMITTED."""
+    adapter = KISVirtualAdapter()
+    mock_submit = AsyncMock(return_value={"broker_order_id": None, "status": "ACCEPTED", "msg": "SUCCESS"})
+
+    with patch.object(adapter, "submit_order", mock_submit):
+        sm = OrderStateMachine()
+        oms = OrderManagementSystem(state_machine=sm, broker_adapter=adapter)
+
+        context = TradingPipelineContext(
+            symbol="005930",
+            trade_date=date(2026, 6, 19),
+            trading_mode="kis_virtual",
+            portfolio_snapshot={"cash": 10000000, "total_equity": 10000000},
+            account_snapshot={},
+            market_snapshot={},
+            market_data={"close_price": 70000.0},
+            source="test",
+            run_id="run-test",
+            strategy_id="MOMENTUM",
+        )
+
+        intent = OrderIntent(
+            symbol="005930",
+            side="BUY",
+            decision="BUY",
+            quantity=10,
+            price=70000,
+            notional_value=700000,
+            order_value=700000,
+            target_weight=0.1,
+            max_order_value=1000000,
+            order_reason="AI buy signal",
+            run_id="run-test",
+            strategy_id="MOMENTUM",
+        )
+
+        with patch("backend.db.session.get_session", db_session_ctx):
+            with pytest.raises(OrderStateError, match="missing broker_order_id"):
+                await oms.submit_order_intent(context, intent)
+
+            async with db_session_ctx() as session:
+                db_ord = await session.scalar(select(Order).where(Order.symbol == "005930"))
+                assert db_ord is not None
+                assert db_ord.status == OrderStatus.ERROR
+
+
+@pytest.mark.asyncio
+async def test_hashkey_failure_triggers_error(mock_kis_settings, clean_cache_file):
+    """4. Hashkey failure raises APIConnectionError (which OMS handles as ERROR)."""
+    mock_kis_settings.KIS_HASHKEY_REQUIRED = True
+    adapter = KISVirtualAdapter()
+
+    with patch.object(adapter, "get_token", return_value="mock_token"):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 500
+        mock_resp.raise_for_status.side_effect = httpx.HTTPStatusError("500", request=MagicMock(), response=mock_resp)
+
+        with patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=mock_resp):
+            with pytest.raises(APIConnectionError, match="Failed KIS hashkey request"):
+                await adapter.submit_order("005930", "BUY", 10, 70000.0, "c-1")
+
+
+@pytest.mark.asyncio
+async def test_corrupted_token_cache_triggers_reissue(mock_kis_settings, clean_cache_file):
+    """5. Corrupted token cache JSON triggers token re-issuance."""
+    # Ensure directory exists first
+    os.makedirs(os.path.dirname(clean_cache_file), exist_ok=True)
+    with open(clean_cache_file, "w") as f:
+        f.write("{invalid-json}")
+
+    adapter = KISVirtualAdapter()
+
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {
+        "access_token": "reissued_token_123",
+        "expires_in": 86400,
+    }
+
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=mock_resp) as mock_post:
+        token = await adapter.get_token()
+        assert token == "reissued_token_123"
+        mock_post.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_token_refresh_when_near_expiry(mock_kis_settings, clean_cache_file):
+    """6. Token nearing expiration (within 1 hour buffer) triggers token refresh."""
+    import datetime as dt
+    now = datetime.now(ZoneInfo("Asia/Seoul"))
+    # Expired 30 minutes from now (which triggers buffer check of 1 hour)
+    near_expiry = now + dt.timedelta(minutes=30)
+
+    os.makedirs(os.path.dirname(clean_cache_file), exist_ok=True)
+    with open(clean_cache_file, "w") as f:
+        json.dump({
+            "access_token": "old_token_about_to_expire",
+            "expired_at": near_expiry.isoformat()
+        }, f)
+
+    adapter = KISVirtualAdapter()
+
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {
+        "access_token": "fresh_token_xyz",
+        "expires_in": 86400,
+    }
+
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=mock_resp) as mock_post:
+        token = await adapter.get_token()
+        assert token == "fresh_token_xyz"
+        mock_post.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_logging_masks_sensitive_info(mock_kis_settings, clean_cache_file, caplog):
+    """7. caplog does not leak raw tokens, appsecrets, or account numbers."""
+    import logging
+    caplog.set_level(logging.INFO)
+
+    adapter = KISVirtualAdapter()
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {
+        "access_token": "SECRET_ACCESS_TOKEN_12345",
+        "expires_in": 86400,
+    }
+
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=mock_resp):
+        await adapter.get_token()
+
+    log_text = caplog.text
+    # 1. Access token is completely removed from logging, ensuring no leak
+    assert "SECRET_ACCESS_TOKEN_12345" not in log_text
+
+    # 2. Check mask_string utility function behavior directly on sensitive payloads
+    from backend.security.masking import mask_string
+    assert "SECRET_ACCESS_TOKEN_12345" not in mask_string("access_token: SECRET_ACCESS_TOKEN_12345")
+    assert "*****" in mask_string("access_token: SECRET_ACCESS_TOKEN_12345")
+
+    assert "mock_app_secret_456" not in mask_string("app_secret: mock_app_secret_456")
+    assert "*****" in mask_string("app_secret: mock_app_secret_456")
+
+    assert "12345678" not in mask_string("account_no: 12345678")
+    assert "*****" in mask_string("account_no: 12345678")
+
+
+@pytest.mark.asyncio
+async def test_kis_rejected_order_transitions_to_rejected_in_oms(mock_kis_settings, db_session_ctx, clean_cache_file):
+    """8. KIS order rejection (rt_cd != 0) transitions OMS order to REJECTED."""
+    adapter = KISVirtualAdapter()
+    mock_submit = AsyncMock(side_effect=KISOrderRejectedError("Order rejected by KIS: balance lack"))
+
+    with patch.object(adapter, "submit_order", mock_submit):
+        sm = OrderStateMachine()
+        oms = OrderManagementSystem(state_machine=sm, broker_adapter=adapter)
+
+        context = TradingPipelineContext(
+            symbol="005930",
+            trade_date=date(2026, 6, 19),
+            trading_mode="kis_virtual",
+            portfolio_snapshot={"cash": 10000000, "total_equity": 10000000},
+            account_snapshot={},
+            market_snapshot={},
+            market_data={"close_price": 70000.0},
+            source="test",
+            run_id="run-test",
+            strategy_id="MOMENTUM",
+        )
+
+        intent = OrderIntent(
+            symbol="005930",
+            side="BUY",
+            decision="BUY",
+            quantity=10,
+            price=70000,
+            notional_value=700000,
+            order_value=700000,
+            target_weight=0.1,
+            max_order_value=1000000,
+            order_reason="AI buy signal",
+            run_id="run-test",
+            strategy_id="MOMENTUM",
+        )
+
+        with patch("backend.db.session.get_session", db_session_ctx):
+            with pytest.raises(KISOrderRejectedError):
+                await oms.submit_order_intent(context, intent)
+
+            async with db_session_ctx() as session:
+                db_ord = await session.scalar(select(Order).where(Order.symbol == "005930"))
+                assert db_ord is not None
+                assert db_ord.status == OrderStatus.REJECTED
