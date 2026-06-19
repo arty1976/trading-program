@@ -18,7 +18,7 @@ from .market import (
     StockStatusEvent,
 )
 from .portfolio import Position, PortfolioSnapshot
-from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent
+from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import SystemHealth
 
 __all__ = [
@@ -30,5 +30,5 @@ __all__ = [
     "StockFuturesDaily", "StockStatusEvent",
     "Position", "PortfolioSnapshot",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
-    "SystemHealth"
+    "OperatorApproval", "SystemHealth"
 ]

@@ -75,7 +75,7 @@ def test_004_sqlite_upgrade_downgrade_cycle(tmp_path):
     database_path = tmp_path / "p2_migration.db"
     async_url = f"sqlite+aiosqlite:///{database_path.as_posix()}"
 
-    _run_alembic(async_url, "upgrade", "head")
+    _run_alembic(async_url, "upgrade", "004_p2_data_signals")
     _assert_revision_004(async_url)
     _run_alembic(async_url, "downgrade", "003_existing_schema_baseline")
 
@@ -89,7 +89,7 @@ def test_004_sqlite_upgrade_downgrade_cycle(tmp_path):
     finally:
         engine.dispose()
 
-    _run_alembic(async_url, "upgrade", "head")
+    _run_alembic(async_url, "upgrade", "004_p2_data_signals")
     _assert_revision_004(async_url)
 
 
@@ -108,10 +108,10 @@ def test_004_postgresql_upgrade_downgrade_cycle():
             hide_password=False
         )
         async_url = _async_url(database_url)
-        _run_alembic(async_url, "upgrade", "head")
+        _run_alembic(async_url, "upgrade", "004_p2_data_signals")
         _assert_revision_004(database_url)
         _run_alembic(async_url, "downgrade", "003_existing_schema_baseline")
-        _run_alembic(async_url, "upgrade", "head")
+        _run_alembic(async_url, "upgrade", "004_p2_data_signals")
         _assert_revision_004(database_url)
     finally:
         with admin_engine.connect() as connection:

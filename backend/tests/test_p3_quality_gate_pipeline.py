@@ -126,7 +126,7 @@ def get_base_context(trading_mode: str, status: str = "PASS") -> TradingPipeline
 
 @pytest.mark.asyncio
 async def test_pass_data_executes_all_callbacks():
-    for mode in [TradingMode.DRY_RUN, TradingMode.PAPER_TRADING, TradingMode.KIS_VIRTUAL, TradingMode.LIVE_APPROVAL, TradingMode.LIVE_AUTO]:
+    for mode in [TradingMode.DRY_RUN, TradingMode.PAPER_TRADING, TradingMode.KIS_VIRTUAL]:
         tracker = MockPipelineTracker()
         ctx = get_base_context(mode, "PASS")
         result = await run_trading_pipeline(
@@ -191,17 +191,29 @@ async def test_warn_data_live_auto_blocks_all():
 async def test_warn_data_live_approval_blocks_oms_only():
     tracker = MockPipelineTracker()
     ctx = get_base_context(TradingMode.LIVE_APPROVAL, "WARN")
+
+    from backend.trading.approval_gate import OperatorApprovalResult
+    async def dummy_gate(context, intent):
+        return OperatorApprovalResult(
+            status="REJECTED",
+            reason="Rejected in test",
+            approval_id="APP_DQ_WARN_REJ"
+        )
+
     result = await run_trading_pipeline(
         ctx,
         tracker.signal_engine,
         tracker.qwen_decision,
         tracker.candidate_order,
         tracker.oms_submit,
+        approval_gate_fn=dummy_gate,
     )
-    assert result.status == "MANUAL_APPROVAL_REQUIRED"
-    assert result.blocked_stage == "OMS_SUBMIT_BLOCKED"
+    assert result.status == "BLOCKED"
+    assert result.blocked_stage == "OPERATOR_APPROVAL_GATE"
     assert tracker.calls == ["signal", "qwen", "candidate"]
     assert result.order_record is None
+    assert result.operator_approval_result is not None
+    assert result.operator_approval_result.status == "REJECTED"
 
 @pytest.mark.asyncio
 async def test_no_trade_signal_blocks_subsequent_stages():

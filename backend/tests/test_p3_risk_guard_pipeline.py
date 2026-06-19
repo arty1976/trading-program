@@ -274,15 +274,33 @@ async def test_risk_warn_allows_oms_in_non_auto_live_modes():
 
 @pytest.mark.asyncio
 async def test_risk_warn_live_approval_requires_manual_approval_without_oms():
+    # In live_approval mode, Risk Guard WARN proceeds to OperatorApprovalGate.
+    # If the gate returns REJECTED, it blocks OMS and returns BLOCKED.
     tracker = PipelineTracker(warn_risk_result())
 
-    result = await run_with_tracker(tracker, TradingMode.LIVE_APPROVAL)
+    from backend.trading.approval_gate import OperatorApprovalResult
+    async def dummy_gate(context, intent):
+        return OperatorApprovalResult(
+            status="REJECTED",
+            reason="Rejected in test",
+            approval_id="APP_RISK_WARN_REJ"
+        )
 
-    assert result.status == "MANUAL_APPROVAL_REQUIRED"
-    assert result.blocked_stage == "RISK_GUARD_WARN_LIVE_APPROVAL_MANUAL_REQUIRED"
+    result = await run_trading_pipeline(
+        base_context(TradingMode.LIVE_APPROVAL),
+        tracker.signal_engine,
+        tracker.qwen_decision,
+        tracker.candidate_order,
+        tracker.oms_submit,
+        risk_guard_fn=tracker.risk_guard,
+        approval_gate_fn=dummy_gate,
+    )
+
+    assert result.status == "BLOCKED"
+    assert result.blocked_stage == "OPERATOR_APPROVAL_GATE"
     assert tracker.calls == ["signal", "qwen", "candidate", "risk"]
-    assert result.audit_event is not None
-    assert result.audit_event.event_type == "RISK_GUARD_MANUAL_APPROVAL_REQUIRED"
+    assert result.operator_approval_result is not None
+    assert result.operator_approval_result.status == "REJECTED"
 
 
 @pytest.mark.asyncio
