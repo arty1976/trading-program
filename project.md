@@ -5,6 +5,29 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P3-08 Operator Approval Gate Integration Handoff (2026-06-19)
+
+- 현재 목표: Risk Guard와 OMS 주문 제출 경계 사이에 Operator Approval Gate를 연동하고, live_approval 모드에서 AI/Risk/DQ WARN 발생 시 즉시 중단하지 않고 수동 승인을 대기하는 비동기 DB Polling 흐름 및 DB 영속 상태를 구현하고 검증한다.
+- 변경 파일:
+  - `backend/db/models/trade.py` [MODIFY]
+  - `backend/db/models/__init__.py` [MODIFY]
+  - `db/versions/005_operator_approvals.py` [NEW]
+  - `backend/trading/approval_gate.py` [NEW]
+  - `backend/trading/pipeline.py` [MODIFY]
+  - `backend/tests/test_p3_operator_approval.py` [NEW]
+  - `backend/tests/test_p3_quality_gate_pipeline.py` [MODIFY]
+  - `backend/tests/test_p3_risk_guard_pipeline.py` [MODIFY]
+  - `backend/tests/test_p2_migration_004.py` [MODIFY]
+  - `conftest.py` [MODIFY]
+- 검증 결과: 신규 11종의 Operator Approval 단위 테스트를 포함하여 전체 pytest `565 passed, 3 skipped, 9 warnings`로 100% 통과. `compileall` PASS, `git diff --check` PASS, SQLite 로컬 DB 마이그레이션 적용 후 `backend/main.py --selfcheck` PASS.
+- 주요 구현:
+  - **OperatorApproval ORM Model & Migration**: `operator_approvals` DB 테이블 스키마를 구성하고 Alembic 마이그레이션(`005_operator_approvals`)을 통해 로컬 SQLite(selfcheck, trading) DB에 원활하게 배포. `order_intent_id` 및 `client_order_id`에 Unique 제약과 인덱스 추가.
+  - **OperatorApprovalGate**: `live_approval` 모드에서 승인이 대기 상태일 때 비동기 루프(`asyncio.sleep`)로 DB 상태를 1초 간격으로 폴링. 타임존 naive vs aware 비교 예외를 SQLite DB의 KST 로컬라이즈 정규화로 예방. `live_auto` 모드 진입 시 fail-closed 차단 처리.
+  - **파이프라인 연동 흐름 제어**: AI Validation, Risk Guard, Data Quality 단계에서 발생한 `WARN` 상태를 파이프라인 조기 중단 없이 축적하여 최종 `OperatorApprovalGate`에서 수동 승인을 얻어내도록 연동. 승인 시 `oms_submit_fn`으로 전달, 거절/만료 시 OMS 전이 차단.
+  - **테스트 격리 및 stuck 방지**: pytest 실행 중 5분 대기 폴링으로 stuck 되는 현상을 막기 위해 mock gate fn을 동적으로 주입하여 bypass 및 검증. Windows 환경 psycopg 3 비동기 루프 호환을 위해 `SelectorEventLoopPolicy` 강제 적용.
+- 다음 단계: 2단계 Universe 구성, 팩터 데이터 수집기, 실거래(live) 환경 배포 준비 및 실계좌 WebSocket 이벤트 통합.
+- 남은 위험: 실전 운영 시 operator_approvals DB 상태가 GUI 또는 CLI 매니저를 통해 적절히 승인되지 않고 timeout(`EXPIRED`)에 직면할 가능성 및 런타임 Polling 오버헤드.
+
 ## P3-07 KIS Virtual Adapter & Broker Submission Boundary Handoff (2026-06-19)
 
 - 현재 목표: KIS Virtual Broker Adapter 구현을 통해 OMS 주문 생성 경계를 KIS OpenAPI(모의투자)에 연동하고, 브로커 주문번호를 영속화하며 Reconciler와 대조를 완료한다. (안전 경계 보완 패치 완료)
