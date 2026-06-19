@@ -111,9 +111,12 @@ class ExecutionReconciler:
     async def get_internal_open_orders(self, session: AsyncSession) -> list[Order]:
         # Open states from OrderStatus enum that are not terminal
         active_statuses = [
-            OrderStatus.PENDING.value,
-            OrderStatus.SUBMITTED.value,
-            OrderStatus.PARTIALLY_FILLED.value,
+            "CREATED",
+            "VALIDATED",
+            "SUBMITTED",
+            "PARTIALLY_FILLED",
+            "CANCEL_REQUESTED",
+            "PENDING",
         ]
         stmt = select(Order).where(Order.status.in_(active_statuses))
         result = await session.execute(stmt)
@@ -126,6 +129,31 @@ class ExecutionReconciler:
         """
         logger.info("Starting execution reconciliation...")
         
+        from backend.config import get_settings
+        from backend.trading.trading_modes import TradingMode
+        settings = get_settings()
+
+        # dry_run and paper_trading do not do external broker checks
+        # internal-only lifecycle check: just ensure DB query succeeds
+        if settings.TRADING_MODE in (TradingMode.DRY_RUN, TradingMode.PAPER_TRADING) or not self.broker_adapter:
+            logger.info(f"Skipping broker reconciliation in offline mode: {settings.TRADING_MODE}")
+            try:
+                async with get_session() as session:
+                    await self.get_internal_positions(session)
+                    await self.get_internal_open_orders(session)
+                self._halt_trading = False
+                self._last_result = ReconciliationResult(
+                    is_matched=True,
+                    message=f"Internal state ok. Skipped broker reconciliation in {settings.TRADING_MODE}."
+                )
+                return self._last_result
+            except Exception as e:
+                self._halt_trading = True
+                msg = f"Internal db check failed: {e}"
+                logger.exception(msg)
+                self._last_result = ReconciliationResult(is_matched=False, message=msg)
+                return self._last_result
+
         try:
             broker_positions = await self.fetch_broker_positions()
             broker_orders = await self.fetch_broker_orders()

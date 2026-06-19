@@ -1,6 +1,15 @@
 import os
+import sys
+import asyncio
 import pytest
+
+# Force SQLite in-memory database for unit testing to isolate from local PostgreSQL configuration
+os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
+
 from backend.config import Settings
+
+if sys.platform == "win32":
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 def pytest_addoption(parser):
     parser.addoption(
@@ -51,3 +60,12 @@ def mock_settings(monkeypatch):
         monkeypatch.delenv(var, raising=False)
 
     return Settings(_env_file=None)
+
+
+import pytest_asyncio
+
+@pytest_asyncio.fixture(autouse=True)
+async def init_test_db():
+    from backend.db.session import create_test_schema, engine
+    await create_test_schema(engine)
+    yield

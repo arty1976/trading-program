@@ -5,6 +5,111 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P3-08B Operator Approval CLI & Config Handoff (2026-06-19)
+
+- 현재 목표: `operator_approvals`의 PENDING 요청을 운영자가 CLI로 조회·승인·거절하고, 승인 polling·최대 대기·기본 TTL을 환경 설정으로 제어한다.
+- 변경 파일: `.env.example`, `backend/config.py`, `backend/trading/approval_gate.py`, `backend/manage_approvals.py`, `backend/tests/test_p3_operator_approval_cli.py`, `backend/tests/test_p3_oms_lifecycle.py`.
+- 검증 결과: CLI 전용 테스트 `13 passed`; P3 승인·설정·파이프라인 영향 범위 `55 passed`; 전체 pytest `578 passed, 3 skipped`; `compileall` PASS; direct CLI `--help`, 빈 PENDING 목록 text/JSON 출력, revision `005_operator_approvals` SQLite selfcheck PASS.
+- 주요 구현: `--list-pending`, `--approve`, `--reject`, `--operator`, `--reason`, `--json` CLI; Windows direct script import/event-loop 호환; polling interval·max wait·default TTL 설정 범위 검증; 만료 PENDING 일괄 정리; 승인/거절 조건부 DB UPDATE로 동시 결정 단일 승자 보장; operator/reason 길이 제한과 오류 마스킹.
+- 다음 단계: 운영 대시보드 또는 인증된 HTTP API가 필요하면 동일한 atomic helper를 재사용하고, 별도 인증·권한·CSRF·감사 정책을 먼저 확정한다.
+- 남은 위험: CLI 접근 권한은 현재 OS/DB 접근 통제에 의존한다. 실제 `.env`는 저장소에서 수정하지 않았으며 배포 환경에 세 설정값을 별도 주입해야 한다. GitHub Actions status check는 아직 구성되어 있지 않다.
+
+## P3-08 Operator Approval Gate Integration Handoff (2026-06-19)
+
+- 현재 목표: Risk Guard와 OMS 주문 제출 경계 사이에 Operator Approval Gate를 연동하고, live_approval 모드에서 AI/Risk/DQ WARN 발생 시 즉시 중단하지 않고 수동 승인을 대기하는 비동기 DB Polling 흐름 및 DB 영속 상태를 구현하고 검증한다.
+- 변경 파일:
+  - `backend/db/models/trade.py` [MODIFY]
+  - `backend/db/models/__init__.py` [MODIFY]
+  - `db/versions/005_operator_approvals.py` [NEW]
+  - `backend/trading/approval_gate.py` [NEW]
+  - `backend/trading/pipeline.py` [MODIFY]
+  - `backend/tests/test_p3_operator_approval.py` [NEW]
+  - `backend/tests/test_p3_quality_gate_pipeline.py` [MODIFY]
+  - `backend/tests/test_p3_risk_guard_pipeline.py` [MODIFY]
+  - `backend/tests/test_p2_migration_004.py` [MODIFY]
+  - `conftest.py` [MODIFY]
+- 검증 결과: 신규 11종의 Operator Approval 단위 테스트를 포함하여 전체 pytest `565 passed, 3 skipped, 9 warnings`로 100% 통과. `compileall` PASS, `git diff --check` PASS, SQLite 로컬 DB 마이그레이션 적용 후 `backend/main.py --selfcheck` PASS.
+- 주요 구현:
+  - **OperatorApproval ORM Model & Migration**: `operator_approvals` DB 테이블 스키마를 구성하고 Alembic 마이그레이션(`005_operator_approvals`)을 통해 로컬 SQLite(selfcheck, trading) DB에 원활하게 배포. `order_intent_id` 및 `client_order_id`에 Unique 제약과 인덱스 추가.
+  - **OperatorApprovalGate**: `live_approval` 모드에서 승인이 대기 상태일 때 비동기 루프(`asyncio.sleep`)로 DB 상태를 1초 간격으로 폴링. 타임존 naive vs aware 비교 예외를 SQLite DB의 KST 로컬라이즈 정규화로 예방. `live_auto` 모드 진입 시 fail-closed 차단 처리.
+  - **파이프라인 연동 흐름 제어**: AI Validation, Risk Guard, Data Quality 단계에서 발생한 `WARN` 상태를 파이프라인 조기 중단 없이 축적하여 최종 `OperatorApprovalGate`에서 수동 승인을 얻어내도록 연동. 승인 시 `oms_submit_fn`으로 전달, 거절/만료 시 OMS 전이 차단.
+  - **테스트 격리 및 stuck 방지**: pytest 실행 중 5분 대기 폴링으로 stuck 되는 현상을 막기 위해 mock gate fn을 동적으로 주입하여 bypass 및 검증. Windows 환경 psycopg 3 비동기 루프 호환을 위해 `SelectorEventLoopPolicy` 강제 적용.
+- 다음 단계: 2단계 Universe 구성, 팩터 데이터 수집기, 실거래(live) 환경 배포 준비 및 실계좌 WebSocket 이벤트 통합.
+- 남은 위험: 실전 운영 시 operator_approvals DB 상태가 GUI 또는 CLI 매니저를 통해 적절히 승인되지 않고 timeout(`EXPIRED`)에 직면할 가능성 및 런타임 Polling 오버헤드.
+
+## P3-07 KIS Virtual Adapter & Broker Submission Boundary Handoff (2026-06-19)
+
+- 현재 목표: KIS Virtual Broker Adapter 구현을 통해 OMS 주문 생성 경계를 KIS OpenAPI(모의투자)에 연동하고, 브로커 주문번호를 영속화하며 Reconciler와 대조를 완료한다. (안전 경계 보완 패치 완료)
+- 변경 파일:
+  - `backend/execution/broker_adapter.py` [NEW]
+  - `backend/execution/kis_adapter.py` [NEW/MODIFY]
+  - `backend/execution/oms.py` [MODIFY]
+  - `backend/execution/__init__.py` [MODIFY]
+  - `backend/config.py` [MODIFY]
+  - `backend/utils/exceptions.py` [MODIFY]
+  - `backend/tests/test_p3_kis_adapter.py` [NEW/MODIFY]
+- 검증 결과: 신규 보완 8개 테스트를 포함하여 전체 pytest `554 passed, 3 skipped, 7 warnings`로 회귀 오류 없이 성공적으로 통과. `compileall` PASS, `git diff --check` PASS, `backend/main.py --selfcheck` PASS.
+- 주요 구현:
+  - **BrokerAdapterInterface**: positions, open orders 및 submit order를 아우르는 공통 브로커 어댑터 프로토콜 선언.
+  - **KISVirtualAdapter**:
+    - OAuth 토큰 발급 및 `state/.kis_token_cache.json`에 atomic write(`.tmp` 파일 생성 후 `os.replace` 교체)로 로컬 파일 캐싱 처리. 1시간 버퍼를 통해 만료 전 갱신 보장.
+    - 실전(real) 환경 및 live 모드로의 초기화/생성을 차단하는 fail-closed 가드(`TRADING_MODE != "kis_virtual"` 혹은 `KIS_ENV != "virtual"` 시 `APIConnectionError` 발생) 구축.
+    - 주문 제출(지정가, BUY/SELL 분기 및 TR ID `VTTC0801U`/`VTTC0802U` 매핑) 및 hashkey API(`/oauth2/HASHKEY`) 연동 (`KIS_HASHKEY_REQUIRED=True` 일 때).
+    - 잔고/미체결 주문 연속 페이지네이션 조회(`tr_cont`, `ctx_area_fk100`/`ctx_area_nk100`) 처리.
+    - KIS 미체결 조회 시 응답의 `odno`(주문번호)를 내부 DB 테이블과 매핑하여 `client_order_id`로 역변환/복원 후 Reconciler에 반환하는 연동 완료.
+    - 민감한 OAuth 토큰 값을 로그에서 전면 제거하고 성공 메시지만 남겨 누출 차단. `submit_order()` 응답에서 raw payload를 제거하고 정제된 데이터 구조(`broker_order_id`, `status`, `tr_id`, `msg_cd`, `msg`)만 반환.
+  - **OMS & KIS Adapter 연동**: `OrderManagementSystem`에 adapter를 주입하여, `VALIDATED` 상태에서 가상 브로커 API를 호출하고 수신한 `broker_order_id`를 `SUBMITTED` 상태와 함께 DB에 영속화.
+    - `live_approval`, `live_auto` 모드 진입 시 `ERROR`로 전이하고 즉각 차단.
+    - `kis_virtual` 모드에서 `broker_adapter`가 누락되거나 `broker_order_id`가 반환되지 않으면 `ERROR`로 전이 및 차단 (`SUBMITTED` 상태 진입 방지).
+    - API 에러 분류 세분화: KIS 주문 거부(`rt_cd != 0` 및 custom `KISOrderRejectedError` 발생) 시 `REJECTED` 상태로 전이하고, 네트워크/rate limit/포맷 에러 등은 `ERROR` 상태로 전이.
+  - **환경 설정 확장**: `.env` 및 `backend/config.py`에 누락되었던 `KIS_PRODUCT_CODE` 설정 필드를 기본값 `"01"`로 추가하고, `KIS_HASHKEY_REQUIRED` (기본값 `True`) 설정을 추가함.
+- 다음 단계: 운용자 수동 승인 게이트(Operator Approval Gate) 설계 및 구현.
+- 남은 위험: 실전투자 API와 모의투자 API 간의 상세 예외 및 체결 통보 WebSocket 연동에 따른 실시간 상태 동기화 이슈.
+
+## P3-06 OMS State Machine & Order Lifecycle Contract Handoff (2026-06-19)
+
+- 현재 목표: P3-06 OMS State Machine 및 Order Lifecycle Contract 구현 및 기존 테스트와의 정밀 통합.
+- 변경 파일:
+  - `backend/execution/order_state_machine.py` [MODIFY]
+  - `backend/execution/reconciler.py` [MODIFY]
+  - `backend/execution/oms.py` [NEW]
+  - `backend/execution/__init__.py` [MODIFY]
+  - `backend/tests/test_p3_oms_lifecycle.py` [NEW]
+  - `backend/tests/test_order_state_machine.py` [MODIFY]
+  - `backend/tests/test_reconciler.py` [MODIFY]
+  - `backend/tests/test_execution_reconciler.py` [MODIFY]
+  - `backend/db/engine.py` [MODIFY]
+- 검증 결과: 신규 테스트 및 기존 레거시 테스트를 포함하여 전체 pytest `540 passed, 3 skipped, 7 warnings`로 회귀 테스트 전원 성공적으로 통과. `compileall` PASS.
+- 주요 구현:
+  - **OrderStatus 및 전이 규격화**: `CREATED`, `VALIDATED`, `SUBMITTED`, `PARTIALLY_FILLED`, `FILLED`, `CANCEL_REQUESTED`, `CANCELLED`, `REJECTED`, `EXPIRED`, `ERROR` 상태 확장 및 `normalize_order_status` 구현.
+  - **DB 상태 영속화**: `transition_persistent()` 비동기 메소드 도입하여 DB `orders.status`, `updated_at`, `broker_order_id` 갱신 및 `AuditLog` 기록.
+  - **멱등성 및 ID 생성**: `order_intent_id` (50자 이하) 및 `client_order_id` (100자 이하)의 고유성 규칙 및 멱등성 검증 강화.
+  - **Reconciler 오탐 방지**: `dry_run` / `paper_trading` 등 offline 모드 및 broker adapter 부재 시 실제 브로커 대조 단계를 건너뛰도록 처리하여 오탐 차단.
+  - **파이프라인 어댑터**: OMS 연동을 위한 `create_oms_submit_fn(oms)` 어댑터 함수 제공.
+  - **SQLite 엔진 호환성**: `backend/db/engine.py`에서 SQLite 엔진 생성 시 `pool_size` 및 `max_overflow` 인자가 넘어가서 에러가 발생하는 예외를 DB 종류(SQLite 여부)에 맞춤 설정하도록 구조 개선.
+- 다음 단계: KIS 브로커 실주문 전송 모듈(API 어댑터) 구현 및 REST/WebSocket 실연동.
+- 남은 위험: KIS API Rate limits 및 실제 실거래 환경에서의 계정 불일치 검증 절차 확립.
+
+## P3-05 Candidate Order Builder & OrderIntent Contract Handoff (2026-06-19)
+
+- 현재 목표: Validated AI Decision, 계좌/포트폴리오 스냅샷, 시장 가격 정보를 결합하여 안전한 `OrderIntent`를 빌드하고 Risk Guard 호환 필드 및 주문량 계산, KRX 호가단위(tick size) 반올림 처리를 구현한다.
+- 변경 파일:
+  - `backend/orders/order_intent.py` [NEW]
+  - `backend/orders/candidate_builder.py` [NEW]
+  - `backend/orders/tick_size.py` [NEW]
+  - `backend/orders/order_events.py` [NEW]
+  - `backend/orders/__init__.py` [NEW]
+  - `backend/tests/test_p3_candidate_order_builder.py` [NEW]
+  - `backend/tests/test_p3_candidate_order_pipeline.py` [NEW]
+- 검증 결과: 신규 테스트 32개를 포함하여 전체 pytest `528 passed, 3 skipped, 7 warnings`로 회귀 테스트 모두 성공적으로 통과. `compileall` PASS.
+- 주요 구현:
+  - **OrderIntent**: `order_intent_id`, `client_order_id`, `symbol`, `side`, `quantity`, `price`, `order_value` 등 Risk Guard 및 OMS와 완벽히 호환되는 Pydantic 기반 데이터 계약 구현.
+  - **CandidateOrderBuilder**: `BUY` 주문 시 최대 예산(설정 한도 및 가용 현금 고려)을 기반으로 수량 계산, `SELL/REDUCE/EXIT` 주문 시 현재 보유 수량(잔고)을 초과하지 않도록 안전 수량 계산. `HOLD` 판단 시 주문 생성 원천 차단.
+  - **KRX Tick Size Utility**: 한국 거래소(KRX)의 가격대별 호가단위(1원, 5원, 10원, 50원, 100원, 500원, 1,000원)에 맞추어 `BUY`는 올림(ceil), `SELL/REDUCE/EXIT`은 내림(floor) 처리하여 호가 공백 및 잔고 초과 방지.
+  - **Audit Event / CandidateOrderResult**: 주문 빌드 결과 상태(`PASS` 또는 차단 사유)와 경고, 생성된 `OrderIntent`를 포함하는 `CandidateOrderResult` 반환 구조 설계 및 감사 이벤트 기록.
+- 다음 단계: OMS(Order Management System) 통합 및 KIS 실주문 전송 모듈(API 어댑터) 구현.
+- 남은 위험: KIS Open API rate limits 및 동적 시장 호가 변화에 따른 체결 거부 가능성, WebSocket 호가 수신 시점과의 시차 검증.
+
 ## P3-04 Qwen Runtime Adapter & P3-03C Confidence Hard Fail Handoff (2026-06-19)
 
 - 현재 목표: Qwen/OpenRouter structured output adapter를 구현해 파이프라인 계약을 안전하게 연동하고, BUY/SELL low-confidence 결정을 fail-closed로 차단하는 P3-03C 정책을 통합 반영한다.

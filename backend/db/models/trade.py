@@ -65,3 +65,23 @@ class RiskEvent(Base):
     kill_switch_triggered: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)
     details: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now_kst)
+
+class OperatorApproval(Base):
+    __tablename__ = "operator_approvals"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    approval_id: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
+    order_intent_id: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
+    client_order_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
+    symbol: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
+    side: Mapped[str] = mapped_column(String(10), nullable=False)
+    decision: Mapped[str] = mapped_column(String(10), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    price: Mapped[float] = mapped_column(Numeric(15, 4), nullable=False)
+    notional_value: Mapped[float] = mapped_column(Numeric(20, 4), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    operator_name: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    valid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    details: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now_kst)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now_kst, onupdate=_now_kst)

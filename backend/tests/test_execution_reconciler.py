@@ -64,7 +64,14 @@ def reconciler(mock_broker_adapter, test_session):
             yield test_session
         return _mock_get_session()
         
-    with patch("backend.execution.reconciler.get_session", side_effect=_get_session_factory):
+    from backend.config import Settings, settings
+    values = settings.model_dump()
+    values["TRADING_MODE"] = "kis_virtual"
+    values["KIS_ENV"] = "virtual"
+    mock_settings = Settings(_env_file=None, **values)
+
+    with patch("backend.execution.reconciler.get_session", side_effect=_get_session_factory), \
+         patch("backend.config.get_settings", return_value=mock_settings):
         yield ExecutionReconciler(broker_adapter=mock_broker_adapter)
 
 

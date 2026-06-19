@@ -14,6 +14,17 @@ from backend.db.models import Position, Order
 from backend.execution.order_state_machine import OrderStatus
 
 
+@pytest.fixture(autouse=True)
+def mock_trading_mode_kis_virtual():
+    from backend.config import Settings, settings
+    values = settings.model_dump()
+    values["TRADING_MODE"] = "kis_virtual"
+    values["KIS_ENV"] = "virtual"
+    mock_settings = Settings(_env_file=None, **values)
+    with patch("backend.config.get_settings", return_value=mock_settings):
+        yield
+
+
 class MockBrokerAdapter:
     def __init__(self, positions=None, orders=None, pos_exc=None, ord_exc=None):
         self.positions = positions or []

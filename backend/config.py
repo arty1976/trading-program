@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     KIS_APP_SECRET: str | None = None
     KIS_ACCOUNT_NO: str | None = None
     KIS_ACCOUNT_PASSWORD: str | None = None
+    KIS_PRODUCT_CODE: str = Field(default="01")
+    KIS_HASHKEY_REQUIRED: bool = Field(default=True)
     
     # Database
     DATABASE_URL: str = 'sqlite+aiosqlite:///./db/trading.db'
@@ -127,6 +129,33 @@ class Settings(BaseSettings):
         le=3600,
         validation_alias=AliasChoices(
             "RECONCILIATION_INTERVAL_SECONDS", "RECONCILE_INTERVAL_SECONDS"
+        ),
+    )
+    OPERATOR_APPROVAL_POLL_INTERVAL_SECONDS: float = Field(
+        default=1.0,
+        ge=0.1,
+        le=60.0,
+        validation_alias=AliasChoices(
+            "OPERATOR_APPROVAL_POLL_INTERVAL_SECONDS",
+            "OPERATOR_APPROVAL_POLL_INTERVAL",
+        ),
+    )
+    OPERATOR_APPROVAL_MAX_WAIT_SECONDS: int = Field(
+        default=300,
+        ge=1,
+        le=86400,
+        validation_alias=AliasChoices(
+            "OPERATOR_APPROVAL_MAX_WAIT_SECONDS",
+            "OPERATOR_APPROVAL_MAX_WAIT",
+        ),
+    )
+    OPERATOR_APPROVAL_DEFAULT_TTL_SECONDS: int = Field(
+        default=300,
+        ge=1,
+        le=86400,
+        validation_alias=AliasChoices(
+            "OPERATOR_APPROVAL_DEFAULT_TTL_SECONDS",
+            "OPERATOR_APPROVAL_DEFAULT_TTL",
         ),
     )
     

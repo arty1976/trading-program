@@ -11,6 +11,8 @@ from backend.logging.audit_events import AuditEvent, log_audit_event, save_audit
 from backend.risk.guard import RiskGuard
 from backend.risk.risk_events import save_risk_event_to_db
 from backend.risk.risk_result import RiskGuardInput, RiskGuardResult
+from backend.trading.approval_gate import OperatorApprovalResult, OperatorApprovalGate
+from backend.execution.order_state_machine import OrderStateError
 from pydantic import BaseModel, Field
 
 class PipelineResult(BaseModel):
@@ -27,6 +29,8 @@ class PipelineResult(BaseModel):
     validated_decision: AIDecisionPayload | None = None
     ai_validation_result: AIDecisionValidationResult | None = None
     ai_validation_event: AuditEvent | None = None
+    operator_approval_result: OperatorApprovalResult | None = None
+    operator_approval_event: AuditEvent | None = None
 
 
 RiskGuardFn = Callable[
@@ -193,6 +197,7 @@ async def run_trading_pipeline(
     oms_submit_fn: Callable[[TradingPipelineContext, Any], Awaitable[Any]],
     risk_guard_fn: RiskGuardFn | None = None,
     ai_validator_fn: AIDecisionValidatorFn | None = None,
+    approval_gate_fn: Callable[[TradingPipelineContext, Any], Awaitable[OperatorApprovalResult]] | None = None,
 ) -> PipelineResult:
     """
     Executes the sequential trading pipeline stages starting with Data Quality checks.
@@ -380,30 +385,7 @@ async def run_trading_pipeline(
                 ai_validation_result=ai_validation_result,
                 ai_validation_event=ai_validation_event,
             )
-        if context.trading_mode == TradingMode.LIVE_APPROVAL:
-            reason = "AI Decision Validator WARN requires manual approval in live_approval"
-            event = _ai_validation_event(
-                context,
-                event_type="AI_DECISION_VALIDATION_MANUAL_APPROVAL_REQUIRED",
-                status="MANUAL_APPROVAL_REQUIRED",
-                blocked_stage="AI_DECISION_VALIDATOR_WARN_LIVE_APPROVAL_MANUAL_REQUIRED",
-                reason=reason,
-                warnings=validation_warnings,
-            )
-            ai_validation_result, ai_validation_event = await _record_ai_validation_result(
-                ai_validation_result,
-                event,
-            )
-            return PipelineResult(
-                status="MANUAL_APPROVAL_REQUIRED",
-                blocked_stage="AI_DECISION_VALIDATOR_WARN_LIVE_APPROVAL_MANUAL_REQUIRED",
-                reason=reason,
-                warnings=validation_warnings,
-                audit_event=event,
-                validated_decision=ai_validation_result.validated_decision,
-                ai_validation_result=ai_validation_result,
-                ai_validation_event=ai_validation_event,
-            )
+
 
         event_type = "AI_DECISION_VALIDATION_WARN"
         event_status = "WARN"
@@ -539,72 +521,83 @@ async def run_trading_pipeline(
                 ai_validation_result=ai_validation_result,
                 ai_validation_event=ai_validation_event,
             )
-        if context.trading_mode == TradingMode.LIVE_APPROVAL:
-            event = _risk_event(
-                context,
-                risk_result,
-                event_type="RISK_GUARD_MANUAL_APPROVAL_REQUIRED",
-                status="MANUAL_APPROVAL_REQUIRED",
-                blocked_stage="RISK_GUARD_WARN_LIVE_APPROVAL_MANUAL_REQUIRED",
-                reason="Risk Guard WARN requires manual approval in live_approval",
-            )
-            risk_result, risk_event = await _record_risk_result(
-                context, risk_result, event
-            )
-            return PipelineResult(
-                status="MANUAL_APPROVAL_REQUIRED",
-                blocked_stage="RISK_GUARD_WARN_LIVE_APPROVAL_MANUAL_REQUIRED",
-                reason="Risk Guard WARN requires manual approval in live_approval",
-                warnings=combined_warnings,
-                audit_event=event,
-                risk_result=risk_result,
-                risk_event=risk_event,
-                candidate_order=candidate_order,
-                adjusted_order=risk_result.adjusted_order,
-                validated_decision=validated_decision,
-                ai_validation_result=ai_validation_result,
-                ai_validation_event=ai_validation_event,
-            )
 
     risk_result, risk_event = await _record_risk_result(context, risk_result)
 
-    # 5b. Live approval mode data-quality WARN check: signal/Qwen/candidate/risk can run,
-    # but automatic OMS submission is blocked.
-    if guard_result.status == "WARN" and context.trading_mode == TradingMode.LIVE_APPROVAL:
+    # 6. Operator Approval Gate Check
+    order_to_submit = (
+        risk_result.adjusted_order
+        if risk_result.adjusted_order is not None
+        else candidate_order
+    )
+
+    if approval_gate_fn is None:
+        approval_gate_fn = OperatorApprovalGate().process_approval
+
+    try:
+        approval_res = await approval_gate_fn(context, order_to_submit)
+    except OrderStateError as exc:
         event = AuditEvent(
-            event_type="ORDER_BLOCKED",
-            status="MANUAL_APPROVAL_REQUIRED",
+            event_type="OPERATOR_APPROVAL_REJECTED",
+            status="BLOCKED",
             symbol=context.symbol,
             trading_mode=context.trading_mode,
-            blocked_stage="OMS_SUBMIT_BLOCKED",
-            reason=f"Data quality WARN in live_approval: manual approval required. warnings={guard_result.warnings}",
-            warnings=guard_result.warnings,
+            blocked_stage="OPERATOR_APPROVAL_GATE",
+            reason=str(exc),
+            warnings=combined_warnings,
             run_id=context.run_id,
             strategy_id=context.strategy_id,
         )
         log_audit_event(event)
         await save_audit_event_to_db(event)
         return PipelineResult(
-            status="MANUAL_APPROVAL_REQUIRED",
-            blocked_stage="OMS_SUBMIT_BLOCKED",
-            reason="Manual approval required due to data quality warning in live_approval mode",
-            warnings=guard_result.warnings,
+            status="BLOCKED",
+            blocked_stage="OPERATOR_APPROVAL_GATE",
+            reason=str(exc),
+            warnings=combined_warnings,
             audit_event=event,
             risk_result=risk_result,
             risk_event=risk_event,
             candidate_order=candidate_order,
-            adjusted_order=risk_result.adjusted_order,
+            adjusted_order=order_to_submit,
             validated_decision=validated_decision,
             ai_validation_result=ai_validation_result,
             ai_validation_event=ai_validation_event,
         )
 
+    if approval_res.status != "APPROVED":
+        event_type = f"OPERATOR_APPROVAL_{approval_res.status}"
+        event = AuditEvent(
+            event_type=event_type,
+            status="BLOCKED",
+            symbol=context.symbol,
+            trading_mode=context.trading_mode,
+            blocked_stage="OPERATOR_APPROVAL_GATE",
+            reason=approval_res.reason or f"Operator approval status: {approval_res.status}",
+            warnings=combined_warnings,
+            run_id=context.run_id,
+            strategy_id=context.strategy_id,
+        )
+        log_audit_event(event)
+        await save_audit_event_to_db(event)
+        return PipelineResult(
+            status="BLOCKED",
+            blocked_stage="OPERATOR_APPROVAL_GATE",
+            reason=approval_res.reason or f"Operator approval status: {approval_res.status}",
+            warnings=combined_warnings,
+            audit_event=event,
+            risk_result=risk_result,
+            risk_event=risk_event,
+            candidate_order=candidate_order,
+            adjusted_order=order_to_submit,
+            validated_decision=validated_decision,
+            ai_validation_result=ai_validation_result,
+            ai_validation_event=ai_validation_event,
+            operator_approval_result=approval_res,
+            operator_approval_event=event,
+        )
+
     # 7. OMS Submission
-    order_to_submit = (
-        risk_result.adjusted_order
-        if risk_result.adjusted_order is not None
-        else candidate_order
-    )
     order_record = await oms_submit_fn(context, order_to_submit)
     if order_record is None:
         event = AuditEvent(
@@ -650,6 +643,19 @@ async def run_trading_pipeline(
     )
     log_audit_event(event)
     await save_audit_event_to_db(event)
+
+    approval_event = AuditEvent(
+        event_type="OPERATOR_APPROVAL_APPROVED" if approval_res.operator_name != "SYSTEM" else "OPERATOR_APPROVAL_AUTO_APPROVED",
+        status="APPROVED",
+        symbol=context.symbol,
+        trading_mode=context.trading_mode,
+        blocked_stage=None,
+        reason=approval_res.reason or "Approved",
+        warnings=combined_warnings,
+        run_id=context.run_id,
+        strategy_id=context.strategy_id,
+    )
+
     return PipelineResult(
         status=status,
         warnings=combined_warnings,
@@ -662,4 +668,6 @@ async def run_trading_pipeline(
         validated_decision=validated_decision,
         ai_validation_result=ai_validation_result,
         ai_validation_event=ai_validation_event,
+        operator_approval_result=approval_res,
+        operator_approval_event=approval_event,
     )

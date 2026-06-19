@@ -14,8 +14,20 @@ class APIConnectionError(TradingSystemError):
     """Raised when an external API connection fails."""
     pass
 
+class KISRateLimitError(APIConnectionError):
+    """Raised when KIS API Rate limits are hit (429 or msg_cd limit codes)."""
+    pass
+
+class KISResponseError(APIConnectionError):
+    """Raised when KIS API response is corrupted, missing fields, or fails to parse."""
+    pass
+
 class OrderExecutionError(TradingSystemError):
     """Raised when an order execution fails."""
+    pass
+
+class KISOrderRejectedError(OrderExecutionError):
+    """Raised when KIS rejects the order submission (rt_cd != 0)."""
     pass
 
 class RiskLimitExceededError(TradingSystemError):
