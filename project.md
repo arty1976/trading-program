@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P3-08B Operator Approval CLI & Config Handoff (2026-06-19)
+
+- 현재 목표: `operator_approvals`의 PENDING 요청을 운영자가 CLI로 조회·승인·거절하고, 승인 polling·최대 대기·기본 TTL을 환경 설정으로 제어한다.
+- 변경 파일: `.env.example`, `backend/config.py`, `backend/trading/approval_gate.py`, `backend/manage_approvals.py`, `backend/tests/test_p3_operator_approval_cli.py`, `backend/tests/test_p3_oms_lifecycle.py`.
+- 검증 결과: CLI 전용 테스트 `13 passed`; P3 승인·설정·파이프라인 영향 범위 `55 passed`; 전체 pytest `578 passed, 3 skipped`; `compileall` PASS; direct CLI `--help`, 빈 PENDING 목록 text/JSON 출력, revision `005_operator_approvals` SQLite selfcheck PASS.
+- 주요 구현: `--list-pending`, `--approve`, `--reject`, `--operator`, `--reason`, `--json` CLI; Windows direct script import/event-loop 호환; polling interval·max wait·default TTL 설정 범위 검증; 만료 PENDING 일괄 정리; 승인/거절 조건부 DB UPDATE로 동시 결정 단일 승자 보장; operator/reason 길이 제한과 오류 마스킹.
+- 다음 단계: 운영 대시보드 또는 인증된 HTTP API가 필요하면 동일한 atomic helper를 재사용하고, 별도 인증·권한·CSRF·감사 정책을 먼저 확정한다.
+- 남은 위험: CLI 접근 권한은 현재 OS/DB 접근 통제에 의존한다. 실제 `.env`는 저장소에서 수정하지 않았으며 배포 환경에 세 설정값을 별도 주입해야 한다. GitHub Actions status check는 아직 구성되어 있지 않다.
+
 ## P3-08 Operator Approval Gate Integration Handoff (2026-06-19)
 
 - 현재 목표: Risk Guard와 OMS 주문 제출 경계 사이에 Operator Approval Gate를 연동하고, live_approval 모드에서 AI/Risk/DQ WARN 발생 시 즉시 중단하지 않고 수동 승인을 대기하는 비동기 DB Polling 흐름 및 DB 영속 상태를 구현하고 검증한다.

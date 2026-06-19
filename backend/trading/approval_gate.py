@@ -12,7 +12,7 @@ from backend.trading.pipeline_context import TradingPipelineContext
 from backend.trading.trading_modes import TradingMode
 from backend.execution.order_state_machine import OrderStateError
 from backend.logging.audit_events import AuditEvent, log_audit_event, save_audit_event_to_db
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 logger = logging.getLogger(__name__)
 KST = ZoneInfo("Asia/Seoul")
@@ -32,9 +32,28 @@ class OperatorApprovalGate:
     for simulated modes.
     """
 
-    def __init__(self, polling_interval: float = 1.0, max_wait_seconds: int = 300) -> None:
-        self.polling_interval = polling_interval
-        self.max_wait_seconds = max_wait_seconds
+    def __init__(
+        self,
+        polling_interval: float | None = None,
+        max_wait_seconds: int | None = None,
+    ) -> None:
+        from backend.config import get_settings
+        settings = get_settings()
+        self.polling_interval = (
+            polling_interval
+            if polling_interval is not None
+            else settings.OPERATOR_APPROVAL_POLL_INTERVAL_SECONDS
+        )
+        self.max_wait_seconds = (
+            max_wait_seconds
+            if max_wait_seconds is not None
+            else settings.OPERATOR_APPROVAL_MAX_WAIT_SECONDS
+        )
+        self.default_ttl_seconds = settings.OPERATOR_APPROVAL_DEFAULT_TTL_SECONDS
+        if self.polling_interval <= 0:
+            raise ValueError("polling_interval must be greater than zero")
+        if self.max_wait_seconds <= 0:
+            raise ValueError("max_wait_seconds must be greater than zero")
 
     async def process_approval(
         self, context: TradingPipelineContext, intent: Any
@@ -82,11 +101,12 @@ class OperatorApprovalGate:
                 try:
                     valid_until = datetime.fromisoformat(valid_until_raw)
                 except ValueError:
-                    valid_until = now_kst + timedelta(minutes=5)
+                    valid_until = now_kst + timedelta(seconds=self.default_ttl_seconds)
             else:
                 valid_until = valid_until_raw
         else:
-            valid_until = now_kst + timedelta(minutes=5)
+            valid_until = now_kst + timedelta(seconds=self.default_ttl_seconds)
+        valid_until = _as_kst(valid_until)
 
         # 1. Persist the PENDING record in DB
         async with get_session() as session:
@@ -288,39 +308,13 @@ async def approve_operator_request(
     operator_name: str,
     reason: str | None = None,
 ) -> OperatorApproval:
-    """Approve a pending approval request."""
-    if not operator_name or not operator_name.strip():
-        raise ValueError("operator_name is required")
-
-    async with get_session() as session:
-        stmt = select(OperatorApproval).where(OperatorApproval.approval_id == approval_id)
-        result = await session.execute(stmt)
-        record = result.scalar_one_or_none()
-        if not record:
-            raise ValueError(f"Approval request {approval_id} not found")
-
-        now_kst = datetime.now(KST)
-
-        # Check expiration first
-        valid_until_kst = record.valid_until
-        if valid_until_kst.tzinfo is None:
-            valid_until_kst = valid_until_kst.replace(tzinfo=KST)
-
-        if valid_until_kst < now_kst:
-            record.status = "EXPIRED"
-            record.reason = "Expired before approval attempt"
-            await session.commit()
-            raise ValueError("Request has expired")
-
-        if record.status != "PENDING":
-            raise ValueError(f"Approval request is not in PENDING state (current: {record.status})")
-
-        record.status = "APPROVED"
-        record.operator_name = operator_name
-        record.reason = reason
-        await session.commit()
-        # Fetch updated record from session
-        return record
+    """Atomically approve a non-expired pending request."""
+    return await _decide_operator_request(
+        approval_id=approval_id,
+        operator_name=operator_name,
+        reason=reason,
+        target_status="APPROVED",
+    )
 
 
 async def reject_operator_request(
@@ -328,35 +322,90 @@ async def reject_operator_request(
     operator_name: str,
     reason: str | None = None,
 ) -> OperatorApproval:
-    """Reject a pending approval request."""
-    if not operator_name or not operator_name.strip():
-        raise ValueError("operator_name is required")
+    """Atomically reject a non-expired pending request."""
+    return await _decide_operator_request(
+        approval_id=approval_id,
+        operator_name=operator_name,
+        reason=reason,
+        target_status="REJECTED",
+    )
 
+
+async def _decide_operator_request(
+    *,
+    approval_id: str,
+    operator_name: str,
+    reason: str | None,
+    target_status: str,
+) -> OperatorApproval:
+    approval_id = approval_id.strip()
+    operator_name = operator_name.strip()
+    reason = reason.strip() if reason and reason.strip() else None
+    if not approval_id or len(approval_id) > 100:
+        raise ValueError("approval_id is required and must be at most 100 characters")
+    if not operator_name or len(operator_name) > 50:
+        raise ValueError("operator_name is required and must be at most 50 characters")
+    if reason is not None and len(reason) > 255:
+        raise ValueError("reason must be at most 255 characters")
+    if target_status not in {"APPROVED", "REJECTED"}:
+        raise ValueError(f"unsupported approval status: {target_status}")
+
+    now_kst = datetime.now(KST)
     async with get_session() as session:
-        stmt = select(OperatorApproval).where(OperatorApproval.approval_id == approval_id)
-        result = await session.execute(stmt)
+        update_result = await session.execute(
+            update(OperatorApproval)
+            .where(
+                OperatorApproval.approval_id == approval_id,
+                OperatorApproval.status == "PENDING",
+                OperatorApproval.valid_until >= now_kst,
+            )
+            .values(
+                status=target_status,
+                operator_name=operator_name,
+                reason=reason,
+                updated_at=now_kst,
+            )
+            .returning(OperatorApproval.id)
+        )
+        updated_id = update_result.scalar_one_or_none()
+        if updated_id is not None:
+            record = await session.get(OperatorApproval, updated_id)
+            if record is None:
+                raise RuntimeError("updated approval record disappeared")
+            return record
+
+        result = await session.execute(
+            select(OperatorApproval).where(
+                OperatorApproval.approval_id == approval_id
+            )
+        )
         record = result.scalar_one_or_none()
-        if not record:
+        if record is None:
             raise ValueError(f"Approval request {approval_id} not found")
 
-        now_kst = datetime.now(KST)
-
-        # Check expiration first
-        valid_until_kst = record.valid_until
-        if valid_until_kst.tzinfo is None:
-            valid_until_kst = valid_until_kst.replace(tzinfo=KST)
-
-        if valid_until_kst < now_kst:
-            record.status = "EXPIRED"
-            record.reason = "Expired before rejection attempt"
+        valid_until = _as_kst(record.valid_until)
+        if record.status == "PENDING" and valid_until < now_kst:
+            await session.execute(
+                update(OperatorApproval)
+                .where(
+                    OperatorApproval.id == record.id,
+                    OperatorApproval.status == "PENDING",
+                )
+                .values(
+                    status="EXPIRED",
+                    reason=f"Expired before {target_status.lower()} attempt",
+                    updated_at=now_kst,
+                )
+            )
             await session.commit()
             raise ValueError("Request has expired")
 
-        if record.status != "PENDING":
-            raise ValueError(f"Approval request is not in PENDING state (current: {record.status})")
+        raise ValueError(
+            f"Approval request is not in PENDING state (current: {record.status})"
+        )
 
-        record.status = "REJECTED"
-        record.operator_name = operator_name
-        record.reason = reason
-        await session.commit()
-        return record
+
+def _as_kst(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=KST)
+    return value.astimezone(KST)

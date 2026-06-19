@@ -12,7 +12,8 @@ os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
 
 import pytest
 import pytest_asyncio
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
+from zoneinfo import ZoneInfo
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -348,13 +349,14 @@ async def test_reconciler_get_open_orders(db_session_ctx):
 async def test_pipeline_oms_integration(db_session_ctx):
     # Setup mock stages
     signal_mock = AsyncMock(return_value="BUY_SIGNAL")
+    valid_until = datetime.now(ZoneInfo("Asia/Seoul")) + timedelta(minutes=10)
     qwen_mock = AsyncMock(return_value={
         "symbol": "005930",
         "decision": "BUY",
         "confidence": 0.9,
         "target_weight": 0.1,
         "max_order_value": 1000000,
-        "valid_until": "2026-06-19T20:00:00+09:00",
+        "valid_until": valid_until.isoformat(),
         "reason_codes": ["POSITIVE_60D_MOMENTUM"],
         "risk_notes": ["POSITION_WEIGHT_BELOW_LIMIT"],
         "invalidate_if": ["PRICE_CHANGE_BELOW_THRESHOLD"],

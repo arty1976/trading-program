@@ -131,6 +131,33 @@ class Settings(BaseSettings):
             "RECONCILIATION_INTERVAL_SECONDS", "RECONCILE_INTERVAL_SECONDS"
         ),
     )
+    OPERATOR_APPROVAL_POLL_INTERVAL_SECONDS: float = Field(
+        default=1.0,
+        ge=0.1,
+        le=60.0,
+        validation_alias=AliasChoices(
+            "OPERATOR_APPROVAL_POLL_INTERVAL_SECONDS",
+            "OPERATOR_APPROVAL_POLL_INTERVAL",
+        ),
+    )
+    OPERATOR_APPROVAL_MAX_WAIT_SECONDS: int = Field(
+        default=300,
+        ge=1,
+        le=86400,
+        validation_alias=AliasChoices(
+            "OPERATOR_APPROVAL_MAX_WAIT_SECONDS",
+            "OPERATOR_APPROVAL_MAX_WAIT",
+        ),
+    )
+    OPERATOR_APPROVAL_DEFAULT_TTL_SECONDS: int = Field(
+        default=300,
+        ge=1,
+        le=86400,
+        validation_alias=AliasChoices(
+            "OPERATOR_APPROVAL_DEFAULT_TTL_SECONDS",
+            "OPERATOR_APPROVAL_DEFAULT_TTL",
+        ),
+    )
     
     # Logging
     LOG_LEVEL: str = 'INFO'
