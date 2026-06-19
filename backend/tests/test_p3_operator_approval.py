@@ -391,7 +391,7 @@ async def test_oms_never_called_on_reject_or_expire():
 
 @pytest.mark.asyncio
 async def test_live_auto_request_blocked_bypassing_oms():
-    # 9. live_auto request is immediately blocked, bypassing OMS
+    # 9. P3-09 routes live_auto through the final release gate and bypasses OMS.
     tracker = PipelineTracker()
     ctx = make_context(TradingMode.LIVE_AUTO)
 
@@ -406,7 +406,9 @@ async def test_live_auto_request_blocked_bypassing_oms():
     )
 
     assert res.status == "BLOCKED"
-    assert res.blocked_stage == "OPERATOR_APPROVAL_GATE"
+    assert res.blocked_stage == "LIVE_AUTO_RELEASE_GATE_BLOCKED"
+    assert res.live_auto_gate_result is not None
+    assert "LIVE_AUTO_DISABLED" in res.live_auto_gate_result.violation_codes
     assert tracker.oms_called is False
     assert "oms" not in tracker.calls
 

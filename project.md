@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P3-09 Live Auto Release Gate Handoff (2026-06-19)
+
+- 현재 목표: `live_auto`를 활성화하는 대신 OMS 직전의 최종 Release Gate를 구현해 모든 명시적 안전 조건이 PASS일 때만 진행하도록 fail-closed 계약을 고정한다. 정본 GitHub 이슈는 `arty1976/trading-program#6`이며 잘못 생성된 `urbanbus_onprem_solution#40`은 수정하지 않았다.
+- 변경 파일: `.env.example`, `backend/config.py`, `backend/trading/live_auto_release_manifest.py`, `backend/trading/live_auto_gate.py`, `backend/trading/pipeline.py`, `backend/tests/test_p3_live_auto_gate.py`, `backend/tests/test_p3_operator_approval.py`.
+- 검증 결과: P3-09 전용 테스트 `26 passed`; P3 승인·KIS·OMS·quality/risk 영향 범위 `107 passed`; 전체 pytest `604 passed, 3 skipped`; `compileall`, `git diff --check`, SQLite Alembic drift 검사와 `backend/main.py --selfcheck` PASS.
+- 주요 구현: `LIVE_AUTO_ENABLED=false` 기본 유지; timezone-aware release manifest loader; 누락·invalid·expired·revoked manifest 차단; strategy/symbol/order·일일 한도 검증; Data Quality·AI·Risk WARN/FAIL 차단; runtime kill/emergency 상태 미확인 또는 triggered 차단; broker real-ready 검증; unresolved approval·reconciler 상태 차단; gate BLOCKED/ERROR 시 OMS 호출 0회; simulated mode 호환과 live_approval 수동 승인 유지; 안전 필드만 포함한 audit event.
+- 다음 단계: 별도 영속 reconciler health/checkpoint 모델을 구현하고 실제 real broker adapter를 만들기 전까지 기본 reconciler checker는 항상 mismatch로 처리해 `live_auto` PASS를 운영 환경에서 허용하지 않는다.
+- 남은 위험: 현재 OMS와 KIS adapter는 live mode 자체를 계속 차단하며 실주문은 활성화되지 않는다. 실제 release manifest는 `state/` ignore 대상이고 커밋하지 않는다. 운영 release authority, manifest 서명·무결성, persisted reconciliation freshness, 일일 한도 reset 정책은 후속 승인 과제다.
+
 ## P3-08B Operator Approval CLI & Config Handoff (2026-06-19)
 
 - 현재 목표: `operator_approvals`의 PENDING 요청을 운영자가 CLI로 조회·승인·거절하고, 승인 polling·최대 대기·기본 TTL을 환경 설정으로 제어한다.
