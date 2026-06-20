@@ -20,6 +20,11 @@ from backend.execution.order_state_machine import (
     OrderRecord,
     OrderStateError,
 )
+from backend.execution.broker_adapter import (
+    BrokerAdapterPurpose,
+    BrokerBoundaryError,
+    validate_broker_adapter_binding,
+)
 from backend.utils.exceptions import KISOrderRejectedError
 
 logger = get_logger(__name__)
@@ -179,15 +184,29 @@ class OrderManagementSystem:
             )
             return record
 
-        # Enforce execution mode safety (P3-07 fail-closed)
+        # Real order submission remains structurally unavailable in P3-11.
         if context.trading_mode in ("live_approval", "live_auto"):
-            logger.error(f"[OMS] Live mode {context.trading_mode} is not supported in P3-07. Fail-closed.")
+            try:
+                validate_broker_adapter_binding(
+                    self.broker_adapter,
+                    trading_mode=context.trading_mode,
+                    purpose=BrokerAdapterPurpose.ORDER_SUBMISSION,
+                )
+            except BrokerBoundaryError as exc:
+                logger.error("[OMS] Real broker order submission blocked by P3-11 boundary")
+                await self.state_machine.transition_persistent(
+                    client_order_id=client_order_id,
+                    new_status=OrderStatus.ERROR,
+                    expected_current_status=OrderStatus.CREATED,
+                )
+                raise OrderStateError(str(exc)) from exc
+
             await self.state_machine.transition_persistent(
                 client_order_id=client_order_id,
                 new_status=OrderStatus.ERROR,
                 expected_current_status=OrderStatus.CREATED,
             )
-            raise OrderStateError(f"P3-07 OMS does not support live modes: {context.trading_mode}")
+            raise OrderStateError("Real broker order submission remains disabled")
 
         if context.trading_mode == "kis_virtual" and self.broker_adapter is None:
             logger.error("[OMS] kis_virtual mode requires a valid broker_adapter. Fail-closed.")
@@ -197,6 +216,21 @@ class OrderManagementSystem:
                 expected_current_status=OrderStatus.CREATED,
             )
             raise OrderStateError("kis_virtual requires broker_adapter")
+
+        if context.trading_mode == "kis_virtual":
+            try:
+                validate_broker_adapter_binding(
+                    self.broker_adapter,
+                    trading_mode=context.trading_mode,
+                    purpose=BrokerAdapterPurpose.ORDER_SUBMISSION,
+                )
+            except BrokerBoundaryError as exc:
+                await self.state_machine.transition_persistent(
+                    client_order_id=client_order_id,
+                    new_status=OrderStatus.ERROR,
+                    expected_current_status=OrderStatus.CREATED,
+                )
+                raise OrderStateError(str(exc)) from exc
 
         # 3. Stage 2: VALIDATED
         logger.info(f"[OMS] Transitioning order {client_order_id} to VALIDATED")

@@ -7,13 +7,20 @@ import os
 import json
 import asyncio
 import logging
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from typing import Any
 import httpx
 
 from backend.config import get_settings
-from backend.security.masking import mask_string
+from backend.execution.broker_adapter import (
+    BrokerAdapterCapabilities,
+    BrokerAdapterPurpose,
+    BrokerBoundaryError,
+    BrokerEnvironment,
+    validate_broker_adapter_binding,
+)
 from backend.utils.exceptions import (
     APIConnectionError,
     KISRateLimitError,
@@ -22,6 +29,9 @@ from backend.utils.exceptions import (
 )
 
 logger = logging.getLogger(__name__)
+KST = ZoneInfo("Asia/Seoul")
+KIS_VIRTUAL_BASE_URL = "https://openapivts.koreainvestment.com:29443"
+KIS_REAL_BASE_URL = "https://openapi.koreainvestment.com:9443"
 
 
 class KISVirtualAdapter:
@@ -30,8 +40,8 @@ class KISVirtualAdapter:
     Handles virtual (mock) environment.
     """
 
-    def __init__(self) -> None:
-        self.settings = get_settings()
+    def __init__(self, settings: Any | None = None) -> None:
+        self.settings = settings or get_settings()
 
         # Enforce virtual-only gate for KISVirtualAdapter
         if self.settings.TRADING_MODE != "kis_virtual" or self.settings.KIS_ENV != "virtual":
@@ -45,7 +55,14 @@ class KISVirtualAdapter:
         os.makedirs("state", exist_ok=True)
         self.cache_file = os.path.join("state", ".kis_token_cache.json")
 
-        self.base_url = "https://openapivts.koreainvestment.com:29443"
+        self.base_url = KIS_VIRTUAL_BASE_URL
+        self.capabilities = BrokerAdapterCapabilities(
+            adapter_name="kis_virtual",
+            environment=BrokerEnvironment.VIRTUAL,
+            can_read_positions=True,
+            can_read_open_orders=True,
+            can_submit_orders=True,
+        )
 
     async def get_token(self) -> str:
         """
@@ -60,9 +77,8 @@ class KISVirtualAdapter:
                         cache = json.load(f)
                     expired_at = datetime.fromisoformat(cache["expired_at"])
                     # Buffer 1 hour to prevent using a near-expired token
-                    import datetime as dt
-                    now = datetime.now(ZoneInfo("Asia/Seoul"))
-                    if expired_at > now + dt.timedelta(hours=1):
+                    now = datetime.now(KST)
+                    if expired_at > now + timedelta(hours=1):
                         logger.debug("Using cached KIS access token.")
                         return cache["access_token"]
                 except Exception as e:
@@ -100,13 +116,8 @@ class KISVirtualAdapter:
 
             # Store in cache
             expires_in_seconds = data.get("expires_in", 86400)
-            now = datetime.now(ZoneInfo("Asia/Seoul"))
-            # Subtract 60 seconds buffer
-            expired_at = now + datetime.timedelta(seconds=expires_in_seconds - 60) if hasattr(datetime, "timedelta") else now + datetime.now(ZoneInfo("Asia/Seoul")).tzinfo.utcoffset(now) # standard delta addition
-            
-            # Simple timedelta fallback
-            import datetime as dt
-            expired_at = now + dt.timedelta(seconds=expires_in_seconds - 60)
+            now = datetime.now(KST)
+            expired_at = now + timedelta(seconds=max(expires_in_seconds - 60, 0))
 
             try:
                 tmp_file = self.cache_file + ".tmp"
@@ -167,9 +178,9 @@ class KISVirtualAdapter:
         # Determine TR_ID
         is_virtual = self.settings.TRADING_MODE == "kis_virtual"
         if decision == "BUY":
-            tr_id = "VTTC0801U" if is_virtual else "TTTC0801U"
+            tr_id = "VTTC0011U" if is_virtual else "TTTC0011U"
         elif decision == "SELL" or decision == "REDUCE" or decision == "EXIT":
-            tr_id = "VTTC0802U" if is_virtual else "TTTC0802U"
+            tr_id = "VTTC0012U" if is_virtual else "TTTC0012U"
         else:
             raise APIConnectionError(f"Unsupported decision: {decision}")
 
@@ -306,7 +317,7 @@ class KISVirtualAdapter:
             ctx_fk = data.get("ctx_area_fk100", "").strip()
             ctx_nk = data.get("ctx_area_nk100", "").strip()
 
-            if tr_cont_resp in ("D", "Y") and ctx_fk:
+            if tr_cont_resp in ("D", "Y", "M", "F") and ctx_fk:
                 tr_cont = "D"
             else:
                 break
@@ -319,10 +330,10 @@ class KISVirtualAdapter:
         Resolves KIS 'odno' (broker_order_id) to our 'client_order_id' using internal DB.
         """
         token = await self.get_token()
-        url = f"{self.base_url}/uapi/domestic-stock/v1/trading/inquire-nccs-order"
+        url = f"{self.base_url}/uapi/domestic-stock/v1/trading/inquire-daily-ccld"
 
         is_virtual = self.settings.TRADING_MODE == "kis_virtual"
-        tr_id = "VTTC8047R" if is_virtual else "TTTC8047R"
+        tr_id = "VTTC0081R" if is_virtual else "TTTC0081R"
 
         headers = {
             "content-type": "application/json",
@@ -340,13 +351,20 @@ class KISVirtualAdapter:
 
         # Fetch KIS active orders
         while True:
+            today = datetime.now(KST).strftime("%Y%m%d")
             params = {
                 "CANO": self.settings.KIS_ACCOUNT_NO,
                 "ACNT_PRDT_CD": self.settings.KIS_PRODUCT_CODE or "01",
+                "INQR_STRT_DT": today,
+                "INQR_END_DT": today,
+                "SLL_BUY_DVSN_CD": "00",
+                "PDNO": "",
+                "CCLD_DVSN": "02",
                 "INQR_DVSN": "00",
-                "OIER_FLG": "2",  # 2: Unexecuted (nccs)
-                "UNPR_DVSN": "01",
-                "PRCS_DVSN": "00",
+                "INQR_DVSN_3": "00",
+                "ORD_GNO_BRNO": "",
+                "ODNO": "",
+                "INQR_DVSN_1": "",
                 "CTX_AREA_FK100": ctx_fk,
                 "CTX_AREA_NK100": ctx_nk,
             }
@@ -365,7 +383,7 @@ class KISVirtualAdapter:
             if rt_cd != "0":
                 raise APIConnectionError(f"KIS open orders inquire rejected: [{rt_cd}] {data.get('msg1')}")
 
-            for ord_data in data.get("output", []):
+            for ord_data in data.get("output1", data.get("output", [])):
                 unexecuted_qty = int(ord_data.get("rmn_qty", 0))
                 if unexecuted_qty > 0:
                     open_orders.append({
@@ -379,7 +397,7 @@ class KISVirtualAdapter:
             ctx_fk = data.get("ctx_area_fk100", "").strip()
             ctx_nk = data.get("ctx_area_nk100", "").strip()
 
-            if tr_cont_resp in ("D", "Y") and ctx_fk:
+            if tr_cont_resp in ("D", "Y", "M", "F") and ctx_fk:
                 tr_cont = "D"
             else:
                 break
@@ -423,3 +441,108 @@ class KISVirtualAdapter:
                 })
 
         return normalized_orders
+
+
+class KISRealReadOnlyAdapter(KISVirtualAdapter):
+    """Real-account adapter restricted to balance and open-order reads."""
+
+    def __init__(self, settings: Any | None = None) -> None:
+        self.settings = settings or get_settings()
+        if (
+            self.settings.TRADING_MODE not in {"live_approval", "live_auto"}
+            or self.settings.KIS_ENV != "real"
+        ):
+            raise APIConnectionError(
+                "KISRealReadOnlyAdapter requires a live mode and KIS_ENV=real"
+            )
+        if not self.settings.KIS_REAL_READ_ONLY_ENABLED:
+            raise APIConnectionError("KIS real read-only access is not enabled")
+        if self.settings.KIS_REAL_ORDER_ENABLED:
+            raise APIConnectionError("KIS real order submission must remain disabled")
+
+        self._token_lock = asyncio.Lock()
+        os.makedirs("state", exist_ok=True)
+        self.cache_file = os.path.join("state", ".kis_real_readonly_token_cache.json")
+        self.base_url = KIS_REAL_BASE_URL
+        self.capabilities = BrokerAdapterCapabilities(
+            adapter_name="kis_real_read_only",
+            environment=BrokerEnvironment.REAL,
+            can_read_positions=True,
+            can_read_open_orders=True,
+            can_submit_orders=False,
+        )
+
+    async def get_hashkey(self, payload: dict[str, Any]) -> str:
+        raise BrokerBoundaryError("Hashkey requests are disabled for the real read-only adapter")
+
+    async def submit_order(
+        self,
+        symbol: str,
+        decision: str,
+        quantity: int,
+        price: float,
+        client_order_id: str,
+    ) -> dict[str, Any]:
+        raise BrokerBoundaryError("Real broker order submission remains disabled in P3-11")
+
+
+@dataclass(frozen=True)
+class KISReadOnlySmokeResult:
+    status: str
+    checked_at: datetime
+    environment: str
+    position_count: int
+    open_order_count: int
+
+
+async def run_kis_read_only_smoke(
+    adapter: KISRealReadOnlyAdapter,
+) -> KISReadOnlySmokeResult:
+    """Exercise only account read endpoints and return non-sensitive counts."""
+    validate_broker_adapter_binding(
+        adapter,
+        trading_mode=adapter.settings.TRADING_MODE,
+        purpose=BrokerAdapterPurpose.READ_ONLY_SMOKE,
+    )
+    try:
+        positions = await adapter.get_positions()
+        open_orders = await adapter.get_open_orders()
+    except Exception as exc:
+        raise APIConnectionError("KIS real read-only smoke check failed") from exc
+    return KISReadOnlySmokeResult(
+        status="PASS",
+        checked_at=datetime.now(KST),
+        environment=BrokerEnvironment.REAL,
+        position_count=len(positions),
+        open_order_count=len(open_orders),
+    )
+
+
+def create_kis_adapter(
+    *,
+    purpose: BrokerAdapterPurpose,
+    settings: Any | None = None,
+) -> KISVirtualAdapter | KISRealReadOnlyAdapter:
+    """Create only an adapter allowed for the requested runtime purpose."""
+    settings = settings or get_settings()
+    if settings.TRADING_MODE == "kis_virtual":
+        adapter: KISVirtualAdapter | KISRealReadOnlyAdapter = KISVirtualAdapter(
+            settings=settings
+        )
+    elif settings.TRADING_MODE in {"live_approval", "live_auto"}:
+        if purpose == BrokerAdapterPurpose.ORDER_SUBMISSION:
+            raise BrokerBoundaryError(
+                "Real broker order submission remains disabled in P3-11"
+            )
+        adapter = KISRealReadOnlyAdapter(settings=settings)
+    else:
+        raise BrokerBoundaryError(
+            "Network broker adapters are unavailable in offline trading modes"
+        )
+
+    validate_broker_adapter_binding(
+        adapter,
+        trading_mode=settings.TRADING_MODE,
+        purpose=purpose,
+    )
+    return adapter

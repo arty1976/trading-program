@@ -5,6 +5,16 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P3-11 Live Broker Boundary Handoff (2026-06-20)
+
+- 현재 목표: 실전 주문을 활성화하지 않고 KIS real 계정의 조회 capability를 reconciliation/read-only smoke 용도로만 분리하며, OMS의 real 주문 결합을 구조적으로 차단한다. GitHub 작업 이슈는 `arty1976/trading-program#10`이다.
+- 변경 파일: `.env.example`, `README.md`, `backend/config.py`, `backend/execution/__init__.py`, `backend/execution/broker_adapter.py`, `backend/execution/kis_adapter.py`, `backend/execution/oms.py`, `backend/main.py`, `backend/tests/test_p3_live_broker_boundary.py`, `backend/tests/test_p3_oms_lifecycle.py`, `conftest.py`, `docs/kis_real_adapter_boundary_v1.md`, `project.md`.
+- 검증 결과: P3-11 전용 `14 passed`; config/main/KIS/OMS/reconciler/live gate 영향 범위 `145 passed`; 전체 pytest `628 passed, 3 skipped`; `compileall`, `git diff --check`, fresh SQLite revision `006` upgrade와 `backend/main.py --selfcheck` PASS.
+- 주요 구현: broker environment/purpose/capability 계약; `KISRealReadOnlyAdapter`; real 주문·hashkey 네트워크 전 차단; reconciliation/read-only smoke 전용 factory; runtime reconciler-only wiring; 비민감 smoke count 결과; `KIS_REAL_READ_ONLY_ENABLED=false`, `KIS_REAL_ORDER_ENABLED=false` 기본값과 real order 설정 거부; OMS capability misbinding 차단.
+- 공식 추적성: `koreainvestment/open-trading-api` `main` 커밋 `33e0e1e65cd1c8c8b639531483ec0b327087bab1`을 2026-06-20 GitHub API로 확인했다. balance `TTTC/VTTC8434R`, same-day orders `TTTC/VTTC0081R`, cash order `TTTC/VTTC0011U·0012U`와 공식 경로를 문서화하고 virtual adapter 계약도 정렬했다.
+- 다음 단계: P3-12 Production Runbook / Kill Switch Drill에서 실제 read-only smoke 실행 절차, 알림, 백업·복구, checkpoint 모니터링, 장애 훈련과 운영 승인 체크리스트를 확정한다.
+- 남은 위험: 실제 KIS 계정 및 API에는 이번 작업에서 접속하지 않았으므로 운영 read-only smoke는 미실행이다. 실전 배포 직전 공식 API 포털에서 endpoint/TR ID/필드/호출 제한을 다시 확인해야 한다. real 주문 capability는 존재하지 않고 `LIVE_AUTO_ENABLED=false`도 유지된다.
+
 ## P3-10 Reconciler Health Persistence Handoff (2026-06-19)
 
 - 현재 목표: 실제 브로커 reconciliation 결과를 DB에 영속 증거로 남기고, P3-09 Live Auto Release Gate가 최신 authoritative checkpoint의 clean 여부와 freshness를 검증하도록 연결한다. GitHub 작업 이슈는 `arty1976/trading-program#8`이다.

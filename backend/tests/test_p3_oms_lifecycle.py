@@ -413,4 +413,7 @@ async def test_pipeline_oms_integration(db_session_ctx):
         assert res.status == "PASS"
         assert res.order_record is not None
         assert res.order_record.status == OrderStatus.SUBMITTED
-        assert res.order_record.client_order_id.startswith("20260619_MOMENTUM_005930_B_")
+        today_kst = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y%m%d")
+        assert res.order_record.client_order_id.startswith(
+            f"{today_kst}_MOMENTUM_005930_B_"
+        )

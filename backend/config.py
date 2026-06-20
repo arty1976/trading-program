@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     KIS_ACCOUNT_PASSWORD: str | None = None
     KIS_PRODUCT_CODE: str = Field(default="01")
     KIS_HASHKEY_REQUIRED: bool = Field(default=True)
+    KIS_REAL_READ_ONLY_ENABLED: bool = False
+    KIS_REAL_ORDER_ENABLED: bool = False
     
     # Database
     DATABASE_URL: str = 'sqlite+aiosqlite:///./db/trading.db'
@@ -309,6 +311,13 @@ class Settings(BaseSettings):
             missing = [k for k in required_keys if not getattr(self, k)]
             if missing:
                 raise ValueError(f"{', '.join(missing)} is required")
+
+        if self.KIS_REAL_ORDER_ENABLED:
+            raise ValueError("KIS real order submission is unavailable in P3-11")
+        if self.KIS_REAL_READ_ONLY_ENABLED and self.TRADING_MODE not in live_modes:
+            raise ValueError(
+                "KIS_REAL_READ_ONLY_ENABLED requires a live mode with KIS_ENV=real"
+            )
 
         # P2 Weights Validation
         w_val = Decimal(str(self.FACTOR_WEIGHT_VALUE))

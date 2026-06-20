@@ -1,13 +1,43 @@
-"""
-Broker Adapter Interface definitions.
-Defines the protocol to interact with external brokers (e.g., KIS Virtual/Real).
-"""
+"""Broker adapter capability contracts and binding validation."""
 
+from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any, Protocol
+
+
+class BrokerEnvironment(StrEnum):
+    VIRTUAL = "virtual"
+    REAL = "real"
+
+
+class BrokerAdapterPurpose(StrEnum):
+    RECONCILIATION = "reconciliation"
+    READ_ONLY_SMOKE = "read_only_smoke"
+    ORDER_SUBMISSION = "order_submission"
+
+
+class BrokerBoundaryError(RuntimeError):
+    """Raised when an adapter is bound outside its declared safety capability."""
+
+
+@dataclass(frozen=True)
+class BrokerAdapterCapabilities:
+    adapter_name: str
+    environment: BrokerEnvironment
+    can_read_positions: bool
+    can_read_open_orders: bool
+    can_submit_orders: bool
+
+    @property
+    def is_read_only(self) -> bool:
+        return not self.can_submit_orders
+
 
 class BrokerAdapterInterface(Protocol):
     """Interface for broker adapters managing orders, positions, and accounts."""
-    
+
+    capabilities: BrokerAdapterCapabilities
+
     async def get_positions(self) -> list[dict[str, Any]]:
         """
         Fetches the current account positions from the broker.
@@ -46,3 +76,51 @@ class BrokerAdapterInterface(Protocol):
             dict[str, Any]: The raw or normalized broker response containing broker_order_id.
         """
         ...
+
+
+def validate_broker_adapter_binding(
+    adapter: BrokerAdapterInterface | None,
+    *,
+    trading_mode: str,
+    purpose: BrokerAdapterPurpose,
+) -> BrokerAdapterCapabilities:
+    """Validate environment and capability before exposing a broker adapter."""
+    if adapter is None:
+        raise BrokerBoundaryError("Broker adapter is required")
+    capabilities = getattr(adapter, "capabilities", None)
+    if not isinstance(capabilities, BrokerAdapterCapabilities):
+        raise BrokerBoundaryError("Broker adapter capabilities are missing or invalid")
+
+    if trading_mode == "kis_virtual":
+        expected_environment = BrokerEnvironment.VIRTUAL
+    elif trading_mode in {"live_approval", "live_auto"}:
+        expected_environment = BrokerEnvironment.REAL
+    else:
+        raise BrokerBoundaryError(
+            f"Trading mode {trading_mode} cannot bind a network broker adapter"
+        )
+
+    if capabilities.environment != expected_environment:
+        raise BrokerBoundaryError("Broker adapter environment does not match trading mode")
+
+    if purpose in {
+        BrokerAdapterPurpose.RECONCILIATION,
+        BrokerAdapterPurpose.READ_ONLY_SMOKE,
+    }:
+        if not (
+            capabilities.can_read_positions
+            and capabilities.can_read_open_orders
+        ):
+            raise BrokerBoundaryError("Broker adapter lacks required read capabilities")
+        return capabilities
+
+    if purpose == BrokerAdapterPurpose.ORDER_SUBMISSION:
+        if expected_environment == BrokerEnvironment.REAL:
+            raise BrokerBoundaryError(
+                "Real broker order submission remains disabled in P3-11"
+            )
+        if not capabilities.can_submit_orders:
+            raise BrokerBoundaryError("Broker adapter does not allow order submission")
+        return capabilities
+
+    raise BrokerBoundaryError("Unknown broker adapter purpose")
