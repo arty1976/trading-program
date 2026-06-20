@@ -137,7 +137,7 @@ async def async_main(args: argparse.Namespace) -> int:
         )
         return 0
     except Exception as exc:
-        logger.exception("Operator approval CLI failed.")
+        logger.error("Operator approval CLI failed: %s", mask_string(exc))
         return _emit_error(
             f"Runtime/DB Error: {mask_string(exc)}",
             json_output=args.json,

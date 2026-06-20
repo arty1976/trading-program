@@ -1,4 +1,15 @@
-from sqlalchemy import Boolean, CheckConstraint, DateTime, Index, Integer, JSON, String
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Index,
+    Integer,
+    JSON,
+    String,
+    Text,
+    UniqueConstraint,
+    event,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -61,3 +72,56 @@ class ReconciliationCheckpoint(Base):
     mismatched_order_count: Mapped[int] = mapped_column(Integer, nullable=False)
     reason_code: Mapped[str | None] = mapped_column(String(50), nullable=True)
     details: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
+class SafetyLatch(Base):
+    __tablename__ = "safety_latches"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('NORMAL', 'TRIPPED')",
+            name="safety_latches_state_valid",
+        ),
+        CheckConstraint(
+            "latch_type IN ('kill_switch', 'emergency_stop')",
+            name="safety_latches_type_valid",
+        ),
+        UniqueConstraint("latch_type", name="uq_safety_latches_latch_type"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    latch_type: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
+    state: Mapped[str] = mapped_column(String(20), nullable=False, default="NORMAL")
+    tripped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    tripped_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reset_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reset_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    reset_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now_kst, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now_kst, onupdate=_now_kst, nullable=False)
+
+
+@event.listens_for(SafetyLatch.__table__, "after_create")
+def _seed_safety_latches(target, connection, **_kwargs) -> None:
+    """Keep metadata-created test/dev schemas aligned with migration 007."""
+    now = _now_kst()
+    connection.execute(
+        target.insert(),
+        [
+            {
+                "latch_type": "kill_switch",
+                "state": "NORMAL",
+                "version": 1,
+                "created_at": now,
+                "updated_at": now,
+            },
+            {
+                "latch_type": "emergency_stop",
+                "state": "NORMAL",
+                "version": 1,
+                "created_at": now,
+                "updated_at": now,
+            },
+        ],
+    )

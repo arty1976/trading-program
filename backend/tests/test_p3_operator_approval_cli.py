@@ -3,6 +3,7 @@ import asyncio
 import subprocess
 import sys
 import json
+from unittest.mock import AsyncMock, patch
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from sqlalchemy import select
@@ -343,3 +344,21 @@ async def test_cli_rejects_oversized_operator_name(capsys):
     )
     assert exit_code == 2
     assert "at most 50 characters" in capsys.readouterr().err
+
+
+@pytest.mark.asyncio
+async def test_cli_masks_runtime_error_in_output_and_internal_log(capsys):
+    secret = "operator-db-secret"
+    with patch(
+        "backend.manage_approvals.cleanup_expired_requests",
+        new=AsyncMock(side_effect=RuntimeError(f"password={secret}")),
+    ), patch("backend.manage_approvals.logger.error") as log_error:
+        exit_code = await invoke_cli(["--list-pending"])
+
+    assert exit_code == 1
+    captured = capsys.readouterr()
+    assert secret not in captured.out + captured.err
+    assert "********" in captured.err
+    logged_arguments = " ".join(str(value) for value in log_error.call_args.args)
+    assert secret not in logged_arguments
+    assert "********" in logged_arguments

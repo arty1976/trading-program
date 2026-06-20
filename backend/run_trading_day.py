@@ -88,11 +88,11 @@ async def evaluate_order_proposal(
             "gate": "ai_decision",
         }
 
-    guard_registry.kill_switch.evaluate_circuit_breaker(
+    await guard_registry.kill_switch.evaluate_circuit_breaker_durable(
         daily_pnl_pct=metrics["daily_pnl_pct"],
         max_drawdown=metrics["max_drawdown"],
     )
-    guard_registry.kill_switch.check()
+    await guard_registry.kill_switch.check_durable()
 
     guard_registry.risk_guard.validate_pre_trade(
         symbol=decision.symbol,
@@ -200,7 +200,7 @@ async def run_trading_day(
     trade_id_var.set(f"day-{target_date:%Y%m%d}")
     logger.info(f"=== Trading Day Orchestrator Started for {target_date:%Y-%m-%d} ===")
 
-    guard_registry.kill_switch.check()
+    await guard_registry.kill_switch.check_durable()
     await pre_market_phase(target_date)
     planned = await market_hours_phase(
         target_date,
@@ -238,11 +238,13 @@ def parse_args() -> argparse.Namespace:
 
 
 async def _cli_main() -> None:
-    from backend.main import _init_guards, guard_registry
+    from backend.main import _init_guards, guard_registry, init_db
 
     args = parse_args()
     settings = get_settings_for_mode(args.mode)
+    await init_db()
     await _init_guards(settings)
+
     target_date = (
         datetime.strptime(args.date, "%Y-%m-%d").replace(tzinfo=KST)
         if args.date

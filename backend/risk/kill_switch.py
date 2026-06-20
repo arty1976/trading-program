@@ -20,8 +20,9 @@ class KillSwitchError(TradingSystemError):
 
 
 class KillSwitch:
-    def __init__(self, settings: Settings | None = None):
+    def __init__(self, settings: Settings | None = None, durable_latch_service=None):
         self.settings = settings or get_settings()
+        self._durable_latch_service = durable_latch_service
         self.is_tripped: bool = False
         self.trip_reason: str | None = None
         self.tripped_at: datetime | None = None
@@ -68,6 +69,45 @@ class KillSwitch:
             return
         if self.is_tripped:
             raise KillSwitchError(f"Kill switch is tripped: {self.trip_reason}")
+
+    def _durable_service(self):
+        if self._durable_latch_service is None:
+            from backend.risk.safety_latch import DurableSafetyLatchService
+
+            self._durable_latch_service = DurableSafetyLatchService()
+        return self._durable_latch_service
+
+    async def trip_durable(self, reason: str, *, actor: str = "runtime") -> None:
+        """Trip both the process-local circuit breaker and its durable counterpart."""
+        from backend.risk.safety_latch import SafetyLatchType
+
+        self.trip(reason)
+        await self._durable_service().trip(
+            SafetyLatchType.KILL_SWITCH,
+            actor=actor,
+            reason=reason,
+        )
+
+    async def check_durable(self) -> None:
+        """Fail closed unless local and persisted safety state are both clear."""
+        self.check()
+        await self._durable_service().assert_clear()
+
+    async def evaluate_circuit_breaker_durable(
+        self,
+        daily_pnl_pct: float,
+        max_drawdown: float,
+    ) -> None:
+        if daily_pnl_pct <= self.settings.DAILY_LOSS_LIMIT:
+            await self.trip_durable(
+                f"Daily loss limit breached: {daily_pnl_pct:.4f} <= "
+                f"{self.settings.DAILY_LOSS_LIMIT:.4f}"
+            )
+        elif max_drawdown <= self.settings.MAX_PORTFOLIO_DRAWDOWN:
+            await self.trip_durable(
+                f"Max portfolio drawdown breached: {max_drawdown:.4f} <= "
+                f"{self.settings.MAX_PORTFOLIO_DRAWDOWN:.4f}"
+            )
 
     def evaluate_circuit_breaker(self, daily_pnl_pct: float, max_drawdown: float) -> None:
         """

@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P4A Durable Runtime Safety Latch Handoff (2026-06-20)
+
+- 현재 목표: P3-12의 process-local stop 상태를 보완하는 DB 영속 `kill_switch`/`emergency_stop` 래치를 구현하고, 상태 조회 실패까지 주문 차단으로 처리한다.
+- 변경 파일: `.env.example`, `backend/config.py`, `backend/db/models/system.py`, `backend/risk/safety_latch.py`, `backend/risk/kill_switch.py`, `backend/manage_safety_latches.py`, `backend/main.py`, `backend/run_trading_day.py`, `backend/trading/live_auto_gate.py`, `backend/trading/pipeline.py`, `backend/execution/oms.py`, `backend/tests/test_p4a_durable_safety_latch.py`, `db/versions/007_safety_latches.py`.
+- 검증 결과: 영향 범위 `80 passed`와 설정 경계조건 `22 passed`; P3-08B 마스킹 회귀 추가 후 전체 pytest `647 passed, 3 skipped`; `compileall`과 `git diff --check` PASS. fresh SQLite에서 revision `007_safety_latches`, Alembic drift 없음, 두 초기 행 `NORMAL`, `backend/main.py --selfcheck`와 관리 CLI status/reset PASS.
+- 주요 구현: revision 007이 두 래치 행을 seed하며 누락/비정상 상태/DB 오류는 모두 fail-closed 처리한다. trip/reset과 `AuditLog`는 같은 DB transaction에서 처리한다. reset은 `SAFETY_CONTROL_TOKEN_SHA256`와 일회성 `SAFETY_CONTROL_TOKEN` 검증으로 만든 인증 컨텍스트, operator, reason이 모두 있어야 한다. pipeline과 OMS는 durable check 실패 시 OMS 생성/브로커 호출 전에 차단한다.
+- 다음 단계: P4B alert delivery는 별도 작업으로 진행하되 `LIVE_AUTO_ENABLED=false`, `KIS_REAL_ORDER_ENABLED=false`를 유지한다.
+- 남은 위험: DB 단일 장애 시 의도적으로 거래가 전부 차단된다. 운영 배포 전 control token의 외부 secret 주입/회전, CLI OS 접근 통제, PostgreSQL 다중 인스턴스 동시 trip/reset 검증이 필요하다.
+
 ## P3-12 Production Safety Drill Handoff (2026-06-20)
 
 - 현재 목표: 실전 기능을 열지 않고 kill switch, emergency stop, 운영자 승인/거절, reconciler mismatch, release manifest 누락, real-order boundary의 정지 계약을 반복 실행 가능한 offline drill과 운영 runbook으로 검증한다. GitHub 작업 이슈는 `arty1976/trading-program#12`이다.
@@ -46,8 +55,8 @@
 
 - 현재 목표: `operator_approvals`의 PENDING 요청을 운영자가 CLI로 조회·승인·거절하고, 승인 polling·최대 대기·기본 TTL을 환경 설정으로 제어한다.
 - 변경 파일: `.env.example`, `backend/config.py`, `backend/trading/approval_gate.py`, `backend/manage_approvals.py`, `backend/tests/test_p3_operator_approval_cli.py`, `backend/tests/test_p3_oms_lifecycle.py`.
-- 검증 결과: CLI 전용 테스트 `13 passed`; P3 승인·설정·파이프라인 영향 범위 `55 passed`; 전체 pytest `578 passed, 3 skipped`; `compileall` PASS; direct CLI `--help`, 빈 PENDING 목록 text/JSON 출력, revision `005_operator_approvals` SQLite selfcheck PASS.
-- 주요 구현: `--list-pending`, `--approve`, `--reject`, `--operator`, `--reason`, `--json` CLI; Windows direct script import/event-loop 호환; polling interval·max wait·default TTL 설정 범위 검증; 만료 PENDING 일괄 정리; 승인/거절 조건부 DB UPDATE로 동시 결정 단일 승자 보장; operator/reason 길이 제한과 오류 마스킹.
+- 검증 결과: 최초 구현 시 CLI 전용 `13 passed`, 영향 범위 `55 passed`. 2026-06-20 재검증에서 CLI·승인·설정 범위 `42 passed`, 전체 `647 passed, 3 skipped`, `compileall`, `git diff --check`, direct CLI `--help` PASS.
+- 주요 구현: `--list-pending`, `--approve`, `--reject`, `--operator`, `--reason`, `--json` CLI; Windows direct script import/event-loop 호환; polling interval·max wait·default TTL 설정 범위 검증; 만료 PENDING 일괄 정리; 승인/거절 조건부 DB UPDATE로 동시 결정 단일 승자 보장; operator/reason 길이 제한. 2026-06-20에 runtime/DB 예외 traceback의 원문 비밀값 누출을 제거하고 출력과 내부 로그 양쪽의 마스킹 회귀 테스트를 추가했다.
 - 다음 단계: 운영 대시보드 또는 인증된 HTTP API가 필요하면 동일한 atomic helper를 재사용하고, 별도 인증·권한·CSRF·감사 정책을 먼저 확정한다.
 - 남은 위험: CLI 접근 권한은 현재 OS/DB 접근 통제에 의존한다. 실제 `.env`는 저장소에서 수정하지 않았으며 배포 환경에 세 설정값을 별도 주입해야 한다. GitHub Actions status check는 아직 구성되어 있지 않다.
 

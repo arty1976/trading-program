@@ -12,6 +12,8 @@ from zoneinfo import ZoneInfo
 from typing import Any
 
 from backend.logging_utils import get_logger
+from backend.logging.audit_events import AuditEvent, log_audit_event, save_audit_event_to_db
+from backend.security.masking import mask_string
 from backend.trading.pipeline_context import TradingPipelineContext
 from backend.orders.order_intent import OrderIntent
 from backend.execution.order_state_machine import (
@@ -103,9 +105,42 @@ class OrderManagementSystem:
         self,
         state_machine: OrderStateMachine | None = None,
         broker_adapter: Any | None = None,
+        safety_latch_service: Any | None = None,
     ) -> None:
         self.state_machine = state_machine or OrderStateMachine()
         self.broker_adapter = broker_adapter
+        if safety_latch_service is None:
+            from backend.risk.safety_latch import DurableSafetyLatchService
+
+            safety_latch_service = DurableSafetyLatchService()
+        self.safety_latch_service = safety_latch_service
+
+    async def _log_safety_latch_audit(
+        self,
+        context: TradingPipelineContext,
+        symbol: str,
+        reason: str,
+    ) -> None:
+        """Persist an audit event when the safety latch blocks an order."""
+        try:
+            event = AuditEvent(
+                event_type="OMS_SAFETY_LATCH_BLOCKED",
+                status="BLOCKED",
+                symbol=symbol,
+                trading_mode=context.trading_mode,
+                blocked_stage="OMS_SAFETY_LATCH",
+                reason=reason,
+                warnings=[],
+                run_id=context.run_id,
+                strategy_id=context.strategy_id,
+            )
+            log_audit_event(event)
+            await save_audit_event_to_db(event)
+        except Exception as audit_exc:
+            logger.error(
+                "[OMS] Failed to write audit log for safety latch block: %s",
+                mask_string(audit_exc),
+            )
 
     async def submit_order_intent(
         self,
@@ -142,6 +177,15 @@ class OrderManagementSystem:
             
             intent_id = getattr(order_intent_or_dict, "order_intent_id", None)
             client_order_id = order_intent_or_dict.client_order_id
+
+        # Defense in depth: no order record or broker call may precede this check.
+        try:
+            await self.safety_latch_service.assert_clear()
+        except Exception as exc:
+            reason = "Durable safety-latch state is tripped or unavailable"
+            logger.error("[OMS] %s", reason)
+            await self._log_safety_latch_audit(context, symbol or "UNKNOWN", reason)
+            raise OrderStateError(reason) from exc
 
         # 1. Deterministic ID generation
         if not intent_id:

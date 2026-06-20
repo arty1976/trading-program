@@ -395,15 +395,12 @@ async def has_pending_or_expired_operator_approvals(
 
 async def get_runtime_stop_state(
     context: TradingPipelineContext,
-) -> tuple[bool | None, bool | None]:
-    state = {**context.market_snapshot, **context.account_snapshot}
-    kill_switch = state.get("kill_switch_triggered")
-    emergency_stop = state.get("emergency_stop_triggered")
-    if not isinstance(kill_switch, bool):
-        kill_switch = None
-    if not isinstance(emergency_stop, bool):
-        emergency_stop = None
-    return kill_switch, emergency_stop
+) -> tuple[bool, bool]:
+    """Read authoritative stop state from the durable latch table."""
+    del context
+    from backend.risk.safety_latch import get_runtime_stop_state as read_persisted_state
+
+    return await read_persisted_state()
 
 
 async def get_daily_order_usage(

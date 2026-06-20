@@ -6,7 +6,7 @@ and provides typed access to all configuration values.
 
 from typing import Literal
 from decimal import Decimal
-from pydantic import AliasChoices, Field, model_validator
+from pydantic import AliasChoices, Field, field_validator, model_validator
 
 try:
     from pydantic_settings import BaseSettings
@@ -124,6 +124,10 @@ class Settings(BaseSettings):
     # Safety & Emergency Stop Settings
     KILL_SWITCH_ENABLED: bool = True
     EMERGENCY_STOP_ENABLED: bool = True
+    SAFETY_CONTROL_TOKEN_SHA256: str | None = Field(
+        default=None,
+        pattern=r"^[0-9a-fA-F]{64}$",
+    )
     LIVE_AUTO_ENABLED: bool = False
     LIVE_AUTO_RELEASE_MANIFEST_PATH: str = "state/live_auto_release_manifest.json"
     LIVE_AUTO_REQUIRE_RELEASE_MANIFEST: bool = True
@@ -221,6 +225,13 @@ class Settings(BaseSettings):
         "case_sensitive": True,
         "populate_by_name": True,
     }
+
+    @field_validator("SAFETY_CONTROL_TOKEN_SHA256", mode="before")
+    @classmethod
+    def normalize_empty_safety_control_hash(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
     @property
     def config_hash(self) -> str:

@@ -8,6 +8,17 @@ from .live_gate import (
 )
 from .risk_policy import RiskPolicy
 from .risk_result import RiskGuardError, RiskGuardInput, RiskGuardResult
+from .safety_latch import (
+    AuthenticatedSafetyControl,
+    DurableSafetyLatchService,
+    SafetyLatchAuthenticationError,
+    SafetyLatchError,
+    SafetyLatchState,
+    SafetyLatchTrippedError,
+    SafetyLatchType,
+    SafetyLatchUnavailableError,
+    authenticate_safety_control,
+)
 
 __all__ = [
     "RiskGuard",
@@ -22,4 +33,13 @@ __all__ = [
     "ApprovalTimeoutError",
     "ApprovalRejectedError",
     "LiveAutoDisabledError",
+    "AuthenticatedSafetyControl",
+    "DurableSafetyLatchService",
+    "SafetyLatchAuthenticationError",
+    "SafetyLatchError",
+    "SafetyLatchState",
+    "SafetyLatchTrippedError",
+    "SafetyLatchType",
+    "SafetyLatchUnavailableError",
+    "authenticate_safety_control",
 ]

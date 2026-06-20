@@ -112,6 +112,13 @@ async def _init_guards(settings: Any | None = None) -> None:
             logger.critical(f"Failed to initialize required guard {guard_name}: {e}")
             raise RuntimeError(f"Required guard initialization failed: {guard_name}") from e
 
+
+async def _assert_durable_safety_latches_clear() -> None:
+    from backend.risk.safety_latch import DurableSafetyLatchService
+
+    await DurableSafetyLatchService().assert_clear()
+
+
 async def async_main() -> None:
     args = parse_args()
     
@@ -127,6 +134,7 @@ async def async_main() -> None:
         raise
 
     await init_db()
+    await _assert_durable_safety_latches_clear()
     await _init_guards(settings)
     
     if args.selfcheck:

@@ -19,7 +19,7 @@ from .market import (
 )
 from .portfolio import Position, PortfolioSnapshot
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
-from .system import ReconciliationCheckpoint, SystemHealth
+from .system import ReconciliationCheckpoint, SystemHealth, SafetyLatch
 
 __all__ = [
     "ActiveFactorSnapshot", "CollectionManifest", "CorporateAction",
@@ -30,5 +30,5 @@ __all__ = [
     "StockFuturesDaily", "StockStatusEvent",
     "Position", "PortfolioSnapshot",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
-    "OperatorApproval", "ReconciliationCheckpoint", "SystemHealth"
+    "OperatorApproval", "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"
 ]
