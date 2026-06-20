@@ -60,6 +60,27 @@ async def _init_guards(settings: Any | None = None) -> None:
     logger.info("Initializing P1 Safety Guards...")
     
     settings = settings or get_settings()
+    broker_adapter = None
+    if settings.TRADING_MODE in {"kis_virtual", "live_approval", "live_auto"}:
+        from backend.execution.broker_adapter import BrokerAdapterPurpose
+        from backend.execution.kis_adapter import create_kis_adapter
+
+        try:
+            broker_adapter = create_kis_adapter(
+                purpose=BrokerAdapterPurpose.RECONCILIATION,
+                settings=settings,
+            )
+        except Exception as exc:
+            log_safety_violation(
+                violation_type="BROKER_ADAPTER_INIT_FAILURE",
+                severity="CRITICAL",
+                details={
+                    "trading_mode": settings.TRADING_MODE,
+                    "purpose": BrokerAdapterPurpose.RECONCILIATION,
+                },
+            )
+            raise RuntimeError("Required broker read adapter initialization failed") from exc
+
     required_guards = (
         ("RiskGuard", "backend.risk.guard", "RiskGuard", "risk_guard", {"settings": settings}),
         ("AIDecisionValidator", "backend.ai.validator", "AIDecisionValidator", "ai_validator", {}),
@@ -67,7 +88,13 @@ async def _init_guards(settings: Any | None = None) -> None:
         ("OperatorApprovalGate", "backend.risk.live_gate", "OperatorApprovalGate", "live_gate", {"settings": settings}),
         ("DataQualityGuard", "backend.data.quality_guard", "DataQualityGuard", "data_quality_guard", {}),
         ("OrderStateMachine", "backend.execution.order_state_machine", "OrderStateMachine", "order_state_machine", {}),
-        ("ExecutionReconciler", "backend.execution.reconciler", "ExecutionReconciler", "reconciler", {}),
+        (
+            "ExecutionReconciler",
+            "backend.execution.reconciler",
+            "ExecutionReconciler",
+            "reconciler",
+            {"broker_adapter": broker_adapter},
+        ),
     )
 
     for guard_name, module_name, class_name, registry_name, kwargs in required_guards:
