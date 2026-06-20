@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P3-12 Production Safety Drill Handoff (2026-06-20)
+
+- 현재 목표: 실전 기능을 열지 않고 kill switch, emergency stop, 운영자 승인/거절, reconciler mismatch, release manifest 누락, real-order boundary의 정지 계약을 반복 실행 가능한 offline drill과 운영 runbook으로 검증한다. GitHub 작업 이슈는 `arty1976/trading-program#12`이다.
+- 변경 파일: `README.md`, `backend/operations/__init__.py`, `backend/operations/safety_drill.py`, `backend/risk/kill_switch.py`, `backend/run_kis_readonly_smoke.py`, `backend/run_safety_drill.py`, `backend/tests/test_kill_switch.py`, `backend/tests/test_p3_safety_drill.py`, `docs/production_safety_runbook_v1.md`, `project.md`.
+- 검증 결과: P3-12/kill switch 전용 `20 passed`; safety gate·approval·reconciler·run-trading 영향 범위 `88 passed`; 전체 pytest `641 passed, 3 skipped`; offline CLI `7 scenarios PASS`, `release_authorized=false`, network/order calls `0`; read-only smoke 무확인 실행 exit `2`; `compileall`, `git diff --check`, fresh SQLite revision `006` upgrade와 `backend/main.py --selfcheck` PASS.
+- 주요 구현: 외부 I/O가 없는 `ProductionSafetyDrill`; 순수 JSON/텍스트 CLI; 항상 false인 release authorization; real read-only smoke 명시적 확인 CLI와 unsafe flag 거부; kill-switch reset의 operator/reason 필수화와 감사 이벤트; stop 사유 마스킹; 증거 수집·승인 리허설·mismatch·manifest·halt·rollback 절차 문서화.
+- 다음 단계: durable runtime safety latch, 인증된 emergency control, alert delivery, backup/restore evidence, service supervisor drill을 별도 승인 과제로 구현한 뒤 runbook의 production blocker를 해소한다.
+- 남은 위험: kill switch와 emergency-stop state는 아직 process-local이므로 재시작 시 latch가 유지되지 않는다. 실제 KIS real read-only smoke, 알림 전달, 백업 복구, 서비스 재시작 훈련은 수행하지 않았다. real 주문 capability는 없고 `LIVE_AUTO_ENABLED=false`, `KIS_REAL_ORDER_ENABLED=false`가 유지된다.
+
 ## P3-11 Live Broker Boundary Handoff (2026-06-20)
 
 - 현재 목표: 실전 주문을 활성화하지 않고 KIS real 계정의 조회 capability를 reconciliation/read-only smoke 용도로만 분리하며, OMS의 real 주문 결합을 구조적으로 차단한다. GitHub 작업 이슈는 `arty1976/trading-program#10`이다.

@@ -8,6 +8,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 from backend.config import get_settings, Settings
 from backend.logging_utils import get_logger, log_safety_violation
+from backend.security.masking import mask_string
 from backend.utils.exceptions import TradingSystemError
 
 logger = get_logger(__name__)
@@ -26,23 +27,41 @@ class KillSwitch:
         self.tripped_at: datetime | None = None
 
     def trip(self, reason: str) -> None:
+        reason = mask_string(reason)
         if not self.is_tripped:
             self.is_tripped = True
             self.trip_reason = reason
             self.tripped_at = datetime.now(ZoneInfo("Asia/Seoul"))
-            logger.critical(f"🚨 KILL SWITCH TRIPPED: {reason} 🚨")
+            logger.critical(f"KILL SWITCH TRIPPED: {reason}")
             log_safety_violation(
                 violation_type="KILL_SWITCH_TRIPPED",
                 severity="CRITICAL",
                 details={"reason": reason}
             )
 
-    def reset(self) -> None:
+    def reset(self, *, operator_name: str, reason: str) -> None:
+        operator_name = operator_name.strip()
+        reason = reason.strip()
+        if not operator_name or len(operator_name) > 50:
+            raise ValueError("operator_name is required and must be at most 50 characters")
+        if not reason or len(reason) > 255:
+            raise ValueError("reason is required and must be at most 255 characters")
+        reason = mask_string(reason)
         if self.is_tripped:
+            previous_reason = self.trip_reason
             self.is_tripped = False
             self.trip_reason = None
             self.tripped_at = None
-            logger.info("Kill switch has been reset.")
+            logger.warning("Kill switch reset by authorized operator.")
+            log_safety_violation(
+                violation_type="KILL_SWITCH_RESET",
+                severity="WARNING",
+                details={
+                    "operator_name": operator_name,
+                    "reason": reason,
+                    "previous_trip_reason": previous_reason,
+                },
+            )
 
     def check(self) -> None:
         if not self.settings.KILL_SWITCH_ENABLED:
