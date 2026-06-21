@@ -142,6 +142,35 @@ class OrderManagementSystem:
                 mask_string(audit_exc),
             )
 
+    @staticmethod
+    async def _enqueue_order_alert(
+        context: TradingPipelineContext,
+        *,
+        event_type: str,
+        severity: str,
+        title: str,
+        message: str,
+        symbol: str,
+        entity_id: str | None,
+    ) -> None:
+        from backend.alerts.facade import enqueue_operational_alert
+
+        await enqueue_operational_alert(
+            event_type=event_type,
+            severity=severity,
+            title=title,
+            message=message,
+            symbol=symbol,
+            trading_mode=str(context.trading_mode),
+            run_id=context.run_id,
+            strategy_id=context.strategy_id,
+            entity_type="order",
+            entity_id=entity_id,
+            dedupe_key=f"{event_type}:{entity_id or symbol}",
+            details={},
+            require_persistence_in_live=True,
+        )
+
     async def submit_order_intent(
         self,
         context: TradingPipelineContext,
@@ -178,13 +207,32 @@ class OrderManagementSystem:
             intent_id = getattr(order_intent_or_dict, "order_intent_id", None)
             client_order_id = order_intent_or_dict.client_order_id
 
-        # Defense in depth: no order record or broker call may precede this check.
+        # Defense in depth: exhausted critical alerts block live orders.
+        try:
+            from backend.alerts.facade import ensure_alert_delivery_ready
+
+            await ensure_alert_delivery_ready(str(context.trading_mode))
+        except Exception as exc:
+            raise OrderStateError(
+                "Critical alert delivery is failed or unavailable"
+            ) from exc
+
+        # No order record or broker call may precede this latch check.
         try:
             await self.safety_latch_service.assert_clear()
         except Exception as exc:
             reason = "Durable safety-latch state is tripped or unavailable"
             logger.error("[OMS] %s", reason)
             await self._log_safety_latch_audit(context, symbol or "UNKNOWN", reason)
+            await self._enqueue_order_alert(
+                context,
+                event_type="ORDER_ERROR",
+                severity="CRITICAL",
+                title="OMS blocked by runtime safety latch",
+                message=reason,
+                symbol=symbol or "UNKNOWN",
+                entity_id=client_order_id,
+            )
             raise OrderStateError(reason) from exc
 
         # 1. Deterministic ID generation
@@ -220,6 +268,17 @@ class OrderManagementSystem:
         except OrderStateError as e:
             logger.error(f"[OMS] Idempotency block for intent {intent_id}: {e}")
             raise
+        except Exception as exc:
+            await self._enqueue_order_alert(
+                context,
+                event_type="ORDER_ERROR",
+                severity="CRITICAL",
+                title="OMS order persistence failed",
+                message="OMS could not create the persistent order record",
+                symbol=symbol or "UNKNOWN",
+                entity_id=client_order_id or intent_id,
+            )
+            raise OrderStateError("OMS order persistence failed") from exc
 
         # If it was loaded from DB and is already past CREATED, return it
         if record.status not in (OrderStatus.CREATED, OrderStatus.PENDING):
@@ -243,12 +302,30 @@ class OrderManagementSystem:
                     new_status=OrderStatus.ERROR,
                     expected_current_status=OrderStatus.CREATED,
                 )
+                await self._enqueue_order_alert(
+                    context,
+                    event_type="BROKER_BOUNDARY_BLOCKED",
+                    severity="CRITICAL",
+                    title="Real broker order boundary blocked",
+                    message="OMS prevented a real broker order submission",
+                    symbol=symbol,
+                    entity_id=client_order_id,
+                )
                 raise OrderStateError(str(exc)) from exc
 
             await self.state_machine.transition_persistent(
                 client_order_id=client_order_id,
                 new_status=OrderStatus.ERROR,
                 expected_current_status=OrderStatus.CREATED,
+            )
+            await self._enqueue_order_alert(
+                context,
+                event_type="BROKER_BOUNDARY_BLOCKED",
+                severity="CRITICAL",
+                title="Real broker order submission disabled",
+                message="OMS real broker submission capability remains disabled",
+                symbol=symbol,
+                entity_id=client_order_id,
             )
             raise OrderStateError("Real broker order submission remains disabled")
 
@@ -306,6 +383,15 @@ class OrderManagementSystem:
                     new_status=OrderStatus.REJECTED,
                     expected_current_status=OrderStatus.VALIDATED,
                 )
+                await self._enqueue_order_alert(
+                    context,
+                    event_type="ORDER_REJECTED",
+                    severity="WARNING",
+                    title="Broker rejected order",
+                    message="Broker rejected the submitted order",
+                    symbol=symbol,
+                    entity_id=client_order_id,
+                )
                 raise
             except Exception as e:
                 logger.error(f"[OMS] Broker submission failed for {client_order_id}: {e}")
@@ -314,6 +400,15 @@ class OrderManagementSystem:
                     client_order_id=client_order_id,
                     new_status=OrderStatus.ERROR,
                     expected_current_status=OrderStatus.VALIDATED,
+                )
+                await self._enqueue_order_alert(
+                    context,
+                    event_type="ORDER_ERROR",
+                    severity="CRITICAL",
+                    title="Broker order submission failed",
+                    message="OMS broker submission ended in ERROR",
+                    symbol=symbol,
+                    entity_id=client_order_id,
                 )
                 raise
 

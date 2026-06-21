@@ -102,6 +102,51 @@ class SafetyLatch(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now_kst, onupdate=_now_kst, nullable=False)
 
 
+class AlertOutbox(Base):
+    __tablename__ = "alert_outbox"
+    __table_args__ = (
+        CheckConstraint(
+            "severity IN ('INFO', 'WARNING', 'CRITICAL')",
+            name="alert_outbox_severity_valid",
+        ),
+        CheckConstraint(
+            "status IN ('PENDING', 'SENT', 'FAILED', 'SUPPRESSED')",
+            name="alert_outbox_status_valid",
+        ),
+        CheckConstraint(
+            "channel = 'TELEGRAM'",
+            name="alert_outbox_channel_valid",
+        ),
+        CheckConstraint("attempts >= 0", name="alert_outbox_attempts_nonnegative"),
+        CheckConstraint("max_attempts > 0", name="alert_outbox_max_attempts_positive"),
+        Index("ix_alert_outbox_status_next_attempt", "status", "next_attempt_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    alert_id: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
+    severity: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    event_type: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="PENDING", index=True)
+    channel: Mapped[str] = mapped_column(String(20), nullable=False, default="TELEGRAM")
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    symbol: Mapped[str | None] = mapped_column(String(20), nullable=True, index=True)
+    trading_mode: Mapped[str | None] = mapped_column(String(20), nullable=True, index=True)
+    run_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    strategy_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    entity_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    entity_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    dedupe_key: Mapped[str | None] = mapped_column(String(200), nullable=True, index=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    details: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now_kst, nullable=False, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now_kst, onupdate=_now_kst, nullable=False)
+
+
 @event.listens_for(SafetyLatch.__table__, "after_create")
 def _seed_safety_latches(target, connection, **_kwargs) -> None:
     """Keep metadata-created test/dev schemas aligned with migration 007."""

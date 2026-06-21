@@ -61,6 +61,7 @@ LiveAutoGateFn = Callable[
     Awaitable[LiveAutoGateResult],
 ]
 SafetyLatchCheckFn = Callable[[], Awaitable[None]]
+AlertReadinessFn = Callable[[str], Awaitable[None]]
 
 
 async def _evaluate_ai_decision(
@@ -215,6 +216,7 @@ async def run_trading_pipeline(
     approval_gate_fn: Callable[[TradingPipelineContext, Any], Awaitable[OperatorApprovalResult]] | None = None,
     live_auto_gate_fn: LiveAutoGateFn | None = None,
     safety_latch_check_fn: SafetyLatchCheckFn | None = None,
+    alert_readiness_fn: AlertReadinessFn | None = None,
 ) -> PipelineResult:
     """
     Executes the sequential trading pipeline stages starting with Data Quality checks.
@@ -683,7 +685,46 @@ async def run_trading_pipeline(
             live_auto_gate_event=live_auto_event,
         )
 
-    # 8. Durable safety latch immediately before OMS submission.
+    # 8. Alert delivery readiness immediately before OMS submission.
+    if alert_readiness_fn is None:
+        from backend.alerts.facade import ensure_alert_delivery_ready
+
+        alert_readiness_fn = ensure_alert_delivery_ready
+    try:
+        await alert_readiness_fn(str(context.trading_mode))
+    except Exception:
+        event = AuditEvent(
+            event_type="ALERT_DELIVERY_NOT_READY",
+            status="BLOCKED",
+            symbol=context.symbol,
+            trading_mode=context.trading_mode,
+            blocked_stage="ALERT_DELIVERY_NOT_READY",
+            reason="Critical alert delivery is failed or unavailable",
+            warnings=combined_warnings,
+            run_id=context.run_id,
+            strategy_id=context.strategy_id,
+        )
+        log_audit_event(event)
+        await save_audit_event_to_db(event)
+        return PipelineResult(
+            status="BLOCKED",
+            blocked_stage="ALERT_DELIVERY_NOT_READY",
+            reason="Critical alert delivery is failed or unavailable",
+            warnings=combined_warnings,
+            audit_event=event,
+            risk_result=risk_result,
+            risk_event=risk_event,
+            candidate_order=candidate_order,
+            adjusted_order=order_to_submit,
+            validated_decision=validated_decision,
+            ai_validation_result=ai_validation_result,
+            ai_validation_event=ai_validation_event,
+            operator_approval_result=approval_res,
+            live_auto_gate_result=live_auto_result,
+            live_auto_gate_event=live_auto_event,
+        )
+
+    # 9. Durable safety latch immediately before OMS submission.
     if safety_latch_check_fn is None:
         from backend.risk.safety_latch import DurableSafetyLatchService
 
@@ -722,7 +763,7 @@ async def run_trading_pipeline(
             live_auto_gate_event=live_auto_event,
         )
 
-    # 9. OMS Submission
+    # 10. OMS Submission
     order_record = await oms_submit_fn(context, order_to_submit)
     if order_record is None:
         event = AuditEvent(

@@ -215,6 +215,12 @@ class ExecutionReconciler:
                 severity="CRITICAL",
                 details={"error": str(e)}
             )
+            await _enqueue_reconciliation_alert(
+                settings,
+                event_type="RECONCILIATION_API_FAILURE",
+                message="Broker reconciliation API request failed",
+                details={"reason_code": "BROKER_API_FAILURE"},
+            )
             result = ReconciliationResult(
                 is_matched=False, message=msg
             )
@@ -329,6 +335,15 @@ class ExecutionReconciler:
                     "mismatched_orders": mismatched_orders
                 }
             )
+            await _enqueue_reconciliation_alert(
+                settings,
+                event_type="RECONCILIATION_MISMATCH",
+                message="Internal and broker state reconciliation found mismatches",
+                details={
+                    "mismatched_symbol_count": len(mismatched_symbols),
+                    "mismatched_order_count": len(mismatched_orders),
+                },
+            )
         else:
             self._halt_trading = False
             msg = "Reconciliation successful. Internal and broker states match."
@@ -387,6 +402,12 @@ class ExecutionReconciler:
                 severity="CRITICAL",
                 details={"reason_code": "EVIDENCE_FINALIZE_FAILURE"},
             )
+            await _enqueue_reconciliation_alert(
+                settings,
+                event_type="RECONCILIATION_EVIDENCE_FINALIZE_FAILURE",
+                message="Reconciliation evidence could not be finalized",
+                details={"reason_code": "EVIDENCE_FINALIZE_FAILURE"},
+            )
             self._last_result = ReconciliationResult(
                 is_matched=False,
                 mismatched_symbols=result.mismatched_symbols,
@@ -417,3 +438,25 @@ class ExecutionReconciler:
                     details={"error": str(e)}
                 )
             await asyncio.sleep(interval_seconds)
+
+
+async def _enqueue_reconciliation_alert(
+    settings: Any,
+    *,
+    event_type: str,
+    message: str,
+    details: dict[str, Any],
+) -> None:
+    from backend.alerts.facade import enqueue_operational_alert
+
+    await enqueue_operational_alert(
+        event_type=event_type,
+        severity="CRITICAL",
+        title=event_type.replace("_", " ").title(),
+        message=message,
+        trading_mode=str(settings.TRADING_MODE),
+        entity_type="reconciliation",
+        entity_id=event_type,
+        dedupe_key=f"reconciliation:{event_type}",
+        details=details,
+    )

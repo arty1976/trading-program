@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P4B Telegram Alert Delivery & Alert Outbox Handoff (2026-06-20)
+
+- 현재 목표: 실거래 기능을 열지 않고 safety latch, operator approval, reconciliation, OMS, live-auto gate의 운영 이벤트를 DB outbox에 영속화하고, 명시적으로 확인된 경우에만 Telegram으로 전달한다.
+- 변경 파일: `.env.example`, `backend/config.py`, `backend/db/models/system.py`, `backend/db/models/__init__.py`, `backend/db/__init__.py`, `db/versions/008_alert_outbox.py`, `backend/alerts/`, `backend/manage_alerts.py`, `backend/risk/safety_latch.py`, `backend/trading/approval_gate.py`, `backend/execution/reconciler.py`, `backend/execution/oms.py`, `backend/trading/live_auto_gate.py`, `backend/trading/pipeline.py`, `backend/main.py`, `backend/tests/test_p4b_*.py`.
+- 검증 결과: P4B 전용 `26 passed`; P4A/P3 영향 범위 `173 passed`; 전체 pytest `673 passed, 3 skipped`; `compileall`, `git diff --check` PASS. fresh SQLite revision `008_alert_outbox`, Alembic drift 없음, outbox 초기 행 0건, `backend/main.py --selfcheck` PASS, `manage_alerts.py --send-test --json`은 `dry_run=true`, `network_calls=0` PASS.
+- 주요 구현: `AlertOutbox`와 revision 008; secret-safe `AlertPayload`; dedupe와 retry/backoff를 갖춘 outbox service/one-shot worker; fake-first Telegram transport; `enabled + credentials + --confirm-real-telegram` 없이는 real network를 거부하는 CLI; CRITICAL FAILED alert 또는 alert DB 조회 실패 시 live 주문 직전 pipeline/OMS 차단; safety/approval/reconciler/OMS/live gate 이벤트 연동; selfcheck는 outbox와 설정만 검사하고 Telegram을 호출하지 않는다.
+- 다음 단계: 운영자가 별도로 승인한 환경에서만 실제 Telegram smoke를 1회 수행하고, alert worker 서비스 감독·주기 실행·모니터링 정책을 확정한다. `LIVE_AUTO_ENABLED=false`, `KIS_REAL_ORDER_ENABLED=false`는 유지한다.
+- 남은 위험: 실제 Telegram 전달은 이번 작업에서 실행하지 않았다. Telegram Bot API의 token-in-path 특성 때문에 transport 구간에서 httpx/httpcore 내부 로그를 억제했지만, 운영 reverse proxy·EDR·네트워크 장비의 URL 로깅 정책도 별도 점검해야 한다. PostgreSQL 다중 worker에서 동일 alert를 동시에 선택하지 않도록 claim/lease 또는 `SKIP LOCKED`를 추가하는 작업은 후속 과제다.
+
 ## P4A Durable Runtime Safety Latch Handoff (2026-06-20)
 
 - 현재 목표: P3-12의 process-local stop 상태를 보완하는 DB 영속 `kill_switch`/`emergency_stop` 래치를 구현하고, 상태 조회 실패까지 주문 차단으로 처리한다.

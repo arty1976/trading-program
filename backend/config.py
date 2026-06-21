@@ -40,6 +40,14 @@ class Settings(BaseSettings):
     KIS_HASHKEY_REQUIRED: bool = Field(default=True)
     KIS_REAL_READ_ONLY_ENABLED: bool = False
     KIS_REAL_ORDER_ENABLED: bool = False
+
+    # Operator Alerts
+    TELEGRAM_ALERTS_ENABLED: bool = False
+    TELEGRAM_BOT_TOKEN: str | None = None
+    TELEGRAM_CHAT_ID: str | None = None
+    TELEGRAM_ALERT_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0.0, le=60.0)
+    TELEGRAM_ALERT_MAX_RETRIES: int = Field(default=3, ge=1, le=10)
+    TELEGRAM_ALERT_DEDUPE_WINDOW_SECONDS: int = Field(default=60, ge=0, le=3600)
     
     # Database
     DATABASE_URL: str = 'sqlite+aiosqlite:///./db/trading.db'

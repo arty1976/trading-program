@@ -246,12 +246,41 @@ class LiveAutoReleaseGate:
         violations = list(dict.fromkeys(violations))
         if violations:
             logger.warning("Live auto release blocked: %s", ",".join(violations))
-            return self._blocked(
+            result = self._blocked(
                 context,
                 violations,
                 reason="Live auto release conditions were not satisfied",
                 release_id=release_id,
             )
+            from backend.alerts.facade import enqueue_operational_alert
+
+            critical_codes = {
+                "KILL_SWITCH_TRIGGERED",
+                "EMERGENCY_STOP_TRIGGERED",
+                "RECONCILIATION_MISMATCH",
+                "RECONCILIATION_STATUS_UNKNOWN",
+            }
+            severity = (
+                "CRITICAL"
+                if critical_codes.intersection(violations)
+                else "WARNING"
+            )
+            await enqueue_operational_alert(
+                event_type="LIVE_AUTO_RELEASE_GATE_BLOCKED",
+                severity=severity,
+                title="Live auto release gate blocked",
+                message="Live auto release conditions were not satisfied",
+                symbol=context.symbol,
+                trading_mode=str(context.trading_mode),
+                run_id=context.run_id,
+                strategy_id=context.strategy_id,
+                entity_type="live_auto_gate",
+                entity_id=release_id or context.run_id,
+                dedupe_key=f"live_auto_gate:{context.symbol}:{severity}",
+                details={"violation_codes": violations},
+                require_persistence_in_live=True,
+            )
+            return result
         return self._pass(
             context,
             reason="All live auto release conditions passed",

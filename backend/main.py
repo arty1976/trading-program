@@ -119,6 +119,36 @@ async def _assert_durable_safety_latches_clear() -> None:
     await DurableSafetyLatchService().assert_clear()
 
 
+async def _check_alert_subsystem(settings: Any) -> None:
+    """Verify outbox availability and config presence without network access."""
+    from sqlalchemy import select
+
+    from backend.db.models.system import AlertOutbox
+    from backend.db.session import get_session
+
+    async with get_session() as session:
+        await session.execute(select(AlertOutbox.id).limit(1))
+
+    raw_token = getattr(settings, "TELEGRAM_BOT_TOKEN", None)
+    raw_chat_id = getattr(settings, "TELEGRAM_CHAT_ID", None)
+    token = raw_token if isinstance(raw_token, str) and raw_token else None
+    chat_id = raw_chat_id if isinstance(raw_chat_id, str) and raw_chat_id else None
+    enabled = getattr(settings, "TELEGRAM_ALERTS_ENABLED", False) is True
+    if enabled and not (token and chat_id):
+        raise RuntimeError(
+            "Telegram alerts are enabled but required credentials are missing"
+        )
+
+    masked = {
+        "bot_token": "********" if token else None,
+        "chat_id": "********" if chat_id else None,
+    }
+    if token and token in str(masked):
+        raise RuntimeError("Telegram bot token masking self-check failed")
+    if chat_id and chat_id in str(masked):
+        raise RuntimeError("Telegram chat ID masking self-check failed")
+
+
 async def async_main() -> None:
     args = parse_args()
     
@@ -143,6 +173,8 @@ async def async_main() -> None:
             from backend.db import test_connection
             await test_connection()
             logger.info("DB Connection: OK")
+            await _check_alert_subsystem(settings)
+            logger.info("Alert Outbox: OK")
         except ImportError as e:
             logger.critical("Required database connection test is unavailable.")
             raise RuntimeError("Required database connection test is unavailable") from e

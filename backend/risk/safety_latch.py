@@ -209,13 +209,30 @@ class DurableSafetyLatchService:
                     )
                 )
                 await session.flush()
-                return self._snapshot(record)
+                snapshot = self._snapshot(record)
         except SafetyLatchUnavailableError:
             raise
         except Exception as exc:
             raise SafetyLatchUnavailableError(
                 "Durable safety latch could not be tripped"
             ) from exc
+        from backend.alerts.facade import enqueue_operational_alert
+        from backend.alerts.alert_models import AlertSeverity
+        from backend.config import get_settings
+
+        trading_mode = str(get_settings().TRADING_MODE)
+        await enqueue_operational_alert(
+            event_type="SAFETY_LATCH_TRIPPED",
+            severity=AlertSeverity.CRITICAL,
+            title="Runtime safety latch tripped",
+            message=f"{latch_type.value} entered TRIPPED state: {reason}",
+            trading_mode=trading_mode,
+            entity_type="safety_latch",
+            entity_id=latch_type.value,
+            dedupe_key=f"safety_latch:{latch_type.value}:tripped",
+            details={"state": SafetyLatchState.TRIPPED.value, "actor": actor},
+        )
+        return snapshot
 
     async def reset(
         self,
@@ -253,13 +270,32 @@ class DurableSafetyLatchService:
                     )
                 )
                 await session.flush()
-                return self._snapshot(record)
+                snapshot = self._snapshot(record)
         except (SafetyLatchAuthenticationError, SafetyLatchError):
             raise
         except Exception as exc:
             raise SafetyLatchUnavailableError(
                 "Durable safety latch could not be reset"
             ) from exc
+        from backend.alerts.facade import enqueue_operational_alert
+        from backend.alerts.alert_models import AlertSeverity
+        from backend.config import get_settings
+
+        await enqueue_operational_alert(
+            event_type="SAFETY_LATCH_RESET",
+            severity=AlertSeverity.WARNING,
+            title="Runtime safety latch reset",
+            message=f"{latch_type.value} returned to NORMAL state: {reason}",
+            trading_mode=str(get_settings().TRADING_MODE),
+            entity_type="safety_latch",
+            entity_id=latch_type.value,
+            dedupe_key=f"safety_latch:{latch_type.value}:reset:{snapshot.version}",
+            details={
+                "state": SafetyLatchState.NORMAL.value,
+                "operator": control.operator_name,
+            },
+        )
+        return snapshot
 
     @staticmethod
     async def _locked_record(

@@ -155,6 +155,14 @@ class OperatorApprovalGate:
             )
             log_audit_event(audit_ev)
             await save_audit_event_to_db(audit_ev)
+            await _enqueue_approval_alert(
+                context,
+                event_type="OPERATOR_APPROVAL_APPROVED",
+                severity="INFO",
+                approval_id=approval_id,
+                symbol=symbol,
+                message="Simulated-mode approval completed",
+            )
 
             return OperatorApprovalResult(
                 status="APPROVED",
@@ -178,6 +186,14 @@ class OperatorApprovalGate:
             )
             log_audit_event(audit_ev)
             await save_audit_event_to_db(audit_ev)
+            await _enqueue_approval_alert(
+                context,
+                event_type="OPERATOR_APPROVAL_REQUESTED",
+                severity="WARNING",
+                approval_id=approval_id,
+                symbol=symbol,
+                message="Manual operator approval is required",
+            )
 
             start_time = datetime.now(KST)
             # Safe wait upper limit
@@ -211,6 +227,14 @@ class OperatorApprovalGate:
                         )
                         log_audit_event(audit_ev)
                         await save_audit_event_to_db(audit_ev)
+                        await _enqueue_approval_alert(
+                            context,
+                            event_type="OPERATOR_APPROVAL_APPROVED",
+                            severity="INFO",
+                            approval_id=approval_id,
+                            symbol=symbol,
+                            message="Operator approved the pending order",
+                        )
 
                         return OperatorApprovalResult(
                             status="APPROVED",
@@ -233,6 +257,14 @@ class OperatorApprovalGate:
                         )
                         log_audit_event(audit_ev)
                         await save_audit_event_to_db(audit_ev)
+                        await _enqueue_approval_alert(
+                            context,
+                            event_type="OPERATOR_APPROVAL_REJECTED",
+                            severity="WARNING",
+                            approval_id=approval_id,
+                            symbol=symbol,
+                            message="Operator rejected the pending order",
+                        )
 
                         return OperatorApprovalResult(
                             status="REJECTED",
@@ -266,6 +298,14 @@ class OperatorApprovalGate:
             )
             log_audit_event(audit_ev)
             await save_audit_event_to_db(audit_ev)
+            await _enqueue_approval_alert(
+                context,
+                event_type="OPERATOR_APPROVAL_EXPIRED",
+                severity="WARNING",
+                approval_id=approval_id,
+                symbol=symbol,
+                message="Operator approval request expired",
+            )
 
             return OperatorApprovalResult(
                 status=final_status,
@@ -297,11 +337,47 @@ class OperatorApprovalGate:
             )
             log_audit_event(audit_ev)
             await save_audit_event_to_db(audit_ev)
+            await _enqueue_approval_alert(
+                context,
+                event_type="OPERATOR_APPROVAL_REJECTED",
+                severity="WARNING",
+                approval_id=approval_id,
+                symbol=symbol,
+                message="Unsupported trading mode was rejected",
+            )
 
             raise OrderStateError(f"OperatorApprovalGate does not support mode: {trading_mode}")
 
 
 # Helper APIs for Operator Management
+
+
+async def _enqueue_approval_alert(
+    context: TradingPipelineContext,
+    *,
+    event_type: str,
+    severity: str,
+    approval_id: str,
+    symbol: str,
+    message: str,
+) -> None:
+    from backend.alerts.facade import enqueue_operational_alert
+
+    await enqueue_operational_alert(
+        event_type=event_type,
+        severity=severity,
+        title=event_type.replace("_", " ").title(),
+        message=message,
+        symbol=symbol,
+        trading_mode=str(context.trading_mode),
+        run_id=context.run_id,
+        strategy_id=context.strategy_id,
+        entity_type="operator_approval",
+        entity_id=approval_id,
+        dedupe_key=f"{event_type}:{approval_id}",
+        details={},
+        require_persistence_in_live=True,
+    )
 
 async def approve_operator_request(
     approval_id: str,
