@@ -46,6 +46,14 @@ def test_sqlite_backup_is_integrity_checked_and_restored_in_isolation(tmp_path):
             "INSERT INTO positions(symbol) VALUES (?)",
             [("005930",), ("000660",)],
         )
+        connection.execute(
+            "CREATE TABLE alert_outbox ("
+            "id INTEGER PRIMARY KEY, alert_id TEXT UNIQUE, status TEXT, message TEXT)"
+        )
+        connection.execute(
+            "INSERT INTO alert_outbox(alert_id, status, message) VALUES (?, ?, ?)",
+            ("ALT-P4C-PRESERVE", "PENDING", "preserve across restore"),
+        )
         connection.commit()
 
     report = create_verified_backup(
@@ -62,12 +70,22 @@ def test_sqlite_backup_is_integrity_checked_and_restored_in_isolation(tmp_path):
     assert report.order_api_calls == 0
     assert report.source_snapshot == report.restored_snapshot
     assert report.source_snapshot.row_counts["positions"] == 2
+    assert report.source_snapshot.row_counts["alert_outbox"] == 1
     assert report.source_snapshot.alembic_revision == "009_database_restore_events"
     assert backup.is_file()
     assert evidence.is_file()
     assert not list(tmp_path.glob(".*.restore-*.db"))
     assert load_verified_evidence(evidence).backup_sha256 == report.backup_sha256
     assert json.loads(evidence.read_text(encoding="utf-8"))["status"] == "PASS"
+    with closing(sqlite3.connect(backup)) as restored_connection:
+        restored_alert = restored_connection.execute(
+            "SELECT alert_id, status, message FROM alert_outbox"
+        ).fetchone()
+    assert restored_alert == (
+        "ALT-P4C-PRESERVE",
+        "PENDING",
+        "preserve across restore",
+    )
 
 
 def test_backup_evidence_detects_artifact_tampering(tmp_path):
