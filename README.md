@@ -12,6 +12,7 @@
 - `docs/kis_open_api_implementation_reference_v1.md`: 공식 KIS 샘플 저장소·API 포털을 사용하는 구현 및 검증 규칙
 - `docs/kis_real_adapter_boundary_v1.md`: 실계좌 read-only adapter capability와 실주문 차단 계약
 - `docs/production_safety_runbook_v1.md`: 운영 전 정지 리허설, read-only smoke, halt·rollback 절차
+- `docs/backup_restore_supervisor_runbook_v1.md`: 검증 백업·격리 복구 증거와 서비스 재시작 절차
 - `docs/ai_decision_codes_v1.md`: AI 판단 reason/risk/invalidate 코드 레지스트리 정본
 - `docs/schemas/ai_decision.schema.json`: AI 판단 출력 JSON Schema 정본
 - `docs/quant_ai_stock_selection_trading_automation_concept_v1.md`: 이전 설계 이력

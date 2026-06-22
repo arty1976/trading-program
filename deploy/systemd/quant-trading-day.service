@@ -1,0 +1,21 @@
+[Unit]
+Description=Quant Investing guarded trading-day runner
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=quant-investing
+Group=quant-investing
+WorkingDirectory=/opt/quant-investing
+EnvironmentFile=/etc/quant-investing/quant.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/quant-investing/.venv/bin/python -m backend.run_trading_day
+Restart=on-failure
+RestartSec=15s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

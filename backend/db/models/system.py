@@ -147,6 +147,43 @@ class AlertOutbox(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now_kst, onupdate=_now_kst, nullable=False)
 
 
+class DatabaseRestoreEvent(Base):
+    """Append-only marker requiring a fresh reconciliation after a DB restore."""
+
+    __tablename__ = "database_restore_events"
+    __table_args__ = (
+        CheckConstraint(
+            "database_backend IN ('sqlite', 'postgresql')",
+            name="database_restore_events_backend_valid",
+        ),
+        CheckConstraint(
+            "length(backup_sha256) = 64",
+            name="database_restore_events_sha256_length",
+        ),
+        Index(
+            "ix_database_restore_events_restored_at_id",
+            "restored_at",
+            "id",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    restore_id: Mapped[str] = mapped_column(
+        String(100), unique=True, nullable=False, index=True
+    )
+    evidence_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    database_backend: Mapped[str] = mapped_column(String(20), nullable=False)
+    backup_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    restored_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    recorded_by: Mapped[str] = mapped_column(String(100), nullable=False)
+    details: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now_kst, nullable=False
+    )
+
+
 @event.listens_for(SafetyLatch.__table__, "after_create")
 def _seed_safety_latches(target, connection, **_kwargs) -> None:
     """Keep metadata-created test/dev schemas aligned with migration 007."""

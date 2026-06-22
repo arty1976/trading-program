@@ -1,0 +1,13 @@
+[Unit]
+Description=Run the Quant Investing alert worker every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=60s
+AccuracySec=5s
+RandomizedDelaySec=5s
+Persistent=true
+Unit=quant-alert-worker.service
+
+[Install]
+WantedBy=timers.target

@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P4C Backup / Restore Evidence & Service Supervisor Drill Handoff (2026-06-22)
+
+- 현재 목표: 실제 거래 기능을 열지 않고 SQLite/PostgreSQL 백업의 무결성·격리 복구 증거를 생성하며, DB 복구 후 fresh authoritative reconciliation과 인증된 latch reset 전에는 주문을 금지하고, 서비스 재시작 및 alert worker 실행 정책을 반복 가능한 offline drill과 배포 템플릿으로 고정한다.
+- 변경 파일: `README.md`, `backend/db/models/system.py`, `backend/db/models/__init__.py`, `backend/db/__init__.py`, `db/versions/009_database_restore_events.py`, `backend/execution/reconciliation_evidence.py`, `backend/operations/backup_restore.py`, `backend/operations/recovery_guard.py`, `backend/operations/service_supervisor_drill.py`, `backend/operations/__init__.py`, `backend/manage_backup_restore.py`, `backend/run_service_supervisor_drill.py`, `backend/tests/test_p4c_backup_restore.py`, `backend/tests/test_p4c_service_supervisor_drill.py`, `deploy/systemd/`, `deploy/windows/quant-alert-worker-task.xml.example`, `docs/backup_restore_supervisor_runbook_v1.md`, `project.md`.
+- 검증 결과: P4C 전용 `8 passed`; reconciliation/live gate/P4A/P4B 영향 범위 `57 passed` 후 전체 pytest `681 passed, 3 skipped, 9 warnings`; `compileall`, `git diff --check` PASS. fresh SQLite에서 revision `009_database_restore_events`, `alembic check` drift 없음, restore event 초기 0건, `backend/main.py --selfcheck` PASS. 임시 SQLite 운영 CLI에서 backup integrity와 isolated restore parity PASS, SHA-256 증거 생성, `network_calls=0`, `order_api_calls=0`, restore marker 기록 후 `fresh_reconciliation_required=true` 및 durable `emergency_stop=TRIPPED`를 확인했다. Offline supervisor CLI는 4 scenarios PASS, service manager/network/order API actions 모두 0건이다.
+- 주요 구현: append-only `database_restore_events`와 revision 009; restore 시각보다 뒤의 real/live-auto authoritative zero-mismatch `CLEAN` checkpoint만 인정하는 gate; restore marker와 durable emergency-stop trip의 단일 DB transaction; 증거·backup 기존 파일 overwrite 금지와 SHA-256 재검증; SQLite native backup/integrity/temp restore parity; PostgreSQL custom `pg_dump`/random temp DB `pg_restore` parity; one-shot 60초 alert worker, overlap 금지, trading-day on-failure restart를 명시한 systemd/Windows 템플릿과 offline restart drill.
+- 다음 단계: 승인된 quiescent PostgreSQL 환경에서 `CREATEDB` 기반 backup/restore evidence를 1회 수집하고, 별도 운영 승인 후 systemd 또는 Windows Task Scheduler 템플릿을 실제 서비스 계정으로 설치·재시작 검증한다. 이후 P4D에서 PostgreSQL 다중 alert worker용 claim/lease 또는 `SKIP LOCKED`를 구현한다. `LIVE_AUTO_ENABLED=false`, `KIS_REAL_ORDER_ENABLED=false`는 계속 유지한다.
+- 남은 위험: 실제 PostgreSQL dump/restore와 실제 서비스 관리자 설치·재시작은 이번 작업에서 수행하지 않았다. 실제 Telegram smoke와 token-in-URL 인프라 로깅 검토도 여전히 별도 승인 사항이다. PostgreSQL alert worker 다중 인스턴스는 아직 동일 alert 동시 선택 가능성이 있어 현재 템플릿은 단일 one-shot worker와 overlap 금지를 전제로 한다. 백업 source snapshot과 dump parity를 보장하려면 모든 DB writer를 중지한 quiescent maintenance window가 필요하다.
+
 ## P4B Telegram Alert Delivery & Alert Outbox Handoff (2026-06-20)
 
 - 현재 목표: 실거래 기능을 열지 않고 safety latch, operator approval, reconciliation, OMS, live-auto gate의 운영 이벤트를 DB outbox에 영속화하고, 명시적으로 확인된 경우에만 Telegram으로 전달한다.

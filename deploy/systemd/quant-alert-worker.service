@@ -1,0 +1,19 @@
+[Unit]
+Description=Quant Investing Telegram Alert Outbox Worker
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=quant-investing
+Group=quant-investing
+WorkingDirectory=/opt/quant-investing
+EnvironmentFile=/etc/quant-investing/quant.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/quant-investing/.venv/bin/python -m backend.manage_alerts --process-once --confirm-real-telegram --limit 100
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

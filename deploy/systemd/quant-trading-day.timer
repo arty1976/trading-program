@@ -1,0 +1,11 @@
+[Unit]
+Description=Start the guarded trading-day runner on weekdays
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 08:20:00 Asia/Seoul
+AccuracySec=1min
+Persistent=false
+Unit=quant-trading-day.service
+
+[Install]
+WantedBy=timers.target
