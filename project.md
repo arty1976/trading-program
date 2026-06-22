@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P5A Data Collector Contract Handoff (2026-06-22)
+
+- 현재 목표: 실제 KRX/DART API ingestion을 열기 전에 fixture/mock 기반 collector 계약, 정규화 스키마, deterministic replay, secret-safe manifest, downstream fail-closed boundary를 고정한다. 자동 테스트와 기본 CLI 경로에서는 외부 API를 호출하지 않으며 real smoke는 `--real-smoke --confirm-real-data-smoke`의 이중 확인 없이는 실행되지 않는다.
+- 변경 파일: `.gitignore`, `backend/config.py`, `backend/data/collector_manifest.py`, `backend/data/collector_contracts.py`, `backend/data/collectors/`, `backend/data/schemas/`, `backend/manage_collectors.py`, `backend/tests/test_p5a_*.py`, `tests/fixtures/collectors/`, `project.md`.
+- 검증 결과: P5A 전용 `30 passed`; 기존 P2 collector/config/Data Quality 영향 범위 포함 `70 passed`; 전체 pytest `711 passed, 3 skipped, 9 warnings`; `compileall`, `git diff --check` PASS. fresh SQLite revision `009_database_restore_events`, Alembic drift 없음, `backend/main.py --selfcheck` PASS. 수동 `krx-listed` fixture CLI는 `PASS`, 2 records, `network_calls=0`; 확인 없는 real smoke는 exit `2`, `network_calls=0`으로 차단되었다. `LIVE_AUTO_ENABLED=false`, `KIS_REAL_ORDER_ENABLED=false`는 변경하지 않았다.
+- 주요 구현: `CollectorName/Mode/Status`와 typed collector errors; timezone-aware·extra-forbid Pydantic records; 6자리 종목코드 정규화와 OHLC/재무 검증; 민감 필드 fixture 거부; deterministic input/output SHA-256; stale trade-date `WARN` 표시; DART report-name risk tag mapping; KRX/DART fixture/mock collectors; real endpoint가 의도적으로 연결되지 않은 confirmed smoke scaffold; append-only JSON manifest; universe/factor-engine 진입 전 PASS/non-empty/fresh/schema/warning 정책 검증; 안전한 CLI exit code 0/1/2/3/4.
+- 다음 단계: P5B에서 공식 출처와 응답 스키마를 별도로 검증한 KRX read-only adapter를 이 계약 뒤에 연결하고, fixture/replay parity와 명시적 real-data smoke를 추가한다. DART 실제 adapter는 같은 경계를 재사용하는 후속 단계로 분리한다. 실거래 플래그는 계속 잠근다.
+- 남은 위험: 실제 KRX/DART endpoint·인증·pagination·rate-limit semantics는 P5A에서 의도적으로 구현하지 않았다. stale 판정은 현재 CLI `--date`가 제공된 KRX daily batch를 기준으로 하며 거래소 영업일 캘린더 결합은 후속 작업이다. risk tag keyword mapping과 sample fixture 범위는 최소 계약 증거이며 production taxonomy가 아니다. manifest는 로컬 append-only JSON 증거이고 DB persistence/retention 정책은 아직 없다.
+
 ## P4C Backup / Restore Evidence & Service Supervisor Drill Handoff (2026-06-22)
 
 - 현재 목표: 실제 거래 기능을 열지 않고 SQLite/PostgreSQL 백업의 무결성·격리 복구 증거를 생성하며, DB 복구 후 fresh authoritative reconciliation과 인증된 latch reset 전에는 주문을 금지하고, 서비스 재시작 및 alert worker 실행 정책을 반복 가능한 offline drill과 배포 템플릿으로 고정한다.

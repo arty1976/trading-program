@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     KIS_REAL_READ_ONLY_ENABLED: bool = False
     KIS_REAL_ORDER_ENABLED: bool = False
 
+    # Market-data credentials (read-only collectors; never serialized or logged)
+    KRX_API_KEY: str | None = None
+    DART_API_KEY: str | None = None
+
     # Operator Alerts
     TELEGRAM_ALERTS_ENABLED: bool = False
     TELEGRAM_BOT_TOKEN: str | None = None

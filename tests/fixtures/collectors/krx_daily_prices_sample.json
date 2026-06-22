@@ -1,0 +1,29 @@
+{
+  "schema_version": "p5a.v1",
+  "collector_name": "krx-daily",
+  "source": "krx-fixture",
+  "source_version": "sample-2026-06-22",
+  "collected_at": "2026-06-22T16:10:00+09:00",
+  "records": [
+    {
+      "symbol": "005930",
+      "trade_date": "2026-06-22",
+      "open_price": "70000",
+      "high_price": "71500",
+      "low_price": "69500",
+      "close_price": "71000",
+      "volume": 12500000,
+      "trading_value": "884000000000"
+    },
+    {
+      "symbol": "000660",
+      "trade_date": "2026-06-22",
+      "open_price": "220000",
+      "high_price": "225000",
+      "low_price": "218000",
+      "close_price": "224000",
+      "volume": 4200000,
+      "trading_value": "935000000000"
+    }
+  ]
+}

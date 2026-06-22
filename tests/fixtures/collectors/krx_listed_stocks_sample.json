@@ -1,0 +1,29 @@
+{
+  "schema_version": "p5a.v1",
+  "collector_name": "krx-listed",
+  "source": "krx-fixture",
+  "source_version": "sample-2026-06-22",
+  "collected_at": "2026-06-22T09:10:00+09:00",
+  "records": [
+    {
+      "symbol": "005930",
+      "name": "Samsung Electronics",
+      "market": "KOSPI",
+      "listing_date": "1975-06-11",
+      "delisting_date": null,
+      "is_active": true,
+      "is_trading_suspended": false,
+      "is_management_issue": false
+    },
+    {
+      "symbol": "000660",
+      "name": "SK hynix",
+      "market": "KOSPI",
+      "listing_date": "1996-12-26",
+      "delisting_date": null,
+      "is_active": true,
+      "is_trading_suspended": false,
+      "is_management_issue": false
+    }
+  ]
+}

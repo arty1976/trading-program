@@ -1,0 +1,26 @@
+{
+  "schema_version": "p5a.v1",
+  "collector_name": "dart-disclosures",
+  "source": "dart-fixture",
+  "source_version": "sample-2026-06-22",
+  "collected_at": "2026-06-22T17:00:00+09:00",
+  "records": [
+    {
+      "symbol": "005930",
+      "corp_code": "00126380",
+      "receipt_no": "20260622000123",
+      "report_name": "유상증자결정",
+      "disclosure_date": "2026-06-22",
+      "disclosure_time": "16:35:00"
+    },
+    {
+      "symbol": null,
+      "corp_code": "00164779",
+      "receipt_no": "20260622000456",
+      "report_name": "사업보고서",
+      "disclosure_date": "2026-06-22",
+      "disclosure_time": null,
+      "risk_tags": []
+    }
+  ]
+}

@@ -11,6 +11,7 @@ htmlcov/
 logs/
 state/
 reports/
+artifacts/
 *.log
 
 # 로컬 DB
@@ -22,4 +23,3 @@ reports/
 *token*.json
 .kis_token*
 token_cache*
-
