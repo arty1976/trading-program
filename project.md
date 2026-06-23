@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P5E Strategy Selection / Portfolio Target Weight Contract Handoff (2026-06-23)
+
+- 현재 목표: P5D `CandidateEvidencePacket` 중 PASS 상태만 입력으로 받아 전략별 후보와 목표 비중 evidence를 생성한다. 이 단계는 주문 수량, 주문가, broker order identifier를 만들지 않으며 OMS/KIS/OpenRouter/Telegram 네트워크 호출도 하지 않는다.
+- 변경 파일: `backend/strategy/__init__.py`, `backend/strategy/target_weight_models.py`, `backend/strategy/target_weight_builder.py`, `backend/strategy/target_weight_manifest.py`, `backend/tests/test_p5e_target_weight_builder.py`, `backend/tests/test_p5e_target_weight_manifest.py`, `project.md`.
+- 검증 결과: P5E 전용 `8 passed`; P5B/P5C/P5D/P5E 및 AI validator 영향권 `55 passed`; 전체 pytest `761 passed, 3 skipped, 9 warnings`; `compileall backend qwen_orchestrator.py harness_models.py` PASS; fresh SQLite Alembic `upgrade head` revision `009_database_restore_events`, `alembic check` drift 없음; fresh SQLite `backend/main.py --selfcheck` PASS. 로컬 기본 `.env` PostgreSQL selfcheck는 현재 PC의 `quant_user` 인증 실패로 막혔으며, P5E 검증은 명시적 SQLite `DATABASE_URL` override로 수행했다. `LIVE_AUTO_ENABLED=false`, `KIS_REAL_ORDER_ENABLED=false` 유지.
+- 주요 구현: `StrategyPolicy`, `SizingConstraint`, `TargetWeightProposal`, `TargetWeightDecisionEvidence`, `PortfolioTargetSnapshot`, `PortfolioTargetManifest`, `AllocationReasonCode`; PASS candidate evidence-only gate; CRISIS regime, WARN/FAIL packet, lineage mismatch, upstream network_calls>0 fail-closed; rank/score 기반 target_weight 계산; regime gross exposure, 최소 현금, 종목별 최대비중, 유동성 cap, sector/theme concentration cap 반영; append-only secret/raw/order-field-safe manifest.
+- 다음 단계: P5F 또는 P6 전 단계에서 Qwen/GLM decision output과 P5E target_weight evidence를 연결하되, 여전히 AI Decision Validator, Risk Guard, Approval Gate, OMS 전단 fail-closed 체인을 유지해야 한다.
+- 남은 위험: sector/theme는 현재 P5D evidence의 `universe_member.market`와 risk tag 기반 fallback으로 제한된다. production sector/theme taxonomy와 현재 보유 포지션/현금/기존 sector exposure 반영은 별도 portfolio state contract에서 보강해야 한다. P5E 산출물은 로컬 JSON manifest이며 DB persistence/retention 정책은 아직 없다.
+
 ## P5D Qwen Candidate Evidence Builder Handoff (2026-06-23)
 
 - 현재 목표: P5C `FactorSnapshot`과 `MarketRegimeSnapshot`을 입력으로 받아 Qwen 판단용 안전한 `CandidateEvidencePacket`과 종목별 `QwenDecisionInput`을 생성한다. 이 단계는 주문을 생성하지 않으며 PASS universe, PASS factor snapshot, non-CRISIS market regime에서만 reason_code/evidence 기반 JSON을 만든다.
