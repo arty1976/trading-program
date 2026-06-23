@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P5F AI Decision Bridge / Target Weight Alignment Gate Handoff (2026-06-23)
+
+- 현재 목표: P5E `PortfolioTargetSnapshot`과 `TargetWeightDecisionEvidence`를 기존 AI Decision Validator 앞단에 연결하는 bridge를 구현한다. 이 단계는 OpenRouter/GLM 호출, 주문 생성, OMS/KIS/Telegram 호출을 하지 않으며 mock AI decision JSON이 P5E target-weight evidence 범위 안에 있는지만 검증한다.
+- 변경 파일: `backend/ai/__init__.py`, `backend/ai/decision_bridge_models.py`, `backend/ai/decision_bridge.py`, `backend/ai/decision_bridge_manifest.py`, `backend/tests/p5f_fixtures.py`, `backend/tests/test_p5f_decision_bridge_models.py`, `backend/tests/test_p5f_decision_bridge.py`, `backend/tests/test_p5f_decision_bridge_validator.py`, `backend/tests/test_p5f_decision_bridge_manifest.py`, `project.md`.
+- 검증 결과: P5F 전용 `26 passed`; P5D/P5E/P5F 및 AI validator 영향권 `78 passed`; 전체 pytest `787 passed, 3 skipped, 9 warnings`; `compileall backend qwen_orchestrator.py harness_models.py -q` PASS; `git diff --check` PASS; fresh SQLite Alembic `upgrade head` revision `009_database_restore_events`, `alembic check` drift 없음; fresh SQLite `backend/main.py --selfcheck` PASS. `LIVE_AUTO_ENABLED=false`, `KIS_REAL_ORDER_ENABLED=false`, `OPENROUTER_MODEL=z-ai/glm-5.2` 유지.
+- 주요 구현: `AIDecisionInputPacket`, `AIDecisionInputItem`, `TargetWeightBoundedDecision`, `AIDecisionBridgeResult`, `AIDecisionBridgeReasonCode`; PASS `PortfolioTargetSnapshot` only gate; CRISIS/WARN/FAIL/network_calls>0/lineage mismatch fail-closed; symbol, strategy_id, target_weight maximum, allowed reason_codes alignment 검증; executable trade fields(`quantity`, `order_qty`, `order_price`, `limit_price`, `market_order`, `broker_order_id`, `account_no`, `hashkey`, `tr_id`) 차단; raw Qwen/GLM/OpenRouter response와 secret-like key 차단; 기존 `AIDecisionValidator` rejection을 bridge FAIL로 전파; append-only secret/order-field-safe bridge manifest.
+- 다음 단계: P5G Portfolio State Contract / Current Holdings & Cash Boundary에서 현재 보유, 현금, 기존 sector/theme exposure, pending orders를 안전한 read-only snapshot으로 정의하고 P5E/P5F target alignment에 연결한다.
+- 남은 위험: P5F는 mock AI decision JSON만 검증하며 실제 GLM/OpenRouter structured output smoke는 수행하지 않았다. bridge manifest는 로컬 JSON evidence이고 DB persistence/retention 정책은 아직 없다. P5G 전까지 target_weight는 현재 보유 포지션과 현금 잔고를 직접 반영하지 않는다.
+
 ## P5E Strategy Selection / Portfolio Target Weight Contract Handoff (2026-06-23)
 
 - 현재 목표: P5D `CandidateEvidencePacket` 중 PASS 상태만 입력으로 받아 전략별 후보와 목표 비중 evidence를 생성한다. 이 단계는 주문 수량, 주문가, broker order identifier를 만들지 않으며 OMS/KIS/OpenRouter/Telegram 네트워크 호출도 하지 않는다.

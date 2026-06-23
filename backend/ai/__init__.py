@@ -16,6 +16,23 @@ from .candidate_evidence_models import (
     QwenDecisionInput,
     assert_safe_evidence,
 )
+from .decision_bridge import (
+    AIDecisionBridgeError,
+    bridge_ai_decision_to_validator,
+    build_ai_decision_input_packet,
+    validate_ai_decision_against_target,
+)
+from .decision_bridge_manifest import write_ai_decision_bridge_manifest
+from .decision_bridge_models import (
+    AI_DECISION_BRIDGE_SCHEMA_VERSION,
+    AIDecisionBridgeReasonCode,
+    AIDecisionBridgeResult,
+    AIDecisionBridgeStatus,
+    AIDecisionInputItem,
+    AIDecisionInputPacket,
+    TargetWeightBoundedDecision,
+    assert_decision_bridge_safe,
+)
 from .validator import AIDecisionValidator, AIDecisionPayload
 from .validation_policy import AIDecisionValidationPolicy
 from .validation_result import AIDecisionValidationResult
@@ -37,6 +54,19 @@ __all__ = [
     "MarketRegimeContext",
     "QwenDecisionInput",
     "assert_safe_evidence",
+    "AIDecisionBridgeError",
+    "bridge_ai_decision_to_validator",
+    "build_ai_decision_input_packet",
+    "validate_ai_decision_against_target",
+    "write_ai_decision_bridge_manifest",
+    "AI_DECISION_BRIDGE_SCHEMA_VERSION",
+    "AIDecisionBridgeReasonCode",
+    "AIDecisionBridgeResult",
+    "AIDecisionBridgeStatus",
+    "AIDecisionInputItem",
+    "AIDecisionInputPacket",
+    "TargetWeightBoundedDecision",
+    "assert_decision_bridge_safe",
     "AIDecisionValidator",
     "AIDecisionPayload",
     "AIDecisionValidationPolicy",
