@@ -126,7 +126,7 @@ class Settings(BaseSettings):
         le=1.0,
     )
     OPENROUTER_API_KEY: str | None = None
-    OPENROUTER_MODEL: str = "qwen/qwen3.7-max"
+    OPENROUTER_MODEL: str = "z-ai/glm-5.2"
     OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
     AI_TIMEOUT_SECONDS: float = Field(default=20.0, gt=0.0, le=300.0)
     AI_MAX_RETRY: int = Field(default=2, ge=0, le=10)

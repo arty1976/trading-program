@@ -249,9 +249,9 @@ KIS_ACCOUNT_NO=your_account_no
 KIS_PRODUCT_CODE=01
 KIS_ENV=virtual
 
-# OpenRouter / Qwen
+# OpenRouter / GLM-5.2
 OPENROUTER_API_KEY=your_openrouter_key
-OPENROUTER_MODEL=qwen/qwen3.7-max
+OPENROUTER_MODEL=z-ai/glm-5.2
 
 # DART
 DART_API_KEY=your_dart_api_key

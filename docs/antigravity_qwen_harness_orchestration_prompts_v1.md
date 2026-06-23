@@ -1,6 +1,6 @@
 # Antigravity + Qwen 하네스 엔지니어링 오케스트레이션 프롬프트 v1
 
-Antigravity Agent Manager(Ctrl+Shift+A)에서 사용할 오케스트레이터·서브에이전트 프롬프트 모음이다. 워크스페이스는 `D:\quant_investing-worktrees\trading-program`을 열고, 모든 에이전트 모델은 `qwen/qwen3.7-max`로 고정한다. 서브에이전트끼리는 직접 통신하지 않으므로 작업 분배와 통합은 오케스트레이터 산출물(작업 지시서)을 통해 운용자가 중계한다.
+Antigravity Agent Manager(Ctrl+Shift+A)에서 사용할 오케스트레이터·서브에이전트 프롬프트 모음이다. 워크스페이스는 `D:\quant_investing-worktrees\trading-program`을 열고, 모든 에이전트 모델은 OpenRouter `z-ai/glm-5.2`로 고정한다. 서브에이전트끼리는 직접 통신하지 않으므로 작업 분배와 통합은 오케스트레이터 산출물(작업 지시서)을 통해 운용자가 중계한다.
 
 ---
 

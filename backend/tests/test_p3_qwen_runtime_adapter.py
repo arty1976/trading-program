@@ -41,7 +41,7 @@ def _settings(**overrides: Any) -> Settings:
     defaults = {
         "_env_file": None,
         "OPENROUTER_API_KEY": "sk-or-v1-test1234567890",
-        "OPENROUTER_MODEL": "qwen/qwen3.7-max",
+        "OPENROUTER_MODEL": "z-ai/glm-5.2",
         "AI_TIMEOUT_SECONDS": 5.0,
         "AI_MAX_RETRY": 2,
         "AI_RETRY_BACKOFF_SECONDS": 0.0,

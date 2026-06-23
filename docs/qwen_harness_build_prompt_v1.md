@@ -45,7 +45,7 @@ D:\quant_investing-worktrees\trading-program 이며 현재 구현 코드는 없�
 
 [Phase 3 — 에이전트 정의 .qwen/agents/]
 다음 7개 에이전트를 생성하라. supervisor, architect, coder-core, coder-data,
-coder-oms, tester, auditor의 모델은 모두 `qwen/qwen3.7-max`로 고정한다.
+coder-oms, tester, auditor의 모델은 모두 OpenRouter `z-ai/glm-5.2`로 고정한다.
 
 1. supervisor.md (qwen3.7-max)
    - Phase 계획 수립, TaskOrder 발행, WorkResult/ReviewReport 취합, 통합 판정.

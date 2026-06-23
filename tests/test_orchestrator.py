@@ -45,11 +45,11 @@ def done_result(path: str, content: str = "VALUE = 1\n") -> WorkResult:
     )
 
 
-def test_all_agents_are_pinned_to_qwen_37_max(tmp_path: Path) -> None:
+def test_all_agents_are_pinned_to_glm_52(tmp_path: Path) -> None:
     orchestrator = QwenOrchestrator(base_dir=tmp_path, state_dir=tmp_path / "state")
 
     assert set(orchestrator.agents.values()) == {MODEL_MAX}
-    assert MODEL_MAX == "qwen/qwen3.7-max"
+    assert MODEL_MAX == "z-ai/glm-5.2"
 
 
 def test_phase_is_persisted_across_orchestrator_instances(tmp_path: Path) -> None:

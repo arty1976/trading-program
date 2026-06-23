@@ -5,6 +5,31 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P5D Qwen Candidate Evidence Builder Handoff (2026-06-23)
+
+- 현재 목표: P5C `FactorSnapshot`과 `MarketRegimeSnapshot`을 입력으로 받아 Qwen 판단용 안전한 `CandidateEvidencePacket`과 종목별 `QwenDecisionInput`을 생성한다. 이 단계는 주문을 생성하지 않으며 PASS universe, PASS factor snapshot, non-CRISIS market regime에서만 reason_code/evidence 기반 JSON을 만든다.
+- 변경 파일: `backend/ai/__init__.py`, `backend/ai/candidate_evidence_models.py`, `backend/ai/candidate_evidence_builder.py`, `backend/ai/candidate_evidence_manifest.py`, `backend/tests/test_p5d_candidate_evidence_builder.py`, `backend/tests/test_p5d_candidate_evidence_manifest.py`, `project.md`.
+- 검증 결과: P5D 전용 `8 passed`; P5A/P5B/P5C/P5D 및 AI validator/Qwen/candidate 영향 범위 `162 passed`; 전체 pytest `753 passed, 3 skipped, 9 warnings`; `compileall`, `git diff --check` PASS. fresh SQLite revision `009_database_restore_events`, Alembic drift 없음, `backend/main.py --selfcheck` PASS. P5D fixture 경로는 candidate evidence manifest `network_calls=0`을 유지하며 실제 KRX/DART/KIS/OpenRouter/Telegram 네트워크를 호출하지 않는다. `LIVE_AUTO_ENABLED=false`, `KIS_REAL_ORDER_ENABLED=false`는 변경하지 않았다.
+- 주요 구현: `CandidateEvidencePacket`, `CandidateEvidenceItem`, `QwenDecisionInput`, `CandidateEvidenceManifest`, `LineageFingerprint`, `MarketRegimeContext`; P5C factor reason을 AI Decision Validator registry reason/risk/invalidate code로 매핑; factor rank 기반 후보 선정; universe/factor/packet lineage fingerprint 포함; CRISIS regime 및 universe/factor WARN·FAIL 차단; raw collector/Qwen response와 secret-like key 차단; append-only secret-safe candidate evidence manifest.
+- 다음 단계: P5E에서 Qwen 판단 결과를 직접 주문으로 연결하지 않고 Strategy Selection / Portfolio Target Weight Contract로 넘기는 목표 비중 계약을 만든다. 후보 evidence와 Qwen decision은 계속 AI Decision Validator, Risk Guard, Operator/Live Gate, OMS 전단 fail-closed 체인을 통과해야 한다.
+- 남은 위험: reason-code mapping은 현재 factor baseline과 AI schema registry의 최소 교집합이며 production taxonomy calibration이 필요하다. risk_notes는 universe/factor evidence로 증명 가능한 보수적 코드만 사용하며 portfolio cash/position 한도 판단은 P5E/P6 risk 단계로 남긴다. QwenDecisionInput은 실제 OpenRouter 호출과 연결하지 않았고 fixture/mock JSON 계약만 검증했다. candidate evidence manifest는 로컬 JSON이고 DB persistence/retention은 아직 없다.
+
+## OpenRouter Model Default Update (2026-06-23)
+
+- 현재 목표: OpenRouter 기본 AI 모델을 기존 Qwen 계열에서 GLM-5.2로 전환한다. 공식 OpenRouter 모델 페이지 기준 model id는 `z-ai/glm-5.2`이며, GLM 5.2는 Z.ai의 reasoning model로 1M-token context window와 long-horizon agent workflow 용도를 지원한다고 확인했다.
+- 변경 파일: `.env.example`, `backend/config.py`, `backend/tests/test_p3_qwen_runtime_adapter.py`, `qwen_orchestrator.py`, `tests/test_orchestrator.py`, `docs/antigravity_qwen_harness_orchestration_prompts_v1.md`, `docs/qwen_harness_build_prompt_v1.md`, `docs/quant_ai_trading_runtime_environment_design_v1.md`, `project.md`.
+- 검증 결과: 진행 중. 기본 설정과 하네스 pin을 `z-ai/glm-5.2`로 변경했으며 실제 OpenRouter 네트워크 호출은 수행하지 않는다.
+- 다음 단계: 관련 단위 테스트와 selfcheck를 실행하고 검증 결과를 갱신한다.
+- 남은 위험: 기존 Python 모듈명과 런타임 adapter 이름은 `qwen_*` 호환성을 유지한다. 실제 GLM-5.2의 structured output/json_schema 지원, rate limit, 가격, latency는 유효한 OpenRouter key로 별도 승인된 read-only smoke에서 확인해야 한다.
+
+## OpenRouter Model Default Update Verification (2026-06-23)
+
+- 현재 목표: OpenRouter 기본 AI 모델과 하네스 pin을 Qwen 계열 대신 GLM-5.2로 전환한 상태를 검증한다.
+- 변경 파일: `.env.example`, `backend/config.py`, `backend/tests/test_p3_qwen_runtime_adapter.py`, `qwen_orchestrator.py`, `tests/test_orchestrator.py`, `QWEN.md`, `docs/antigravity_qwen_harness_orchestration_prompts_v1.md`, `docs/qwen_harness_build_prompt_v1.md`, `docs/quant_ai_trading_runtime_environment_design_v1.md`, `project.md`.
+- 검증 결과: targeted GLM/P5D 영향권 `31 passed`; `compileall backend qwen_orchestrator.py harness_models.py` PASS; `git diff --check` PASS; 예전 Qwen 기본 model slug와 Qwen 환경 기본값 잔존 없음. 실제 OpenRouter 네트워크 호출은 수행하지 않았다. `LIVE_AUTO_ENABLED=false`, `KIS_REAL_ORDER_ENABLED=false` 유지.
+- 다음 단계: 실제 GLM-5.2 structured output/json_schema 동작, latency, rate limit은 유효한 OpenRouter key로 별도 승인된 read-only smoke에서 확인한다.
+- 남은 위험: 기존 Python 모듈명과 adapter 이름은 `qwen_*` 호환성을 유지한다. 명칭까지 GLM으로 리브랜딩하려면 별도 브랜치에서 폭넓은 import/문서 리네임과 회귀 검증이 필요하다.
+
 ## P5C Factor Engine + Market Regime Handoff (2026-06-23)
 
 - 현재 목표: P5B `UniverseSnapshot` 중 PASS universe만 입력으로 받아 fixture/mock 기반 value, momentum, quality, low_volatility, liquidity, trading_value_flow factor snapshot과 market regime snapshot을 생성하고, Qwen 후보 생성 전 factor PASS gate를 fail-closed로 고정한다.
@@ -317,7 +342,7 @@ v2, 개별주식 매매 추가문서, 런타임 환경 설계, 공식 KIS Open A
 - Windows 개발 워크트리의 실전 실행 예시를 제거하고 `live_approval`·`live_auto` 요청을 fail-closed로 차단하도록 명시했다.
 - KIS 코드는 공식 `koreainvestment/open-trading-api`와 API 포털을 기준으로 구현하며, 기능별 참조 커밋·샘플 경로·TR ID·확인일을 기록하도록 정했다. 2026-06-11 확인 `main` 커밋은 `33e0e1e65cd1c8c8b639531483ec0b327087bab1`이다.
 - 공식 저장소의 `examples_llm`은 기능 단위 호출, `examples_user`는 통합 REST·WebSocket, `kis_auth.py`는 인증 구조, `domestic_stock`은 1차 현물 범위의 참조로 사용한다. 샘플의 직접 주문 호출은 프로젝트의 Risk Guard·Operator Approval Gate·OMS·Reconciler를 우회하지 않는다.
-- OpenRouter 모델 ID `qwen/qwen3.7-max`는 2026-06-11 기준 OpenRouter에 존재함을 확인했다. structured output 지원과 rate limit은 구현 시점 재검증 항목이다.
+- OpenRouter 모델 ID는 2026-06-23 기준 `z-ai/glm-5.2`로 전환했다. structured output 지원과 rate limit은 구현 시점 재검증 항목이다.
 - **Qwen-Harness 구축 상태 (API Key 미설정으로 실호출 대기):** 7개 전용 에이전트 정의 및 5개 스킬 지침 파일 생성 완료. 비동기 오케스트레이터 및 CLI 파워셸 실행기 구조물 구현 완료.
 - **Fail-Closed 가드 구현 완료 (로컬 로직 검증):** `TRADING_MODE=live_*` 조건 진입 시 `qwen_orchestrator.py` (L57-59) 및 `run-harness.ps1` (L104-107)에서 즉각 종료(exit code 1)되는 로직 구현.
 - **구조화 출력 감지 로직 구현 완료 (실호출 검증은 P0 기동 시):** `qwen_orchestrator.py` (L126-148)에 json_schema strict 및 json_object fallback 동적 감지 로직 구현 및 설계 완료. OpenRouter 401 인증 실패(유효하지 않은 API Key) 상태로 인해 실제 외부 LLM 호출 검증은 P0 기동 시 API Key가 정상 제공되었을 때 수행할 예정.�체결·포지션·리스크·감사·시스템 health 상태를 영속화한다.
@@ -330,11 +355,11 @@ v2, 개별주식 매매 추가문서, 런타임 환경 설계, 공식 KIS Open A
 - Windows 개발 워크트리의 실전 실행 예시를 제거하고 `live_approval`·`live_auto` 요청을 fail-closed로 차단하도록 명시했다.
 - KIS 코드는 공식 `koreainvestment/open-trading-api`와 API 포털을 기준으로 구현하며, 기능별 참조 커밋·샘플 경로·TR ID·확인일을 기록하도록 정했다. 2026-06-11 확인 `main` 커밋은 `33e0e1e65cd1c8c8b639531483ec0b327087bab1`이다.
 - 공식 저장소의 `examples_llm`은 기능 단위 호출, `examples_user`는 통합 REST·WebSocket, `kis_auth.py`는 인증 구조, `domestic_stock`은 1차 현물 범위의 참조로 사용한다. 샘플의 직접 주문 호출은 프로젝트의 Risk Guard·Operator Approval Gate·OMS·Reconciler를 우회하지 않는다.
-- OpenRouter 모델 ID `qwen/qwen3.7-max`는 2026-06-11 기준 OpenRouter에 존재함을 확인했다. structured output 지원과 rate limit은 구현 시점 재검증 항목이다.
+- OpenRouter 모델 ID는 2026-06-23 기준 `z-ai/glm-5.2`로 전환했다. structured output 지원과 rate limit은 구현 시점 재검증 항목이다.
 - **Qwen-Harness 구축 검증 완료:** 7개 전용 에이전트, 5개 스킬 모듈, 비동기 오케스트레이터 및 CLI 파워셸 실행기 구성 완료.
 - **Fail-Closed 검증 완료:** `TRADING_MODE=live_*` 주입 시 파워셸 실행기 및 오케스트레이터가 즉각 기동을 정지하여 실거래 환경 오작동을 원천 차단함을 확인.
 - **구조화 출력 감지 로직 구현 완료:** OpenRouter json_schema strict 모드와 json_object fallback 동적 감지 로직 구동 및 설계 완료 (실호출 검증은 P0 기동 시).
-- Qwen-Harness의 supervisor, architect, coder-core, coder-data, coder-oms, tester, auditor 모델을 모두 `qwen/qwen3.7-max`로 통일했다.
+- Qwen-Harness의 supervisor, architect, coder-core, coder-data, coder-oms, tester, auditor 모델을 모두 OpenRouter `z-ai/glm-5.2`로 통일했다.
 - Qwen-Harness NO-GO 보완 후 `.venv`에서 `python -m pytest -q`를 실행해 `13 passed`를 확인했다.
 - `PhasePlan`은 중복 태스크, 역할별 허용 경로 이탈, 상하위 경로 중첩, 하네스 제어 파일 소유를 거부한다.
 - tester는 `backend/tests/` 아래 테스트 파일을 `WorkResult`로 생성하고, 오케스트레이터가 그 파일을 쓴 뒤 실제 pytest를 실행한다. 종료 코드 5(테스트 미수집)는 하드 실패다.

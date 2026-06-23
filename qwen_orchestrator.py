@@ -36,7 +36,7 @@ BASE_DIR = Path(__file__).resolve().parent
 STATE_DIR = BASE_DIR / "state"
 STATE_DIR.mkdir(exist_ok=True)
 AUDIT_LOG_FILE = STATE_DIR / "audit_log.txt"
-MODEL_MAX = "qwen/qwen3.7-max"
+MODEL_MAX = "z-ai/glm-5.2"
 VALID_PHASES = ("P0", "P1", "P2", "P3")
 
 
