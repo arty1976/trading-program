@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P5B Universe Builder + Data Quality Deepening Handoff (2026-06-22)
+
+- 현재 목표: P5A `NormalizedCollectorResult` 네 종(listed stock, daily price, DART disclosure, financial statement)을 fixture/mock 경계 안에서 결합해 투자 가능 `UniverseSnapshot`을 만들고, 상폐·비활성·거래정지·관리종목·필수 가격 결측·stale·거래대금 부족·공시 위험·재무 결측을 후보 생성 전에 표준 reason code로 차단한다.
+- 변경 파일: `backend/data/__init__.py`, `backend/data/universe_models.py`, `backend/data/universe_builder.py`, `backend/data/universe_contracts.py`, `backend/data/universe_manifest.py`, `backend/tests/test_p5b_universe_models.py`, `backend/tests/test_p5b_universe_builder.py`, `backend/tests/test_p5b_universe_quality_gates.py`, `backend/tests/test_p5b_universe_manifest.py`, `project.md`.
+- 검증 결과: P5B 전용 `17 passed`; P5A collector, Data Quality, Factor/Qwen/candidate 경계 포함 영향 범위 `109 passed`; 전체 pytest `728 passed, 3 skipped, 9 warnings`; `compileall`, `git diff --check` PASS. fresh SQLite revision `009_database_restore_events`, Alembic drift 없음, `backend/main.py --selfcheck` PASS. 수동 fixture 결합은 universe `PASS`, included `005930`, excluded `000660`, manifest `network_calls=0`을 확인했다. 실제 KRX/DART/KIS/Telegram 네트워크는 호출하지 않았고 실거래 플래그도 변경하지 않았다.
+- 주요 구현: `UniverseSnapshot`, `UniverseMember`, `UniversePolicy`, `UniverseBuildManifest`; 표준 `UniverseReasonCode`와 사람이 읽을 수 있는 exclusion reason; deterministic output SHA-256과 네 collector lineage fingerprint; policy exclusion을 보존하는 PASS snapshot; source-wide stale/schema/status/empty 오류 또는 포함 종목 0건의 전체 FAIL; input warning의 universe WARN 승격; append-only secret-safe JSON manifest; factor row filtering과 factor/Qwen PASS universe 및 included-symbol 검증 경계.
+- 다음 단계: P5C에서 PASS universe만 입력으로 받는 factor snapshot 계산·랭킹·candidate selection 계약을 강화하고, universe snapshot ID/fingerprint를 factor 및 Qwen lineage에 필수로 연결한다. 실제 KRX/DART adapter와 real-data smoke는 여전히 별도 승인 단계로 유지한다.
+- 남은 위험: 기본 거래대금 기준과 blocked disclosure tag 집합은 최소 안전 정책이며 운영 캘리브레이션이 필요하다. stale 판정은 P5A batch target date에 의존하고 KRX 영업일 캘린더와 아직 결합되지 않았다. 재무 필수 필드는 assets/liabilities/equity의 존재만 확인하며 보고서 최신성·단위·연결/별도 기준은 후속 과제다. universe manifest는 로컬 JSON이고 DB persistence/retention은 아직 없다.
+
 ## P5A Data Collector Contract Handoff (2026-06-22)
 
 - 현재 목표: 실제 KRX/DART API ingestion을 열기 전에 fixture/mock 기반 collector 계약, 정규화 스키마, deterministic replay, secret-safe manifest, downstream fail-closed boundary를 고정한다. 자동 테스트와 기본 CLI 경로에서는 외부 API를 호출하지 않으며 real smoke는 `--real-smoke --confirm-real-data-smoke`의 이중 확인 없이는 실행되지 않는다.
