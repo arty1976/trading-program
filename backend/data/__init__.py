@@ -20,6 +20,28 @@ from .raw_ingestion import (
     SanitizedPayload,
     sanitize_payload,
 )
+from .factor_contracts import (
+    FactorUnusableError,
+    assert_factor_snapshot_usable_for_qwen_candidates,
+    assert_symbol_has_factor_evidence,
+    qwen_candidate_evidence_payload,
+)
+from .factor_engine import FactorEngine, FactorInputError
+from .factor_manifest import write_factor_manifest
+from .factor_models import (
+    CandidateFactorEvidence,
+    FACTOR_REASON_DESCRIPTIONS,
+    FACTOR_SCHEMA_VERSION,
+    FactorBuildManifest,
+    FactorName,
+    FactorPolicy,
+    FactorQualityStatus,
+    FactorReasonCode,
+    FactorScore,
+    FactorSnapshot,
+    MarketRegime,
+    MarketRegimeSnapshot,
+)
 from .universe_builder import UniverseBuilder
 from .universe_contracts import (
     UniverseUnusableError,
@@ -67,6 +89,25 @@ __all__ = [
     "SanitizedPayload",
     "requested_universe_hash",
     "sanitize_payload",
+    "FactorUnusableError",
+    "assert_factor_snapshot_usable_for_qwen_candidates",
+    "assert_symbol_has_factor_evidence",
+    "qwen_candidate_evidence_payload",
+    "FactorEngine",
+    "FactorInputError",
+    "write_factor_manifest",
+    "CandidateFactorEvidence",
+    "FACTOR_REASON_DESCRIPTIONS",
+    "FACTOR_SCHEMA_VERSION",
+    "FactorBuildManifest",
+    "FactorName",
+    "FactorPolicy",
+    "FactorQualityStatus",
+    "FactorReasonCode",
+    "FactorScore",
+    "FactorSnapshot",
+    "MarketRegime",
+    "MarketRegimeSnapshot",
     "UniverseBuilder",
     "UniverseUnusableError",
     "assert_symbol_in_investable_universe",

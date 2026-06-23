@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P5C Factor Engine + Market Regime Handoff (2026-06-23)
+
+- 현재 목표: P5B `UniverseSnapshot` 중 PASS universe만 입력으로 받아 fixture/mock 기반 value, momentum, quality, low_volatility, liquidity, trading_value_flow factor snapshot과 market regime snapshot을 생성하고, Qwen 후보 생성 전 factor PASS gate를 fail-closed로 고정한다.
+- 변경 파일: `backend/data/__init__.py`, `backend/data/factor_models.py`, `backend/data/factor_engine.py`, `backend/data/factor_contracts.py`, `backend/data/factor_manifest.py`, `backend/tests/test_p5c_factor_models.py`, `backend/tests/test_p5c_factor_engine.py`, `backend/tests/test_p5c_factor_contracts.py`, `backend/tests/test_p5c_factor_manifest.py`, `project.md`.
+- 검증 결과: P5C 전용 `17 passed`; P5A/P5B/P5C 및 AI validator/Qwen/candidate 영향 범위 `154 passed`; 전체 pytest `745 passed, 3 skipped, 9 warnings`; `compileall`, `git diff --check` PASS. fresh SQLite revision `009_database_restore_events`, Alembic drift 없음, `backend/main.py --selfcheck` PASS. P5C fixture 경로는 factor manifest `network_calls=0`을 유지하며 실제 KRX/DART/KIS/Telegram 네트워크를 호출하지 않는다. `LIVE_AUTO_ENABLED=false`, `KIS_REAL_ORDER_ENABLED=false`는 변경하지 않았다.
+- 주요 구현: `FactorSnapshot`, `FactorScore`, `MarketRegimeSnapshot`, `CandidateFactorEvidence`, `FactorBuildManifest`, `FactorPolicy`; 표준 `FactorReasonCode`와 human-readable reason description; PASS universe-only factor calculation; stale/missing/abnormal price·volume·trading value·financial·market-regime input 차단; deterministic output fingerprint와 universe lineage fingerprint; append-only secret-safe factor manifest; Qwen 후보 evidence payload 및 live 모드 CRISIS regime 차단 gate.
+- 다음 단계: P5D에서 factor snapshot의 candidate evidence를 Qwen 판단 입력 계약으로 확장하고, Qwen이 직접 주문하지 못하도록 reason_code/evidence 기반 후보 설명과 downstream validator 연결을 고정한다. 실제 KRX/DART adapter와 real-data smoke는 별도 승인 전까지 계속 제외한다.
+- 남은 위험: value factor는 fixture용 `market_cap` 입력에 의존하며 shares outstanding/float-adjusted market cap 공식 수집기는 아직 없다. 수급 factor는 fixture `foreign_net_buy`/`institution_net_buy` 최소 계약만 검증하며 production investor-flow taxonomy가 아니다. market regime은 KOSPI-like index/MA/breadth/volatility mock 입력 기반의 baseline이며 선물 확인 신호와 거래소 캘린더는 후속 과제다. factor manifest는 로컬 JSON이고 DB persistence/retention은 아직 없다.
+
 ## P5B Universe Builder + Data Quality Deepening Handoff (2026-06-22)
 
 - 현재 목표: P5A `NormalizedCollectorResult` 네 종(listed stock, daily price, DART disclosure, financial statement)을 fixture/mock 경계 안에서 결합해 투자 가능 `UniverseSnapshot`을 만들고, 상폐·비활성·거래정지·관리종목·필수 가격 결측·stale·거래대금 부족·공시 위험·재무 결측을 후보 생성 전에 표준 reason code로 차단한다.
