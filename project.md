@@ -62,9 +62,9 @@
 ## OpenRouter Model Default Update (2026-06-23)
 
 - 현재 목표: OpenRouter 기본 AI 모델을 기존 Qwen 계열에서 GLM-5.2로 전환한다. 공식 OpenRouter 모델 페이지 기준 model id는 `z-ai/glm-5.2`이며, GLM 5.2는 Z.ai의 reasoning model로 1M-token context window와 long-horizon agent workflow 용도를 지원한다고 확인했다.
-- 변경 파일: `.env.example`, `backend/config.py`, `backend/tests/test_p3_qwen_runtime_adapter.py`, `qwen_orchestrator.py`, `tests/test_orchestrator.py`, `docs/antigravity_qwen_harness_orchestration_prompts_v1.md`, `docs/qwen_harness_build_prompt_v1.md`, `docs/quant_ai_trading_runtime_environment_design_v1.md`, `project.md`.
-- 검증 결과: 진행 중. 기본 설정과 하네스 pin을 `z-ai/glm-5.2`로 변경했으며 실제 OpenRouter 네트워크 호출은 수행하지 않는다.
-- 다음 단계: 관련 단위 테스트와 selfcheck를 실행하고 검증 결과를 갱신한다.
+- 변경 파일: `.env`, `.env.example`, `backend/config.py`, `backend/tests/test_p3_qwen_runtime_adapter.py`, `qwen_orchestrator.py`, `tests/test_orchestrator.py`, `docs/antigravity_qwen_harness_orchestration_prompts_v1.md`, `docs/qwen_harness_build_prompt_v1.md`, `docs/quant_ai_trading_runtime_environment_design_v1.md`, `project.md`.
+- 검증 결과: 완료. `.env` 및 기본 설정을 `z-ai/glm-5.2`로 고정하고 가상환경에서 `pytest`를 수행하여 총 829개 테스트 통과 완료 (829 passed, 3 skipped, 9 warnings). 실제 OpenRouter 네트워크 호출은 배정된 모의/dry-run 환경 규격에 따라 제외되었다.
+- 다음 단계: 실제 GLM-5.2 structured output/json_schema 동작, latency, rate limit은 유효한 OpenRouter key로 별도 승인된 read-only smoke에서 확인한다.
 - 남은 위험: 기존 Python 모듈명과 런타임 adapter 이름은 `qwen_*` 호환성을 유지한다. 실제 GLM-5.2의 structured output/json_schema 지원, rate limit, 가격, latency는 유효한 OpenRouter key로 별도 승인된 read-only smoke에서 확인해야 한다.
 
 ## OpenRouter Model Default Update Verification (2026-06-23)

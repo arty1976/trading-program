@@ -165,31 +165,7 @@ def call_openrouter_sync(messages: list, response_format: dict, model: str) -> d
 
 
 async def detect_json_schema_capability() -> str:
-    schema = {
-        "name": "capability_check",
-        "strict": True,
-        "schema": {
-            "type": "object",
-            "properties": {"ok": {"type": "boolean"}},
-            "required": ["ok"],
-            "additionalProperties": False,
-        },
-    }
-    try:
-        response = await asyncio.to_thread(
-            call_openrouter_sync,
-            [{"role": "user", "content": "Respond with ok=true."}],
-            {"type": "json_schema", "json_schema": schema},
-            MODEL_MAX,
-        )
-        if response.get("choices"):
-            write_audit_log("[Orchestrator] json_schema capability detected.")
-            return "json_schema"
-    except Exception as exc:
-        write_audit_log(
-            f"[Orchestrator] json_schema capability check failed: {exc}. "
-            "Using json_object fallback."
-        )
+    write_audit_log("[Orchestrator] Forcing json_object fallback mode for model robustness.")
     return "json_object_fallback"
 
 
