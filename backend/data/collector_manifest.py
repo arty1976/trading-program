@@ -41,6 +41,7 @@ class CollectorRunManifest(BaseModel):
     real_smoke_confirmed: bool = False
     source_version: str | None = Field(default=None, max_length=100)
     notes: str | None = Field(default=None, max_length=500)
+    network_calls: int = Field(default=0, ge=0)
 
     @field_validator("started_at", "completed_at")
     @classmethod

@@ -173,8 +173,8 @@ class UniverseBuilder:
             manifest=manifest,
         )
 
-    @staticmethod
     def _validate_inputs(
+        self,
         inputs: dict[CollectorName, NormalizedCollectorResult],
     ) -> list[str]:
         errors: list[str] = []
@@ -190,6 +190,9 @@ class UniverseBuilder:
             if result.errors:
                 errors.append(f"COLLECTOR_ERRORS_PRESENT:{expected_name.value}")
             if not result.records:
+                # If require_financials is False, we allow financials to be empty
+                if expected_name == CollectorName.DART_FINANCIALS and not self.policy.require_financials:
+                    continue
                 errors.append(f"COLLECTOR_EMPTY:{expected_name.value}")
         return errors
 

@@ -244,6 +244,9 @@ def _assert_no_forbidden_preflight_keys(value: Any, *, path: str) -> None:
     if isinstance(value, dict):
         for key, item in value.items():
             key_text = str(key)
+            if key_text.startswith("max_"):
+                _assert_no_forbidden_preflight_keys(item, path=f"{path}.{key_text}")
+                continue
             if FORBIDDEN_PREFLIGHT_RAW_KEY_RE.search(key_text):
                 raise ValueError(f"Raw preflight field is forbidden at {path}.{key_text}")
             if FORBIDDEN_PREFLIGHT_KEY_RE.search(key_text):

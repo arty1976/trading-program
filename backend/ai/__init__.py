@@ -33,6 +33,10 @@ from .decision_bridge_models import (
     TargetWeightBoundedDecision,
     assert_decision_bridge_safe,
 )
+from .mock_decision_bridge import (
+    MockAIDecisionBridge,
+    MockDecisionBridgeError,
+)
 from .validator import AIDecisionValidator, AIDecisionPayload
 from .validation_policy import AIDecisionValidationPolicy
 from .validation_result import AIDecisionValidationResult
@@ -67,6 +71,8 @@ __all__ = [
     "AIDecisionInputPacket",
     "TargetWeightBoundedDecision",
     "assert_decision_bridge_safe",
+    "MockAIDecisionBridge",
+    "MockDecisionBridgeError",
     "AIDecisionValidator",
     "AIDecisionPayload",
     "AIDecisionValidationPolicy",
