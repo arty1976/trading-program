@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P5I Candidate Order Builder Integration / Risk Guard Preflight Handoff (2026-06-25)
+
+- 현재 목표: P5H PASS `TradeIntentSnapshot`만 기존 P3 `CandidateOrderBuilder` 내부 경계로 전달하고, 생성된 후보 주문을 OMS로 제출하지 않은 채 `RiskGuard` PASS/WARN/FAIL preflight evidence로 봉인한다. 실제 OMS 제출, KIS 호출, OpenRouter/Telegram 호출은 수행하지 않는다.
+- 변경 파일: `backend/trading/candidate_order_preflight_models.py`, `backend/trading/candidate_order_preflight.py`, `backend/trading/candidate_order_preflight_manifest.py`, `backend/tests/conftest.py`, `backend/tests/test_p5i_candidate_order_preflight_models.py`, `backend/tests/test_p5i_candidate_order_preflight_builder.py`, `backend/tests/test_p5i_candidate_order_preflight_manifest.py`, `project.md`.
+- 검증 결과: P5I 전용 `10 passed`; P5H/P5I + CandidateOrderBuilder/RiskGuard 영향권 `60 passed`; 전체 pytest `829 passed, 3 skipped, 9 warnings`; `compileall backend qwen_orchestrator.py harness_models.py -q` PASS; `git diff --check` PASS; fresh SQLite Alembic `upgrade head` revision `009_database_restore_events`, `alembic check` drift 없음; fresh SQLite `backend/main.py --selfcheck` PASS. 검증 중 실제 KIS/OpenRouter/Telegram/OMS 네트워크 호출은 수행하지 않았다.
+- 주요 구현: `CandidateOrderPreflightMarketInput`, `CandidateOrderPreflightEvidence`, `CandidateOrderPreflightSnapshot`, `CandidateOrderPreflightManifest`, `CandidateOrderPreflightPolicy`; P5H lineage와 P5E/P5F/P5G linkage 재검증; `TradeIntentDelta`를 내부 `AIDecisionPayload`/`TradingPipelineContext`로 변환; `CandidateOrderBuilder` output을 내부에서만 사용해 `RiskGuardInput`으로 전달; RiskGuard FAIL은 전 모드 차단, WARN은 `live_auto` 차단, dry_run WARN은 review-required 상태로 보존; manifest/evidence에는 quantity, price, order_value, broker/client id, raw broker/KIS payload를 저장하지 않는 redacted evidence만 기록; `oms_submit_attempted=false` 고정.
+- 다음 단계: P5J Paper Trading End-to-End Dry Run에서 P5A~P5I 체인을 실제 네트워크 없이 paper/dry-run fixture로 한 바퀴 연결하고, CandidateOrder/RiskGuard 이후에도 Approval/OMS 제출이 열리지 않는지 확인한다.
+- 남은 위험: P5I는 CandidateOrderBuilder와 RiskGuard를 fixture/mock 입력으로 연결했으며 실제 시장가/호가, KIS read-only account, real-time pending order, broker submission은 수행하지 않았다. CandidateOrderBuilder 내부에서는 quantity/price가 계산되지만 P5I evidence에는 저장하지 않는다. 실제 주문 경로로 확장하기 전 P5J/P6에서 approval gate, OMS idempotency, reconciler freshness, live gate를 다시 fail-closed로 묶어야 한다.
+
 ## P5H Trade Intent Delta Builder / Candidate Order Intent Boundary Handoff (2026-06-25)
 
 - 현재 목표: P5E `PortfolioTargetSnapshot`, P5F `AIDecisionBridgeResult`, P5G `PortfolioStateSnapshot`이 모두 PASS일 때만 주문 전 단계의 `TradeIntentDelta` evidence를 만든다. 이 단계는 실제 주문 수량, 주문가, broker identifier를 만들지 않고 OMS/KIS/OpenRouter/Telegram 네트워크 호출도 하지 않는다.
