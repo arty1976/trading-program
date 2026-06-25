@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P5H Trade Intent Delta Builder / Candidate Order Intent Boundary Handoff (2026-06-25)
+
+- 현재 목표: P5E `PortfolioTargetSnapshot`, P5F `AIDecisionBridgeResult`, P5G `PortfolioStateSnapshot`이 모두 PASS일 때만 주문 전 단계의 `TradeIntentDelta` evidence를 만든다. 이 단계는 실제 주문 수량, 주문가, broker identifier를 만들지 않고 OMS/KIS/OpenRouter/Telegram 네트워크 호출도 하지 않는다.
+- 변경 파일: `backend/trading/trade_intent_models.py`, `backend/trading/trade_intent_builder.py`, `backend/trading/trade_intent_contracts.py`, `backend/trading/trade_intent_manifest.py`, `backend/tests/conftest.py`, `backend/tests/test_p5h_trade_intent_models.py`, `backend/tests/test_p5h_trade_intent_builder.py`, `backend/tests/test_p5h_trade_intent_contracts.py`, `backend/tests/test_p5h_trade_intent_manifest.py`, `project.md`.
+- 검증 결과: P5H 전용 `13 passed`; P5E/P5F/P5G/P5H 영향권 `66 passed`; 전체 pytest `819 passed, 3 skipped, 9 warnings`; `compileall backend qwen_orchestrator.py harness_models.py -q` PASS; `git diff --check` PASS; fresh SQLite Alembic `upgrade head` revision `009_database_restore_events`, `alembic check` drift 없음; fresh SQLite `backend/main.py --selfcheck` PASS. 검증 중 실제 KIS/OpenRouter/Telegram/OMS 네트워크 호출은 수행하지 않았다.
+- 주요 구현: `TradeIntentDelta`, `TradeIntentSnapshot`, `TradeIntentManifest`, `TradeIntentLineage`, `TradeIntentPolicy`, `TradeIntentReasonCode`, `TradeIntentSideHint`; `target_weight - current_weight` 기반 `weight_delta` 계산; `BUY/SELL/REDUCE/EXIT/HOLD` side hint; `max_notional_hint`, `cash_impact_hint`; P5G portfolio-state compatibility gate 재사용으로 pending conflict, cash shortfall, exposure breach, daily usage, lineage mismatch, upstream network_calls>0 fail-closed; Candidate Order Builder 전단 `assert_trade_intent_ready_for_candidate_order_builder` 계약; append-only secret/order-field-safe manifest.
+- 다음 단계: P5I Candidate Order Builder Integration / Risk Guard Preflight에서 P5H PASS trade intent만 기존 P3 Candidate Order Builder와 연결하되, 주문 수량/가격 산출 직전 Risk Guard, Approval Gate, OMS 전단 fail-closed 체인을 유지한다.
+- 남은 위험: P5H는 fixture/mock 기반 delta evidence만 생성하며 실제 KIS read-only portfolio state와 real-time pending order 상태는 사용하지 않았다. `max_notional_hint`는 주문 한도가 아니라 다음 단계 preflight용 보수적 힌트이며, 실제 수량·호가·tick size·liquidity cap은 P5I/P6 Risk Guard에서 다시 검증해야 한다. Trade intent manifest는 로컬 JSON evidence이고 DB persistence/retention 정책은 아직 없다.
+
 ## P5G Portfolio State Contract / Current Holdings & Cash Boundary Handoff (2026-06-25)
 
 - 현재 목표: P5F까지 생성된 target-weight alignment가 실제 주문 수량으로 넘어가기 전에, 현재 보유·현금·pending order·daily usage·sector/theme exposure를 read-only `PortfolioStateSnapshot` 계약으로 검증한다. 이 단계는 실제 KIS 계좌 조회, OMS 주문, OpenRouter/GLM, Telegram 호출을 하지 않고 fixture/mock provider만 사용한다.
