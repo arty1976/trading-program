@@ -1,0 +1,42 @@
+{
+  "as_of_date": "2026-06-22",
+  "state_timestamp": "2026-06-22T16:25:00+09:00",
+  "cash": {
+    "currency": "KRW",
+    "available_cash_krw": "-1",
+    "settled_cash_krw": "0",
+    "total_cash_krw": "-1",
+    "total_equity_krw": "100000000",
+    "cash_weight": "0.00",
+    "updated_at": "2026-06-22T16:25:00+09:00"
+  },
+  "positions": [
+    {
+      "symbol": "005930",
+      "name": "Samsung Electronics",
+      "held_shares": -1,
+      "market_value_krw": "0",
+      "current_weight": "0.00",
+      "sector": "KOSPI",
+      "theme": "SEMICONDUCTOR",
+      "updated_at": "2026-06-22T16:25:00+09:00"
+    }
+  ],
+  "pending_orders": [],
+  "exposures": {
+    "gross_exposure": "0.00",
+    "cash_weight": "0.00",
+    "sector_weights": {},
+    "theme_weights": {},
+    "updated_at": "2026-06-22T16:25:00+09:00"
+  },
+  "daily_usage": {
+    "as_of_date": "2026-06-22",
+    "used_order_count": 0,
+    "max_order_count": 10,
+    "used_gross_buy_weight": "0.00",
+    "max_gross_buy_weight": "0.50",
+    "used_notional_krw": "0",
+    "max_notional_krw": "20000000"
+  }
+}

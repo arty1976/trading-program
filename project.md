@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P5G Portfolio State Contract / Current Holdings & Cash Boundary Handoff (2026-06-25)
+
+- 현재 목표: P5F까지 생성된 target-weight alignment가 실제 주문 수량으로 넘어가기 전에, 현재 보유·현금·pending order·daily usage·sector/theme exposure를 read-only `PortfolioStateSnapshot` 계약으로 검증한다. 이 단계는 실제 KIS 계좌 조회, OMS 주문, OpenRouter/GLM, Telegram 호출을 하지 않고 fixture/mock provider만 사용한다.
+- 변경 파일: `backend/portfolio/__init__.py`, `backend/portfolio/models.py`, `backend/portfolio/fixture_loader.py`, `backend/portfolio/state_builder.py`, `backend/portfolio/state_contracts.py`, `backend/portfolio/state_manifest.py`, `tests/fixtures/portfolio/portfolio_state_pass.json`, `tests/fixtures/portfolio/portfolio_state_invalid.json`, `backend/tests/test_p5g_portfolio_models.py`, `backend/tests/test_p5g_portfolio_state_builder.py`, `backend/tests/test_p5g_portfolio_state_contracts.py`, `backend/tests/test_p5g_portfolio_manifest.py`, `project.md`.
+- 검증 결과: P5G 전용 `19 passed`; P5E/P5F/P5G 영향권 `53 passed`; 전체 pytest `806 passed, 3 skipped, 9 warnings`; `compileall backend qwen_orchestrator.py harness_models.py -q` PASS; `git diff --check` PASS; fresh SQLite Alembic `upgrade head` revision `009_database_restore_events`, `alembic check` drift 없음; fresh SQLite `backend/main.py --selfcheck` PASS. 검증 중 실제 KIS/OpenRouter/Telegram/OMS 네트워크 호출은 수행하지 않았다.
+- 주요 구현: `PortfolioStateSnapshot`, `CashSnapshot`, `PositionSnapshot`, `PendingOrderSnapshot`, `ExposureSnapshot`, `DailyUsageSnapshot`, `PortfolioStateManifest`, `PortfolioStateReasonCode`; fixture 기반 `PortfolioStateProviderResult`/`FixturePortfolioStateProvider`; stale/missing/mismatch/negative cash/invalid position/pending conflict/daily usage/exposure/network_calls>0 fail-closed; `held_shares`와 `remaining_shares`만 사용하고 executable order field(`quantity`, `order_price`, `broker_order_id`, `account_no`, `hashkey`, `tr_id`)와 raw broker/KIS/account/secret-like field를 차단; P5E `PortfolioTargetSnapshot`과 P5F bridge result에 대한 별도 portfolio-state compatibility gate; append-only secret/order-field-safe manifest.
+- 다음 단계: P5H Candidate Order Intent Boundary에서 P5G portfolio state gate를 통과한 target/AI decision만 대상으로 하되, 여전히 실제 주문을 열지 않고 주문 후보와 OMS 전단 계약을 안전하게 연결한다.
+- 남은 위험: 현재 portfolio state는 fixture/mock provider 기반이며 실제 KIS read-only account smoke는 수행하지 않았다. 실계좌 조회를 붙일 때는 계좌번호·토큰·raw broker payload 저장 금지, fresh reconciliation 선행, pending order와 현금 가용성의 장중 stale 정책을 별도로 검증해야 한다. DB persistence/retention 정책은 아직 JSON manifest 수준이다.
+
 ## P5F AI Decision Bridge / Target Weight Alignment Gate Handoff (2026-06-23)
 
 - 현재 목표: P5E `PortfolioTargetSnapshot`과 `TargetWeightDecisionEvidence`를 기존 AI Decision Validator 앞단에 연결하는 bridge를 구현한다. 이 단계는 OpenRouter/GLM 호출, 주문 생성, OMS/KIS/Telegram 호출을 하지 않으며 mock AI decision JSON이 P5E target-weight evidence 범위 안에 있는지만 검증한다.
