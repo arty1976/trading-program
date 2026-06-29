@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -17,6 +18,9 @@ from backend.trading.candidate_order_preflight_models import (
     CandidateOrderPreflightMarketInput,
 )
 from backend.trading.trade_intent_builder import TradeIntentDeltaBuilder
+from backend.paper_trading.ledger_engine import PaperLedgerEngine
+from backend.paper_trading.ledger_models import PaperMarketSnapshot
+from backend.trading.paper_e2e_runner import run_paper_e2e_dry_run
 
 
 P5G_PORTFOLIO_FIXTURES = (
@@ -97,5 +101,45 @@ def build_candidate_order_preflight_context(
             **overrides,
         )
         return target, bridge_result, state, trade_intent, snapshot
+
+    return _build
+
+
+@pytest.fixture
+def p6a_now():
+    return datetime(2026, 6, 22, 16, 31, tzinfo=P5H_KST)
+
+
+@pytest.fixture
+def p6a_result():
+    return run_paper_e2e_dry_run()
+
+
+@pytest.fixture
+def p6a_market_factory(p6a_result, p6a_now):
+    def _build(**overrides):
+        payload = {
+            "symbol": p6a_result.redacted_preflight.symbol,
+            "as_of_date": p6a_result.manifest.as_of_date,
+            "observed_at": p6a_now,
+            "reference_price_krw": Decimal("71000"),
+            "available_quantity": 1000,
+        }
+        payload.update(overrides)
+        return PaperMarketSnapshot.model_validate(payload)
+
+    return _build
+
+
+@pytest.fixture
+def p6a_engine_factory(p6a_result, p6a_now):
+    def _build(**overrides):
+        return PaperLedgerEngine(
+            p5j_manifest=overrides.pop("p5j_manifest", p6a_result.manifest),
+            starting_cash_krw=overrides.pop("starting_cash_krw", Decimal("100000000")),
+            initial_positions=overrides.pop("initial_positions", None),
+            created_at=overrides.pop("created_at", p6a_now),
+            **overrides,
+        )
 
     return _build

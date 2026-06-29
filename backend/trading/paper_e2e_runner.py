@@ -35,6 +35,7 @@ from backend.trading.paper_e2e_models import (
     PaperE2EStepName,
     PaperE2EStepStatus,
     RedactedPreflightSummary,
+    redacted_preflight_fingerprint,
 )
 from backend.trading.trade_intent_builder import TradeIntentDeltaBuilder
 
@@ -461,16 +462,24 @@ class PaperE2ERunner:
         )
         assert_paper_e2e_ready(manifest)
         evidence = preflight.evidence[0]
+        preflight_summary = {
+            "symbol": evidence.symbol,
+            "strategy_id": evidence.strategy_id,
+            "side_hint": evidence.side_hint.value,
+            "risk_guard_status": str(evidence.risk_guard_status),
+            "risk_guard_allowed": evidence.risk_guard_allowed,
+            "risk_guard_score": evidence.risk_guard_score,
+            "builder_notional_hint_krw": evidence.builder_notional_hint_krw,
+            "preflight_output_fingerprint": preflight.output_fingerprint,
+            "reason_codes": [code.value for code in evidence.reason_codes],
+            "builder_output_redacted": True,
+            "executable_order_fields_present": False,
+        }
         return PaperE2ERunResult(
             manifest=manifest,
             redacted_preflight=RedactedPreflightSummary(
-                symbol=evidence.symbol,
-                strategy_id=evidence.strategy_id,
-                side_hint=evidence.side_hint.value,
-                risk_guard_status=str(evidence.risk_guard_status),
-                risk_guard_allowed=evidence.risk_guard_allowed,
-                risk_guard_score=evidence.risk_guard_score,
-                reason_codes=[code.value for code in evidence.reason_codes],
+                **preflight_summary,
+                summary_fingerprint=redacted_preflight_fingerprint(preflight_summary),
             ),
         )
 

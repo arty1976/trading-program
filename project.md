@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P6A Paper Trading Ledger / Simulated Fill Engine Handoff (2026-06-29)
+
+- 현재 목표: P5J PASS `PaperE2EManifest`와 P5I redacted preflight evidence만 입력으로 받아 실제 OMS/KIS 제출 없이 paper order ledger와 deterministic simulated fill을 생성한다. 부분체결·완전체결·취소·만료, 모의 수수료·거래세·슬리피지, 체결 후 현금·포지션·realized/unrealized PnL을 fixture/mock 기반으로 검증한다.
+- 변경 파일: `backend/paper_trading/__init__.py`, `backend/paper_trading/ledger_models.py`, `backend/paper_trading/ledger_engine.py`, `backend/paper_trading/fill_engine.py`, `backend/paper_trading/cost_model.py`, `backend/paper_trading/pnl_engine.py`, `backend/paper_trading/ledger_manifest.py`, `backend/tests/test_p6a_ledger_models.py`, `backend/tests/test_p6a_fill_engine.py`, `backend/tests/test_p6a_cost_model.py`, `backend/tests/test_p6a_pnl_engine.py`, `backend/tests/test_p6a_ledger_manifest.py`, `backend/tests/conftest.py`, `backend/trading/paper_e2e_models.py`, `backend/trading/paper_e2e_runner.py`, `project.md`.
+- 검증 결과: P6A 전용 `30 passed`; P5J/P6A 영향권 `54 passed`; 전체 pytest `883 passed, 3 skipped, 9 warnings`; `compileall backend qwen_orchestrator.py harness_models.py -q` PASS; fresh SQLite Alembic `upgrade head` revision `009_database_restore_events`, `alembic check` drift 없음; fresh SQLite `backend/main.py --selfcheck` PASS. 실제 KIS/OpenRouter/Telegram/OMS 네트워크 호출과 OMS submit은 수행하지 않았다.
+- 주요 구현: P5J/P5I/summary fingerprint를 재검증하는 `PaperLedgerEngine`; `paper_order_id`와 `simulated_fill_id`만 사용하는 paper-only ID 경계; CREATED→ACTIVE→PARTIALLY_FILLED→FILLED 및 CANCELLED/EXPIRED 상태 전이; fixture 가용수량 기반 deterministic partial fill; BUY/SELL 불리한 방향의 configurable slippage, commission, sell transaction tax; 체결별 현금·평균원가·포지션·realized PnL 갱신; mark-to-market unrealized/net/gross-before-cost PnL snapshot; append-only secret/raw/broker-id-safe ledger manifest; `network_calls=0`, `oms_submit_attempted=false`, broker/account identifier 부재 강제.
+- 다음 단계: P6B Durable Paper Ledger Persistence / Replay & Reconciliation에서 현재 in-memory ledger를 append-only DB event/manifest로 저장하고, 재시작 후 deterministic replay, 중복 fill 방지, paper session reconciliation과 일별 성과 attribution을 검증한다.
+- 남은 위험: 현재 ledger는 프로세스 메모리 기반이며 재시작 persistence와 동시 worker locking이 없다. 비용률은 검증용 configurable simulation 기본값으로 실제 증권사 요율·시장별 세제와 자동 동기화되지 않는다. 단일 P5J 후보 중심 fixture이며 다종목 동시 체결, 호가잔량·장중 가격경로, corporate action, 정정 주문은 아직 모델링하지 않았다. 실제 KIS 가상계좌나 live broker 식별자는 생성·저장하지 않았다.
+
 ## P5J Paper Trading End-to-End Dry Run Handoff (2026-06-29)
 
 - 현재 목표: 기존 P5A Collector Contract부터 P5I Candidate Order/Risk Guard Preflight까지를 fixture/mock 기반 `dry_run`으로 한 바퀴 연결하고, 단계별 상태·입출력 지문·전체 lineage 지문을 secret/order-field-safe manifest로 남긴다. Approval Gate와 OMS submit은 호출하지 않으며 실제 KRX/DART/KIS/OpenRouter/Telegram/OMS 네트워크 호출을 수행하지 않는다.

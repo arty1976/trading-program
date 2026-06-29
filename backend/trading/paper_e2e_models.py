@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -197,9 +199,18 @@ class RedactedPreflightSummary(BaseModel):
     risk_guard_status: str = Field(min_length=1, max_length=20)
     risk_guard_allowed: bool
     risk_guard_score: Decimal = Field(ge=0)
+    builder_notional_hint_krw: Decimal = Field(gt=0)
+    preflight_output_fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
+    summary_fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
     reason_codes: list[str] = Field(min_length=1)
     builder_output_redacted: Literal[True] = True
     executable_order_fields_present: Literal[False] = False
+
+    @model_validator(mode="after")
+    def validate_summary_fingerprint(self) -> "RedactedPreflightSummary":
+        if redacted_preflight_fingerprint(self) != self.summary_fingerprint:
+            raise ValueError("Redacted preflight summary fingerprint mismatch")
+        return self
 
 
 class PaperE2EManifest(BaseModel):
@@ -242,3 +253,19 @@ class PaperE2ERunResult(BaseModel):
     def model_post_init(self, __context: Any) -> None:
         if self.manifest.status is PaperE2EStatus.PASS and self.redacted_preflight is None:
             raise ValueError("PASS P5J result requires redacted preflight evidence")
+
+
+def redacted_preflight_fingerprint(value: Any) -> str:
+    if hasattr(value, "model_dump"):
+        payload = value.model_dump(mode="json", exclude={"summary_fingerprint"})
+    else:
+        payload = dict(value)
+        payload.pop("summary_fingerprint", None)
+    canonical = json.dumps(
+        payload,
+        ensure_ascii=True,
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
