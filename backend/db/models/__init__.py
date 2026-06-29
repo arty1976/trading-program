@@ -18,6 +18,14 @@ from .market import (
     StockStatusEvent,
 )
 from .portfolio import Position, PortfolioSnapshot
+from .paper import (
+    PaperCashLedgerEntry,
+    PaperOrderRecord,
+    PaperPositionLedgerEntry,
+    PaperReconciliationRun,
+    PaperSession,
+    SimulatedFillRecord,
+)
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import (
     AlertOutbox,
@@ -35,6 +43,8 @@ __all__ = [
     "MarketRegime", "MarketRegimeSnapshot", "StockFactor",
     "StockFuturesDaily", "StockStatusEvent",
     "Position", "PortfolioSnapshot",
+    "PaperCashLedgerEntry", "PaperOrderRecord", "PaperPositionLedgerEntry",
+    "PaperReconciliationRun", "PaperSession", "SimulatedFillRecord",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "OperatorApproval", "AlertOutbox", "DatabaseRestoreEvent",
     "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"

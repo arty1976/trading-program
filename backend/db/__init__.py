@@ -6,6 +6,8 @@ from .models import (
     MarketDailyPrice, ListedStockHistory, StockFactor, 
     StockFuturesDaily, IndexFuturesDaily, MarketRegime,
     Position, PortfolioSnapshot,
+    PaperCashLedgerEntry, PaperOrderRecord, PaperPositionLedgerEntry,
+    PaperReconciliationRun, PaperSession, SimulatedFillRecord,
     AIDecision, Order, Execution, AuditLog, RiskEvent,
     AlertOutbox, DatabaseRestoreEvent, ReconciliationCheckpoint, SystemHealth, SafetyLatch
 )
@@ -25,6 +27,8 @@ __all__ = [
     "MarketDailyPrice", "ListedStockHistory", "StockFactor", 
     "StockFuturesDaily", "IndexFuturesDaily", "MarketRegime",
     "Position", "PortfolioSnapshot",
+    "PaperCashLedgerEntry", "PaperOrderRecord", "PaperPositionLedgerEntry",
+    "PaperReconciliationRun", "PaperSession", "SimulatedFillRecord",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "AlertOutbox", "DatabaseRestoreEvent", "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"
 ]

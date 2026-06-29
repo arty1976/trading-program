@@ -6,7 +6,12 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
+import pytest_asyncio
+from sqlalchemy import event
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from backend.db.base import Base
+import backend.db.models  # noqa: F401
 from backend.ai.decision_bridge import validate_ai_decision_against_target
 from backend.portfolio.fixture_loader import load_portfolio_state_fixture
 from backend.portfolio.state_builder import PortfolioStateBuilder
@@ -21,6 +26,13 @@ from backend.trading.trade_intent_builder import TradeIntentDeltaBuilder
 from backend.paper_trading.ledger_engine import PaperLedgerEngine
 from backend.paper_trading.ledger_models import PaperMarketSnapshot
 from backend.paper_trading.pnl_engine import PaperPnLEngine
+from backend.paper_trading.reconciliation_engine import (
+    PaperLedgerReconciliationEngine,
+)
+from backend.paper_trading.persistence_repository import (
+    PaperLedgerPersistenceRepository,
+)
+from backend.paper_trading.session_replay import PaperSessionReplayService
 from backend.trading.paper_e2e_runner import run_paper_e2e_dry_run
 
 
@@ -174,4 +186,66 @@ def p6b_bundle(p6a_result, p6a_market_factory, p6a_engine_factory, p6a_now):
         "ledger": ledger,
         "pnl": pnl,
         "now": p6a_now + timedelta(seconds=3),
+    }
+
+
+@pytest.fixture
+def p6c_bundle(p6b_bundle):
+    reconciliation = PaperLedgerReconciliationEngine().reconcile(
+        ledger=p6b_bundle["ledger"],
+        pnl=p6b_bundle["pnl"],
+        now=p6b_bundle["now"],
+    )
+    return {
+        **p6b_bundle,
+        "reconciliation": reconciliation,
+        "persisted_at": p6b_bundle["now"] + timedelta(seconds=1),
+        "replayed_at": p6b_bundle["now"] + timedelta(seconds=2),
+    }
+
+
+@pytest_asyncio.fixture
+async def p6c_database(tmp_path):
+    database_path = tmp_path / "p6c-paper-ledger.db"
+    engine = create_async_engine(
+        f"sqlite+aiosqlite:///{database_path.as_posix()}"
+    )
+
+    @event.listens_for(engine.sync_engine, "connect")
+    def _enable_foreign_keys(dbapi_connection, _connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    yield {
+        "path": database_path,
+        "engine": engine,
+        "factory": factory,
+    }
+    await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def p6c_persisted(p6c_bundle, p6c_database):
+    async with p6c_database["factory"]() as session:
+        repository = PaperLedgerPersistenceRepository(session)
+        receipt = await repository.persist_session(
+            ledger=p6c_bundle["ledger"],
+            pnl=p6c_bundle["pnl"],
+            reconciliation=p6c_bundle["reconciliation"],
+            now=p6c_bundle["persisted_at"],
+        )
+        await session.commit()
+        replay = await PaperSessionReplayService(repository).replay_session(
+            receipt.paper_session_id,
+            now=p6c_bundle["replayed_at"],
+        )
+    return {
+        **p6c_bundle,
+        "receipt": receipt,
+        "replay": replay,
+        "database": p6c_database,
     }
