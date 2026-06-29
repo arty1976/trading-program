@@ -221,6 +221,7 @@ class PaperLedgerSnapshot(BaseModel):
     starting_cash_krw: Decimal = Field(ge=0)
     starting_equity_krw: Decimal = Field(ge=0)
     cash_balance_krw: Decimal = Field(ge=0)
+    opening_positions: list[PaperPosition]
     orders: list[PaperOrder]
     fills: list[SimulatedFill]
     positions: list[PaperPosition]
@@ -246,6 +247,9 @@ class PaperLedgerSnapshot(BaseModel):
             raise ValueError("Paper ledger updated_at precedes created_at")
         order_ids = [order.paper_order_id for order in self.orders]
         fill_ids = [fill.simulated_fill_id for fill in self.fills]
+        opening_symbols = [position.symbol for position in self.opening_positions]
+        if len(opening_symbols) != len(set(opening_symbols)):
+            raise ValueError("Paper ledger opening position symbols must be unique")
         if len(order_ids) != len(set(order_ids)) or len(fill_ids) != len(set(fill_ids)):
             raise ValueError("Paper ledger IDs must be unique")
         if any(fill.paper_order_id not in set(order_ids) for fill in self.fills):
@@ -351,6 +355,10 @@ def calculate_paper_ledger_output_fingerprint(ledger: PaperLedgerSnapshot) -> st
             "starting_cash_krw": str(ledger.starting_cash_krw),
             "starting_equity_krw": str(ledger.starting_equity_krw),
             "cash_balance_krw": str(ledger.cash_balance_krw),
+            "opening_positions": [
+                position.model_dump(mode="json")
+                for position in ledger.opening_positions
+            ],
             "orders": [order.model_dump(mode="json") for order in ledger.orders],
             "fills": [fill.model_dump(mode="json") for fill in ledger.fills],
             "positions": [

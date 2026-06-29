@@ -63,6 +63,10 @@ class PaperLedgerEngine:
         self.updated_at = created_at
         self.starting_cash_krw = starting_cash
         self.cash_balance_krw = starting_cash
+        self._opening_positions = [
+            position.model_copy(deep=True)
+            for position in sorted(positions, key=lambda item: item.symbol)
+        ]
         self._positions = {position.symbol: position.model_copy(deep=True) for position in positions}
         self.starting_equity_krw = _money(
             starting_cash + sum(
@@ -72,10 +76,10 @@ class PaperLedgerEngine:
         )
         self._orders: dict[str, PaperOrder] = {}
         self._fills: list[SimulatedFill] = []
-        self.realized_pnl_krw = Decimal("0")
-        self.total_commission_krw = Decimal("0")
-        self.total_transaction_tax_krw = Decimal("0")
-        self.total_slippage_cost_krw = Decimal("0")
+        self.realized_pnl_krw = Decimal("0.00")
+        self.total_commission_krw = Decimal("0.00")
+        self.total_transaction_tax_krw = Decimal("0.00")
+        self.total_slippage_cost_krw = Decimal("0.00")
         self.fill_engine = fill_engine or SimulatedFillEngine()
         self.ledger_id = "PL-" + paper_fingerprint(
             {
@@ -267,6 +271,10 @@ class PaperLedgerEngine:
             "starting_cash_krw": str(self.starting_cash_krw),
             "starting_equity_krw": str(self.starting_equity_krw),
             "cash_balance_krw": str(self.cash_balance_krw),
+            "opening_positions": [
+                position.model_dump(mode="json")
+                for position in self._opening_positions
+            ],
             "orders": [order.model_dump(mode="json") for order in orders],
             "fills": [fill.model_dump(mode="json") for fill in fills],
             "positions": [position.model_dump(mode="json") for position in positions],
@@ -284,6 +292,10 @@ class PaperLedgerEngine:
             starting_cash_krw=self.starting_cash_krw,
             starting_equity_krw=self.starting_equity_krw,
             cash_balance_krw=self.cash_balance_krw,
+            opening_positions=[
+                position.model_copy(deep=True)
+                for position in self._opening_positions
+            ],
             orders=orders,
             fills=fills,
             positions=positions,

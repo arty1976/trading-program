@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P6B Paper Ledger Reconciliation / Invariant Audit Handoff (2026-06-29)
+
+- 현재 목표: P6A `PaperLedgerSnapshot`과 `PaperPnLSnapshot`을 입력으로 받아 order/fill/cash/position/cost/PnL 정합성을 fail-closed로 감사하고, 같은 입력의 deterministic replay가 동일 ledger/PnL fingerprint를 생성하는지 검증한다. 실제 OMS/KIS/OpenRouter/Telegram 호출과 broker/account identifier 사용은 계속 금지한다.
+- 변경 파일: `backend/paper_trading/__init__.py`, `backend/paper_trading/ledger_models.py`, `backend/paper_trading/ledger_engine.py`, `backend/paper_trading/reconciliation_models.py`, `backend/paper_trading/invariant_checks.py`, `backend/paper_trading/reconciliation_engine.py`, `backend/paper_trading/replay_audit.py`, `backend/paper_trading/reconciliation_manifest.py`, `backend/tests/conftest.py`, `backend/tests/test_p6b_reconciliation_models.py`, `backend/tests/test_p6b_invariant_checks.py`, `backend/tests/test_p6b_reconciliation_engine.py`, `backend/tests/test_p6b_replay_audit.py`, `backend/tests/test_p6b_reconciliation_manifest.py`, `project.md`.
+- 검증 결과: P6B 전용 `31 passed`; P6A/P6B 영향권 `61 passed`; 전체 pytest `914 passed, 3 skipped, 9 warnings`; `compileall backend qwen_orchestrator.py harness_models.py -q` PASS; fresh SQLite Alembic `upgrade head` revision `009_database_restore_events`, `alembic check` drift 없음; fresh SQLite `backend/main.py --selfcheck` PASS. 검증 중 실제 KIS/OpenRouter/Telegram/OMS 네트워크 호출과 OMS submit은 수행하지 않았다.
+- 주요 구현: typed invariant finding/audit/reconciliation/replay 계약; orphan fill, overfill, duplicate fill ID, fill sequence/ID 불일치, invalid order aggregate/status transition, negative cash/position, cash-position-cost-realized/unrealized PnL 불일치, source/output fingerprint 변조를 fail-closed로 탐지; opening position을 포함한 재무 상태 재구성; order/fill event로 ledger와 PnL을 재생하고 source/replay fingerprint parity를 검증; append-only secret/raw/broker-id-safe reconciliation manifest; `network_calls=0`, `oms_submit_attempted=false`, broker identifier 부재 강제.
+- 다음 단계: P6C Durable Paper Ledger Persistence / Session Replay에서 현재 in-memory order/fill event와 reconciliation evidence를 append-only DB에 저장하고, 재시작·중복 delivery·동시 worker 환경에서 idempotent replay와 session/day 단위 reconciliation을 검증한다.
+- 남은 위험: 현재 감사 대상과 manifest는 프로세스 메모리/로컬 JSON 기반이며 DB transaction, crash recovery, multi-worker locking이 없다. replay ordering은 P6A deterministic timestamp/sequence 계약에 의존하며 corporate action, 정정 주문, 장중 다종목 동시 이벤트는 아직 모델링하지 않았다. 실제 KIS 가상계좌나 live broker 데이터와의 reconciliation은 수행하지 않았고 `LIVE_AUTO_ENABLED=false`, `KIS_REAL_ORDER_ENABLED=false`를 유지한다.
+
 ## P6A Paper Trading Ledger / Simulated Fill Engine Handoff (2026-06-29)
 
 - 현재 목표: P5J PASS `PaperE2EManifest`와 P5I redacted preflight evidence만 입력으로 받아 실제 OMS/KIS 제출 없이 paper order ledger와 deterministic simulated fill을 생성한다. 부분체결·완전체결·취소·만료, 모의 수수료·거래세·슬리피지, 체결 후 현금·포지션·realized/unrealized PnL을 fixture/mock 기반으로 검증한다.

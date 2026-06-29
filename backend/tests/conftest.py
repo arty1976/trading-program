@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -20,6 +20,7 @@ from backend.trading.candidate_order_preflight_models import (
 from backend.trading.trade_intent_builder import TradeIntentDeltaBuilder
 from backend.paper_trading.ledger_engine import PaperLedgerEngine
 from backend.paper_trading.ledger_models import PaperMarketSnapshot
+from backend.paper_trading.pnl_engine import PaperPnLEngine
 from backend.trading.paper_e2e_runner import run_paper_e2e_dry_run
 
 
@@ -143,3 +144,34 @@ def p6a_engine_factory(p6a_result, p6a_now):
         )
 
     return _build
+
+
+@pytest.fixture
+def p6b_bundle(p6a_result, p6a_market_factory, p6a_engine_factory, p6a_now):
+    market = p6a_market_factory()
+    engine = p6a_engine_factory()
+    order = engine.create_order(
+        preflight=p6a_result.redacted_preflight,
+        market=market,
+        now=p6a_now,
+    )
+    engine.activate_order(order.paper_order_id, now=p6a_now)
+    engine.fill_order(
+        order.paper_order_id,
+        market=market,
+        now=p6a_now + timedelta(seconds=1),
+        max_fill_quantity=10,
+    )
+    ledger = engine.snapshot()
+    pnl = PaperPnLEngine().calculate(
+        ledger=ledger,
+        now=p6a_now + timedelta(seconds=2),
+    )
+    return {
+        "p5j": p6a_result,
+        "market": market,
+        "engine": engine,
+        "ledger": ledger,
+        "pnl": pnl,
+        "now": p6a_now + timedelta(seconds=3),
+    }
