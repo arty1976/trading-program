@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P5J Paper Trading End-to-End Dry Run Handoff (2026-06-29)
+
+- 현재 목표: 기존 P5A Collector Contract부터 P5I Candidate Order/Risk Guard Preflight까지를 fixture/mock 기반 `dry_run`으로 한 바퀴 연결하고, 단계별 상태·입출력 지문·전체 lineage 지문을 secret/order-field-safe manifest로 남긴다. Approval Gate와 OMS submit은 호출하지 않으며 실제 KRX/DART/KIS/OpenRouter/Telegram/OMS 네트워크 호출을 수행하지 않는다.
+- 변경 파일: `backend/trading/paper_e2e_models.py`, `backend/trading/paper_e2e_runner.py`, `backend/trading/paper_e2e_contracts.py`, `backend/trading/paper_e2e_manifest.py`, `backend/tests/test_p5j_paper_e2e_models.py`, `backend/tests/test_p5j_paper_e2e_runner.py`, `backend/tests/test_p5j_paper_e2e_contracts.py`, `backend/tests/test_p5j_paper_e2e_manifest.py`, `project.md`.
+- 검증 결과: P5J 전용 `24 passed`; 전체 pytest `853 passed, 3 skipped, 9 warnings`; `compileall backend qwen_orchestrator.py harness_models.py -q` PASS; `git diff --check` PASS; fresh SQLite Alembic `upgrade head` revision `009_database_restore_events`, `alembic check` drift 없음; fresh SQLite `backend/main.py --selfcheck` PASS. 검증 중 실제 외부 네트워크 호출과 OMS 제출은 수행하지 않았다.
+- 주요 구현: `PaperE2ERunner`, `PaperE2ERunRequest`, `PaperE2EManifest`, `PaperE2EStepEvidence`, `PaperE2ELineage`, `PaperE2ESafetyEvidence`, `RedactedPreflightSummary`; P5A~P5I 기존 builder/contract 직접 재사용; 단계별 `network_calls=0` 및 PASS-only downstream gate; WARN/FAIL/예외 발생 시 미실행 downstream을 명시적 BLOCKED로 기록; P5I 내부 quantity/price를 외부 결과에 노출하지 않는 redacted summary; Approval Gate `DRY_RUN_BLOCKED`, `approval_gate_called=false`, `oms_submit_attempted=false`; append-only JSON manifest export와 lineage/output fingerprint 재검증; `LIVE_AUTO_ENABLED=false`, `KIS_REAL_ORDER_ENABLED=false` 고정 evidence.
+- 다음 단계: P6A Paper Trading Ledger / Simulated Fill Engine에서 P5J PASS manifest만 입력으로 받아 모의 주문 원장, deterministic simulated fill, 수수료·세금·슬리피지, 부분체결·취소·만료 상태 전이를 구현하되 실제 OMS/KIS 제출 경계는 계속 닫는다.
+- 남은 위험: 현재 체인은 고정 fixture와 deterministic mock AI decision에 기반하며 실제 KRX/DART 시세, KIS 가상계좌, OpenRouter/GLM, Telegram을 호출하지 않았다. P5I CandidateOrderBuilder 내부 계산은 redacted evidence로만 확인하며 체결 원장·시장 미시구조·부분체결·비용 모델은 P6A에서 별도 검증해야 한다. P5J manifest는 로컬 JSON export 계약이며 DB persistence/retention 정책은 아직 확정되지 않았다.
+
 ## P5I Candidate Order Builder Integration / Risk Guard Preflight Handoff (2026-06-25)
 
 - 현재 목표: P5H PASS `TradeIntentSnapshot`만 기존 P3 `CandidateOrderBuilder` 내부 경계로 전달하고, 생성된 후보 주문을 OMS로 제출하지 않은 채 `RiskGuard` PASS/WARN/FAIL preflight evidence로 봉인한다. 실제 OMS 제출, KIS 호출, OpenRouter/Telegram 호출은 수행하지 않는다.
