@@ -66,6 +66,29 @@ from backend.paper_trading.replay_audit import (
     PaperLedgerReplayAuditor,
     PaperReplayError,
 )
+from backend.paper_trading.performance_metrics import (
+    PaperPerformanceMetricError,
+    calculate_paper_performance_metrics,
+)
+from backend.paper_trading.report_contracts import (
+    PaperReportContractError,
+    assert_paper_daily_report_pass,
+    validate_report_inputs,
+)
+from backend.paper_trading.report_engine import (
+    PaperDailyReportEngine,
+    PaperReportEngineError,
+)
+from backend.paper_trading.report_manifest import (
+    PaperReportManifest,
+    PaperReportManifestError,
+    build_paper_report_manifest,
+    write_paper_report_manifest,
+)
+from backend.paper_trading.report_models import (
+    PaperDailyReport,
+    PaperPerformanceMetrics,
+)
 from backend.paper_trading.session_manifest import (
     PaperSessionManifest,
     PaperSessionManifestError,
@@ -80,6 +103,8 @@ from backend.paper_trading.session_replay import (
 __all__ = [
     "PaperCostModel",
     "PaperCostPolicy",
+    "PaperDailyReport",
+    "PaperDailyReportEngine",
     "PaperLedgerEngine",
     "PaperLedgerError",
     "PaperLedgerManifest",
@@ -99,12 +124,18 @@ __all__ = [
     "PaperPersistenceContractError",
     "PaperPersistenceCounts",
     "PaperPersistenceRepositoryError",
+    "PaperPerformanceMetricError",
+    "PaperPerformanceMetrics",
     "PaperReconciliationError",
     "PaperReconciliationManifest",
     "PaperReconciliationManifestError",
     "PaperReconciliationResult",
     "PaperLedgerReplayAuditor",
     "PaperReplayError",
+    "PaperReportContractError",
+    "PaperReportEngineError",
+    "PaperReportManifest",
+    "PaperReportManifestError",
     "PaperSessionManifest",
     "PaperSessionManifestError",
     "PaperSessionPersistenceReceipt",
@@ -124,13 +155,18 @@ __all__ = [
     "ReplayAudit",
     "assert_paper_reconciliation_pass",
     "assert_persistence_receipt_pass",
+    "assert_paper_daily_report_pass",
     "assert_session_replay_pass",
     "build_paper_session_manifest",
+    "build_paper_report_manifest",
     "build_reconciliation_manifest",
     "build_paper_ledger_manifest",
     "calculate_paper_session_id",
+    "calculate_paper_performance_metrics",
     "validate_persistence_inputs",
+    "validate_report_inputs",
     "write_paper_ledger_manifest",
     "write_reconciliation_manifest",
     "write_paper_session_manifest",
+    "write_paper_report_manifest",
 ]

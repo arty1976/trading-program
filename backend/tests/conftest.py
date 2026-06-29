@@ -33,6 +33,7 @@ from backend.paper_trading.persistence_repository import (
     PaperLedgerPersistenceRepository,
 )
 from backend.paper_trading.session_replay import PaperSessionReplayService
+from backend.paper_trading.report_engine import PaperDailyReportEngine
 from backend.trading.paper_e2e_runner import run_paper_e2e_dry_run
 
 
@@ -248,4 +249,20 @@ async def p6c_persisted(p6c_bundle, p6c_database):
         "receipt": receipt,
         "replay": replay,
         "database": p6c_database,
+    }
+
+
+@pytest_asyncio.fixture
+async def p6d_report(p6c_persisted):
+    generated_at = p6c_persisted["replayed_at"] + timedelta(seconds=1)
+    async with p6c_persisted["database"]["factory"]() as session:
+        repository = PaperLedgerPersistenceRepository(session)
+        report = await PaperDailyReportEngine(repository).build_report(
+            p6c_persisted["receipt"].paper_session_id,
+            now=generated_at,
+        )
+    return {
+        **p6c_persisted,
+        "report": report,
+        "generated_at": generated_at,
     }
