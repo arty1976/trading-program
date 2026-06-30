@@ -12,6 +12,8 @@ logs/
 state/
 reports/
 artifacts/
+/paper_manifests/
+/temp_manifests/
 *.log
 
 # 로컬 DB

@@ -36,6 +36,9 @@ from backend.paper_trading.persistence_models import (
 from backend.paper_trading.reconciliation_models import PaperReconciliationResult
 
 
+SQLITE_NUMERIC_TOLERANCE = Decimal("0.00000001")
+
+
 class PaperPersistenceRepositoryError(RuntimeError):
     """Raised when durable paper-session evidence is missing or inconsistent."""
 
@@ -479,9 +482,15 @@ class PaperLedgerPersistenceRepository:
                 paper_fingerprint(row.position_payload) != row.record_fingerprint
                 or row.symbol != position.symbol
                 or row.quantity != position.quantity
-                or Decimal(row.average_cost_krw) != position.average_cost_krw
-                or Decimal(row.mark_price_krw) != position.mark_price_krw
-                or Decimal(row.market_value_krw) != position.market_value_krw
+                or not _stored_decimal_matches(
+                    row.average_cost_krw, position.average_cost_krw
+                )
+                or not _stored_decimal_matches(
+                    row.mark_price_krw, position.mark_price_krw
+                )
+                or not _stored_decimal_matches(
+                    row.market_value_krw, position.market_value_krw
+                )
             ):
                 raise PaperPersistenceRepositoryError("PAPER_POSITION_ROW_MISMATCH")
             result.append(position)
@@ -547,21 +556,27 @@ class PaperLedgerPersistenceRepository:
         if len(rows) != len(expected):
             raise PaperPersistenceRepositoryError("PAPER_CASH_ENTRY_COUNT_MISMATCH")
         for row, expected_row in zip(rows, expected, strict=True):
+            delta_matches = _stored_decimal_matches(
+                row.delta_krw, expected_row["delta_krw"]
+            )
+            balance_matches = _stored_decimal_matches(
+                row.balance_krw, expected_row["balance_krw"]
+            )
             actual = {
                 "paper_session_id": row.paper_session_id,
                 "event_sequence": row.event_sequence,
                 "event_type": row.event_type,
                 "simulated_fill_id": row.simulated_fill_id,
-                "delta_krw": Decimal(row.delta_krw),
-                "balance_krw": Decimal(row.balance_krw),
+                "delta_krw": expected_row["delta_krw"],
+                "balance_krw": expected_row["balance_krw"],
                 "recorded_at": expected_row["recorded_at"],
             }
             if (
                 row.event_sequence != expected_row["event_sequence"]
                 or row.event_type != expected_row["event_type"]
                 or row.simulated_fill_id != expected_row["simulated_fill_id"]
-                or Decimal(row.delta_krw) != expected_row["delta_krw"]
-                or Decimal(row.balance_krw) != expected_row["balance_krw"]
+                or not delta_matches
+                or not balance_matches
                 or row.record_fingerprint != _cash_fingerprint(actual)
             ):
                 raise PaperPersistenceRepositoryError("PAPER_CASH_ROW_MISMATCH")
@@ -611,3 +626,8 @@ def _cash_fingerprint(row: dict[str, Any]) -> str:
 def _decimal_text(value: Decimal | str) -> str:
     normalized = Decimal(value).normalize()
     return "0" if normalized == 0 else format(normalized, "f")
+
+
+def _stored_decimal_matches(stored: Decimal | str, expected: Decimal | str) -> bool:
+    """Allow only SQLite's least-significant Numeric(30, 8) conversion drift."""
+    return abs(Decimal(stored) - Decimal(expected)) <= SQLITE_NUMERIC_TOLERANCE

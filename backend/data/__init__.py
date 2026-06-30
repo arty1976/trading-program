@@ -59,6 +59,23 @@ from .universe_models import (
     UniverseReasonCode,
     UniverseSnapshot,
 )
+from .simulated_market_feed import (
+    MarketFeedResult,
+    SimulatedMarketFeed,
+    SimulatedMarketFeedError,
+)
+from .fixture_providers import (
+    DeterministicFixtureProvider,
+    FactorInputFixture,
+    FixtureProviderError,
+    MarketRegimeFixture,
+    OHLCVFixture,
+    PriceHistoryFixture,
+)
+from .no_trade_policy import (
+    MissingDataPolicy,
+    NoTradeSignal,
+)
 
 __all__ = [
     "DataQualityGuard",
@@ -121,4 +138,15 @@ __all__ = [
     "UniverseQualityStatus",
     "UniverseReasonCode",
     "UniverseSnapshot",
+    "MarketFeedResult",
+    "SimulatedMarketFeed",
+    "SimulatedMarketFeedError",
+    "DeterministicFixtureProvider",
+    "FactorInputFixture",
+    "FixtureProviderError",
+    "MarketRegimeFixture",
+    "OHLCVFixture",
+    "PriceHistoryFixture",
+    "MissingDataPolicy",
+    "NoTradeSignal",
 ]

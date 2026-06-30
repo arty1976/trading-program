@@ -99,6 +99,28 @@ from backend.paper_trading.session_replay import (
     PaperSessionReplayError,
     PaperSessionReplayService,
 )
+from backend.paper_trading.session_orchestrator_models import (
+    OrchestratorStageResult,
+    OrchestratorStageStatus,
+    PaperDaySessionInput,
+    PaperDaySessionManifest,
+    PaperDaySessionPolicy,
+    build_day_session_manifest,
+)
+from backend.paper_trading.session_orchestrator import (
+    PaperSessionOrchestratorError,
+    PaperTradingDayOrchestrator,
+)
+from backend.paper_trading.session_orchestrator_contracts import (
+    PaperSessionOrchestratorContractError,
+    assert_day_session_manifest_pass,
+    validate_orchestrator_inputs,
+)
+from backend.paper_trading.session_orchestrator_manifest import (
+    PaperOrchestratorManifestError,
+    build_orchestrator_manifest_entry,
+    write_orchestrator_manifest,
+)
 
 __all__ = [
     "PaperCostModel",
@@ -169,4 +191,19 @@ __all__ = [
     "write_reconciliation_manifest",
     "write_paper_session_manifest",
     "write_paper_report_manifest",
+    # P6E orchestrator
+    "OrchestratorStageResult",
+    "OrchestratorStageStatus",
+    "PaperDaySessionInput",
+    "PaperDaySessionManifest",
+    "PaperDaySessionPolicy",
+    "PaperOrchestratorManifestError",
+    "PaperSessionOrchestratorContractError",
+    "PaperSessionOrchestratorError",
+    "PaperTradingDayOrchestrator",
+    "assert_day_session_manifest_pass",
+    "build_day_session_manifest",
+    "build_orchestrator_manifest_entry",
+    "validate_orchestrator_inputs",
+    "write_orchestrator_manifest",
 ]
