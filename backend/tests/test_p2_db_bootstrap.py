@@ -1,6 +1,7 @@
 import os
 import shutil
 import sqlite3
+import sys
 import uuid
 import pytest
 import subprocess
@@ -45,7 +46,7 @@ def _run_alembic_command(cmd_args):
     env = os.environ.copy()
     env["DATABASE_URL"] = TEST_DB_URL
     subprocess.run(
-        [".venv/Scripts/python.exe", "-m", "alembic", "-c", str(ini_path)] + cmd_args,
+        [sys.executable, "-m", "alembic", "-c", str(ini_path)] + cmd_args,
         env=env,
         check=True,
         capture_output=True
@@ -343,7 +344,7 @@ def test_adopt_db_sqlite_wal_backup_and_integrity():
     script_path = project_root / "backend" / "db" / "adopt_db.py"
 
     res = subprocess.run([
-        ".venv/Scripts/python.exe", str(script_path),
+        sys.executable, str(script_path),
         "--database-url", TEST_SYNC_URL,
         "--backup-path", backup_file,
         "--apply"
@@ -424,7 +425,7 @@ def test_adopt_db_unfixable_mismatches_abort():
     script_path = project_root / "backend" / "db" / "adopt_db.py"
 
     res = subprocess.run([
-        ".venv/Scripts/python.exe", str(script_path),
+        sys.executable, str(script_path),
         "--database-url", TEST_SYNC_URL,
         "--backup-path", backup_file,
         "--apply"
@@ -525,7 +526,7 @@ def test_postgres_integration_dump_restore(
 
     try:
         subprocess.run([
-            ".venv/Scripts/python.exe", "-m", "alembic", "-c", str(alembic_ini),
+            sys.executable, "-m", "alembic", "-c", str(alembic_ini),
             "upgrade", bootstrap_revision,
         ], env=os.environ, check=True)
 
@@ -548,7 +549,7 @@ def test_postgres_integration_dump_restore(
             engine.dispose()
 
         res = subprocess.run([
-            ".venv/Scripts/python.exe", str(script_path),
+            sys.executable, str(script_path),
             "--database-url", db_url,
             "--backup-path", backup_file,
             "--apply",

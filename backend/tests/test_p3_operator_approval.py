@@ -509,7 +509,7 @@ def _run_alembic_command(cmd_args):
     env = os.environ.copy()
     env["DATABASE_URL"] = TEST_DB_URL
     subprocess.run(
-        [".venv/Scripts/python.exe", "-m", "alembic", "-c", str(ini_path)] + cmd_args,
+        [sys.executable, "-m", "alembic", "-c", str(ini_path)] + cmd_args,
         env=env,
         check=True,
         capture_output=True
