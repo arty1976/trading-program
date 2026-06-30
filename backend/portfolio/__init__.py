@@ -26,6 +26,38 @@ from .state_contracts import (
     assert_portfolio_state_usable,
 )
 from .state_manifest import write_portfolio_state_manifest
+from .kis_virtual_state_models import (
+    KIS_VIRTUAL_READONLY_SCHEMA_VERSION,
+    KisVirtualCashReadout,
+    KisVirtualPendingReadout,
+    KisVirtualPositionReadout,
+    KisVirtualReadout,
+    KisVirtualReadonlyReasonCode,
+    KisVirtualReadonlySmokeResult,
+    KisVirtualReadonlyStatus,
+    KisVirtualSmokeMode,
+    kis_virtual_readonly_result_fingerprint,
+)
+from .kis_virtual_state_adapter import (
+    KisVirtualPortfolioStateAdapter,
+    KisVirtualStateAdapterError,
+)
+from .kis_virtual_readonly_smoke import (
+    KisVirtualReadonlyQuerySource,
+    KisVirtualReadonlySmokeError,
+    run_kis_virtual_readonly_smoke,
+)
+from .kis_virtual_readonly_contracts import (
+    KisVirtualReadonlyContractError,
+    assert_kis_virtual_readonly_safe,
+    export_smoke_evidence_json,
+    render_smoke_markdown,
+)
+from .kis_virtual_readonly_manifest import (
+    KisVirtualReadonlyManifestError,
+    build_smoke_manifest_entry,
+    write_smoke_manifest,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -51,4 +83,27 @@ __all__ = [
     "assert_portfolio_state_compatible_with_target_snapshot",
     "assert_portfolio_state_usable",
     "write_portfolio_state_manifest",
+    # P6H KIS virtual read-only smoke / portfolio state adapter
+    "KIS_VIRTUAL_READONLY_SCHEMA_VERSION",
+    "KisVirtualCashReadout",
+    "KisVirtualPendingReadout",
+    "KisVirtualPositionReadout",
+    "KisVirtualReadout",
+    "KisVirtualReadonlyReasonCode",
+    "KisVirtualReadonlySmokeResult",
+    "KisVirtualReadonlyStatus",
+    "KisVirtualSmokeMode",
+    "kis_virtual_readonly_result_fingerprint",
+    "KisVirtualPortfolioStateAdapter",
+    "KisVirtualStateAdapterError",
+    "KisVirtualReadonlyQuerySource",
+    "KisVirtualReadonlySmokeError",
+    "run_kis_virtual_readonly_smoke",
+    "KisVirtualReadonlyContractError",
+    "assert_kis_virtual_readonly_safe",
+    "export_smoke_evidence_json",
+    "render_smoke_markdown",
+    "KisVirtualReadonlyManifestError",
+    "build_smoke_manifest_entry",
+    "write_smoke_manifest",
 ]
