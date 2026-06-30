@@ -91,6 +91,30 @@ from .kis_virtual_evidence_export import (
     export_evidence_json,
     render_evidence_markdown,
 )
+from .kis_virtual_actual_smoke_models import (
+    KIS_VIRTUAL_ACTUAL_SMOKE_SCHEMA_VERSION,
+    ActualSmokeFailureReason,
+    ActualSmokeStatus,
+    KisVirtualActualSmokeResult,
+    kis_virtual_actual_smoke_fingerprint,
+)
+from .kis_virtual_actual_smoke_runner import (
+    KisVirtualActualSmokeError,
+    build_recordable_smoke_result,
+    run_actual_kis_virtual_readonly_smoke,
+)
+from .kis_virtual_actual_smoke_contracts import (
+    KisVirtualActualSmokeContractError,
+    assert_actual_smoke_recordable,
+    assert_actual_smoke_safe,
+    export_actual_smoke_json,
+    render_actual_smoke_markdown,
+)
+from .kis_virtual_actual_smoke_manifest import (
+    KisVirtualActualSmokeManifestError,
+    build_actual_smoke_manifest_entry,
+    write_actual_smoke_manifest,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -163,4 +187,21 @@ __all__ = [
     "KisVirtualEvidenceExportError",
     "export_evidence_json",
     "render_evidence_markdown",
+    # P6J actual KIS virtual read-only smoke gate
+    "KIS_VIRTUAL_ACTUAL_SMOKE_SCHEMA_VERSION",
+    "ActualSmokeFailureReason",
+    "ActualSmokeStatus",
+    "KisVirtualActualSmokeResult",
+    "kis_virtual_actual_smoke_fingerprint",
+    "KisVirtualActualSmokeError",
+    "build_recordable_smoke_result",
+    "run_actual_kis_virtual_readonly_smoke",
+    "KisVirtualActualSmokeContractError",
+    "assert_actual_smoke_recordable",
+    "assert_actual_smoke_safe",
+    "export_actual_smoke_json",
+    "render_actual_smoke_markdown",
+    "KisVirtualActualSmokeManifestError",
+    "build_actual_smoke_manifest_entry",
+    "write_actual_smoke_manifest",
 ]
