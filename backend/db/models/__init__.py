@@ -26,6 +26,11 @@ from .paper import (
     PaperSession,
     SimulatedFillRecord,
 )
+from .kis_virtual import (
+    KisVirtualOperatorReview,
+    KisVirtualPortfolioStateEvidence,
+    KisVirtualReadonlySmokeRun,
+)
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import (
     AlertOutbox,
@@ -45,6 +50,8 @@ __all__ = [
     "Position", "PortfolioSnapshot",
     "PaperCashLedgerEntry", "PaperOrderRecord", "PaperPositionLedgerEntry",
     "PaperReconciliationRun", "PaperSession", "SimulatedFillRecord",
+    "KisVirtualOperatorReview", "KisVirtualPortfolioStateEvidence",
+    "KisVirtualReadonlySmokeRun",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "OperatorApproval", "AlertOutbox", "DatabaseRestoreEvent",
     "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"

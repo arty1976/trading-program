@@ -266,3 +266,21 @@ async def p6d_report(p6c_persisted):
         "report": report,
         "generated_at": generated_at,
     }
+
+
+@pytest_asyncio.fixture
+async def p6i_database(tmp_path):
+    database_path = tmp_path / "p6i-kis-virtual-evidence.db"
+    engine = create_async_engine(f"sqlite+aiosqlite:///{database_path.as_posix()}")
+
+    @event.listens_for(engine.sync_engine, "connect")
+    def _enable_foreign_keys(dbapi_connection, _connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    yield {"path": database_path, "engine": engine, "factory": factory}
+    await engine.dispose()

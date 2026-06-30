@@ -107,7 +107,9 @@ def test_010_migration_upgrade_and_downgrade(tmp_path):
     config.attributes["sqlalchemy_url"] = (
         f"sqlite+aiosqlite:///{database_path.as_posix()}"
     )
-    command.upgrade(config, "head")
+    # Target the 010 revision explicitly so this test stays focused on the
+    # paper-trading migration regardless of any later head (e.g. 011).
+    command.upgrade(config, "010_paper_trading_ledger")
     with sqlite3.connect(database_path) as connection:
         tables = {
             row[0]

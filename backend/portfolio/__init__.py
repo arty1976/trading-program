@@ -58,6 +58,39 @@ from .kis_virtual_readonly_manifest import (
     build_smoke_manifest_entry,
     write_smoke_manifest,
 )
+from .kis_virtual_evidence_models import (
+    KIS_VIRTUAL_EVIDENCE_SCHEMA_VERSION,
+    KisVirtualEvidenceReceipt,
+    KisVirtualOperatorReview,
+    KisVirtualPortfolioStateEvidence,
+    KisVirtualReadinessOutcome,
+    OperatorDecision,
+    StoredKisVirtualEvidence,
+    kis_virtual_operator_review_fingerprint,
+    kis_virtual_state_evidence_fingerprint,
+)
+from .kis_virtual_evidence_contracts import (
+    KisVirtualEvidenceContractError,
+    assert_kis_virtual_evidence_ready,
+    assert_kis_virtual_operator_review_approved,
+    assert_kis_virtual_readonly_evidence_safe,
+    evaluate_kis_virtual_readiness,
+)
+from .kis_virtual_evidence_repository import (
+    KisVirtualEvidenceRepository,
+    KisVirtualEvidenceRepositoryError,
+)
+from .kis_virtual_operator_review import (
+    KisVirtualOperatorReviewError,
+    assert_operator_review_approved,
+    submit_operator_review,
+    summarize_operator_reviews,
+)
+from .kis_virtual_evidence_export import (
+    KisVirtualEvidenceExportError,
+    export_evidence_json,
+    render_evidence_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -106,4 +139,28 @@ __all__ = [
     "KisVirtualReadonlyManifestError",
     "build_smoke_manifest_entry",
     "write_smoke_manifest",
+    # P6I KIS virtual read-only evidence persistence + audit
+    "KIS_VIRTUAL_EVIDENCE_SCHEMA_VERSION",
+    "KisVirtualEvidenceReceipt",
+    "KisVirtualOperatorReview",
+    "KisVirtualPortfolioStateEvidence",
+    "KisVirtualReadinessOutcome",
+    "OperatorDecision",
+    "StoredKisVirtualEvidence",
+    "kis_virtual_operator_review_fingerprint",
+    "kis_virtual_state_evidence_fingerprint",
+    "KisVirtualEvidenceContractError",
+    "assert_kis_virtual_evidence_ready",
+    "assert_kis_virtual_operator_review_approved",
+    "assert_kis_virtual_readonly_evidence_safe",
+    "evaluate_kis_virtual_readiness",
+    "KisVirtualEvidenceRepository",
+    "KisVirtualEvidenceRepositoryError",
+    "KisVirtualOperatorReviewError",
+    "assert_operator_review_approved",
+    "submit_operator_review",
+    "summarize_operator_reviews",
+    "KisVirtualEvidenceExportError",
+    "export_evidence_json",
+    "render_evidence_markdown",
 ]
