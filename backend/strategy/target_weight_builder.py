@@ -8,7 +8,6 @@ from collections import Counter, defaultdict
 from datetime import date, datetime
 from decimal import Decimal, ROUND_DOWN
 from typing import Any
-from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from backend.ai.candidate_evidence_models import (
@@ -17,6 +16,7 @@ from backend.ai.candidate_evidence_models import (
     CandidateEvidenceStatus,
 )
 from backend.data.factor_models import MarketRegime
+from backend.deterministic_ids import deterministic_evidence_id
 from backend.strategy.target_weight_models import (
     TARGET_WEIGHT_SCHEMA_VERSION,
     AllocationReasonCode,
@@ -57,7 +57,14 @@ class TargetWeightBuilder:
         as_of_date = as_of_date or packet.as_of_date
         self._assert_packet_usable(packet)
 
-        snapshot_id = f"PTG-{as_of_date:%Y%m%d}-{uuid4().hex}"
+        snapshot_id = deterministic_evidence_id(
+            "PTG",
+            as_of_date,
+            {
+                "candidate_packet": packet.output_fingerprint,
+                "policy": self.policy.model_dump(mode="json"),
+            },
+        )
         base_lineage = TargetWeightLineage(
             candidate_packet_id=packet.packet_id,
             candidate_output_fingerprint=packet.output_fingerprint,

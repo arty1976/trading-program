@@ -299,7 +299,7 @@ class PaperE2ERunner:
                 )
 
             current_stage = PaperE2EStepName.PORTFOLIO_STATE
-            provider_result = load_portfolio_state_fixture(self.portfolio_fixture)
+            provider_result = self._portfolio_provider(request)
             current_inputs = {
                 "target_weight": target.output_fingerprint,
                 "ai_decision_bridge": bridge_fingerprint,
@@ -508,6 +508,11 @@ class PaperE2ERunner:
                 now=request.now,
             ),
         }
+
+    def _portfolio_provider(self, request: PaperE2ERunRequest) -> Any:
+        """Load fixture portfolio state; P6F overrides this for date rebasing."""
+        del request
+        return load_portfolio_state_fixture(self.portfolio_fixture)
 
     def _blocked_result(
         self,

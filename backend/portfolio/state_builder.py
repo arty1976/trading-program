@@ -8,11 +8,11 @@ from collections import Counter
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
-from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 
+from backend.deterministic_ids import deterministic_evidence_id
 from backend.portfolio.fixture_loader import PortfolioStateProviderResult
 from backend.portfolio.models import (
     PORTFOLIO_STATE_SCHEMA_VERSION,
@@ -57,7 +57,14 @@ class PortfolioStateBuilder:
             )
         self._precheck_payload(payload=payload, as_of_date=as_of_date, now=created_at)
 
-        snapshot_id = f"PST-{as_of_date:%Y%m%d}-{uuid4().hex}"
+        snapshot_id = deterministic_evidence_id(
+            "PST",
+            as_of_date,
+            {
+                "provider_input": provider_result.input_fingerprint,
+                "policy": self.policy.model_dump(mode="json"),
+            },
+        )
         try:
             state_timestamp = _parse_datetime(payload["state_timestamp"])
             cash = CashSnapshot.model_validate(payload["cash"])

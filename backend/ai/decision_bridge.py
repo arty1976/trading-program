@@ -6,7 +6,6 @@ import json
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
-from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
@@ -23,6 +22,7 @@ from backend.ai.decision_bridge_models import (
 )
 from backend.ai.validator import AIDecisionValidator
 from backend.data.factor_models import MarketRegime
+from backend.deterministic_ids import deterministic_evidence_id
 from backend.strategy.target_weight_models import (
     PortfolioTargetSnapshot,
     PortfolioTargetStatus,
@@ -64,7 +64,14 @@ def build_ai_decision_input_packet(
 ) -> AIDecisionInputPacket:
     created_at = (now or datetime.now(KST)).astimezone(KST)
     _assert_snapshot_usable(portfolio_target_snapshot)
-    packet_id = f"AIB-{portfolio_target_snapshot.as_of_date:%Y%m%d}-{uuid4().hex}"
+    packet_id = deterministic_evidence_id(
+        "AIB",
+        portfolio_target_snapshot.as_of_date,
+        {
+            "target_snapshot": portfolio_target_snapshot.output_fingerprint,
+            "strategy_id": portfolio_target_snapshot.strategy_id,
+        },
+    )
     evidence_by_symbol = {
         item.symbol: item for item in portfolio_target_snapshot.decision_evidence
     }

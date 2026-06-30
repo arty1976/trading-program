@@ -9,7 +9,6 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from statistics import pstdev
 from typing import Any
-from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from backend.data.collectors.base import (
@@ -36,6 +35,7 @@ from backend.data.universe_contracts import (
     assert_universe_usable_for_factor_engine,
 )
 from backend.data.universe_models import UniverseSnapshot
+from backend.deterministic_ids import deterministic_evidence_id
 
 
 KST = ZoneInfo("Asia/Seoul")
@@ -112,7 +112,19 @@ class FactorEngine:
                 )
             )
 
-        snapshot_id = f"FAC-{as_of_date:%Y%m%d}-{uuid4().hex}"
+        snapshot_id = deterministic_evidence_id(
+            "FAC",
+            as_of_date,
+            {
+                "universe": universe.output_fingerprint,
+                "daily_prices": daily_prices.output_fingerprint,
+                "financials": financials.output_fingerprint,
+                "price_history": price_history,
+                "factor_inputs": factor_inputs,
+                "market_regime_inputs": market_regime_inputs,
+                "policy": self.policy.model_dump(mode="json"),
+            },
+        )
         candidates = _candidate_evidence(
             scores=scores,
             snapshot_id=snapshot_id,

@@ -14,6 +14,7 @@ reports/
 artifacts/
 /paper_manifests/
 /temp_manifests/
+/paper_replay_manifests/
 *.log
 
 # 로컬 DB

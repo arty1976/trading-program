@@ -8,10 +8,10 @@ from collections import Counter
 from datetime import datetime
 from decimal import Decimal, ROUND_DOWN
 from typing import Any
-from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from backend.ai.validator import AIDecisionPayload
+from backend.deterministic_ids import deterministic_evidence_id
 from backend.orders.candidate_builder import CandidateOrderBuilder
 from backend.portfolio.models import PortfolioStateSnapshot
 from backend.risk.guard import RiskGuard
@@ -84,7 +84,19 @@ class CandidateOrderRiskPreflightBuilder:
             market_input=market_input,
         )
         delta = trade_intent.deltas[0]
-        snapshot_id = f"COF-{trade_intent.as_of_date:%Y%m%d}-{uuid4().hex}"
+        snapshot_id = deterministic_evidence_id(
+            "COF",
+            trade_intent.as_of_date,
+            {
+                "trade_intent": trade_intent.output_fingerprint,
+                "target": target_snapshot.output_fingerprint,
+                "bridge": bridge_result.model_dump(mode="json"),
+                "portfolio": portfolio_state.output_fingerprint,
+                "market": market_input.model_dump(mode="json"),
+                "policy": self.policy.model_dump(mode="json"),
+                "run_id": run_id,
+            },
+        )
         base_lineage = preflight_lineage_from_trade_intent(
             trade_intent.lineage,
             preflight_snapshot_id=snapshot_id,

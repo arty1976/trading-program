@@ -121,6 +121,34 @@ from backend.paper_trading.session_orchestrator_manifest import (
     build_orchestrator_manifest_entry,
     write_orchestrator_manifest,
 )
+from backend.paper_trading.promotion_gate import (
+    PaperPromotionGateError,
+    calculate_replay_batch_metrics,
+    evaluate_promotion,
+)
+from backend.paper_trading.replay_batch_contracts import (
+    PaperReplayBatchContractError,
+    assert_replay_batch_safe,
+    build_pass_day_result,
+)
+from backend.paper_trading.replay_batch_manifest import (
+    PaperReplayBatchManifestError,
+    build_replay_batch_manifest_entry,
+    write_replay_batch_manifest,
+)
+from backend.paper_trading.replay_batch_models import (
+    PaperReplayBatch,
+    PaperReplayBatchMetrics,
+    PaperReplayBatchRequest,
+    PaperReplayDayMetrics,
+    PaperReplayDayResult,
+    PaperReplayDaySpec,
+    PromotionDecision,
+    PromotionPolicy,
+    PromotionStatus,
+    ReplayDayScenario,
+    ReplayDayStatus,
+)
 
 __all__ = [
     "PaperCostModel",
@@ -206,4 +234,25 @@ __all__ = [
     "build_orchestrator_manifest_entry",
     "validate_orchestrator_inputs",
     "write_orchestrator_manifest",
+    # P6F multi-day replay and promotion gate
+    "PaperPromotionGateError",
+    "PaperReplayBatch",
+    "PaperReplayBatchContractError",
+    "PaperReplayBatchManifestError",
+    "PaperReplayBatchMetrics",
+    "PaperReplayBatchRequest",
+    "PaperReplayDayMetrics",
+    "PaperReplayDayResult",
+    "PaperReplayDaySpec",
+    "PromotionDecision",
+    "PromotionPolicy",
+    "PromotionStatus",
+    "ReplayDayScenario",
+    "ReplayDayStatus",
+    "assert_replay_batch_safe",
+    "build_pass_day_result",
+    "build_replay_batch_manifest_entry",
+    "calculate_replay_batch_metrics",
+    "evaluate_promotion",
+    "write_replay_batch_manifest",
 ]

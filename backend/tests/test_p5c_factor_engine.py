@@ -218,5 +218,5 @@ def test_market_regime_classifies_risk_off_and_crisis():
 def test_factor_output_fingerprint_is_deterministic_for_same_inputs():
     first = _build()
     second = _build()
-    assert first.snapshot_id != second.snapshot_id
+    assert first.snapshot_id == second.snapshot_id
     assert first.output_fingerprint == second.output_fingerprint

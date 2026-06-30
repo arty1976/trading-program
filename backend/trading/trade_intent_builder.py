@@ -8,13 +8,13 @@ from collections import Counter
 from datetime import datetime
 from decimal import Decimal, ROUND_DOWN
 from typing import Any
-from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from backend.ai.decision_bridge_models import (
     AIDecisionBridgeResult,
     AIDecisionBridgeStatus,
 )
+from backend.deterministic_ids import deterministic_evidence_id
 from backend.portfolio.models import (
     PortfolioStatePolicy,
     PortfolioStateReasonCode,
@@ -83,7 +83,16 @@ class TradeIntentDeltaBuilder:
             target_snapshot,
             bridge_result.decision.symbol,
         )
-        snapshot_id = f"TID-{target_snapshot.as_of_date:%Y%m%d}-{uuid4().hex}"
+        snapshot_id = deterministic_evidence_id(
+            "TID",
+            target_snapshot.as_of_date,
+            {
+                "target": target_snapshot.output_fingerprint,
+                "bridge": bridge_result.model_dump(mode="json"),
+                "portfolio": portfolio_state.output_fingerprint,
+                "policy": self.policy.model_dump(mode="json"),
+            },
+        )
         base_lineage = _base_lineage(
             target_snapshot=target_snapshot,
             portfolio_state=portfolio_state,

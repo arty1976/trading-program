@@ -225,7 +225,7 @@ def test_target_weight_fingerprint_is_deterministic_for_same_inputs():
     packet = _packet()
     first = _builder().build(packet=packet, as_of_date=AS_OF, now=FIXED_NOW)
     second = _builder().build(packet=packet, as_of_date=AS_OF, now=FIXED_NOW)
-    assert first.snapshot_id != second.snapshot_id
+    assert first.snapshot_id == second.snapshot_id
     assert first.output_fingerprint == second.output_fingerprint
 
 

@@ -36,6 +36,20 @@ def test_runner_connects_p5a_through_p5i_with_zero_network_calls():
     assert steps[PaperE2EStepName.OMS_SUBMIT].executed is False
 
 
+def test_fixture_runner_is_deterministic_for_identical_request():
+    request = PaperE2ERunRequest()
+    first = PaperE2ERunner().run(request)
+    second = PaperE2ERunner().run(request)
+
+    assert first.manifest.output_fingerprint == second.manifest.output_fingerprint
+    assert first.manifest.lineage.lineage_fingerprint == (
+        second.manifest.lineage.lineage_fingerprint
+    )
+    assert first.redacted_preflight.summary_fingerprint == (
+        second.redacted_preflight.summary_fingerprint
+    )
+
+
 class _UniverseMustNotRun:
     def build(self, **kwargs):
         raise AssertionError("UniverseBuilder ran after a WARN collector")

@@ -8,7 +8,6 @@ from collections import Counter, defaultdict
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
-from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from backend.data.collectors.base import (
@@ -26,6 +25,7 @@ from backend.data.universe_models import (
     UniverseReasonCode,
     UniverseSnapshot,
 )
+from backend.deterministic_ids import deterministic_evidence_id
 
 
 KST = ZoneInfo("Asia/Seoul")
@@ -135,11 +135,21 @@ class UniverseBuilder:
             included_count = 0
 
         created_at = (now or datetime.now(KST)).astimezone(KST)
-        snapshot_id = f"UNI-{as_of_date:%Y%m%d}-{uuid4().hex}"
         output_fingerprint = _output_fingerprint(
             as_of_date=as_of_date,
             members=members,
             policy=self.policy,
+        )
+        snapshot_id = deterministic_evidence_id(
+            "UNI",
+            as_of_date,
+            {
+                "output_fingerprint": output_fingerprint,
+                "inputs": {
+                    name.value: result.output_fingerprint
+                    for name, result in inputs.items()
+                },
+            },
         )
         reason_counts = Counter(
             code.value for member in members for code in member.reason_codes

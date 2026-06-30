@@ -213,5 +213,5 @@ def test_packet_output_fingerprint_is_deterministic_for_same_inputs():
     factor = _factor_snapshot(universe=universe)
     first = _packet(universe=universe, factor_snapshot=factor)
     second = _packet(universe=universe, factor_snapshot=factor)
-    assert first.packet_id != second.packet_id
+    assert first.packet_id == second.packet_id
     assert first.output_fingerprint == second.output_fingerprint

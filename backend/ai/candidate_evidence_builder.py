@@ -8,7 +8,6 @@ from collections import Counter
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
-from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from backend.ai.candidate_evidence_models import (
@@ -39,6 +38,7 @@ from backend.data.universe_contracts import (
     assert_universe_usable_for_qwen_candidates,
 )
 from backend.data.universe_models import UniverseSnapshot
+from backend.deterministic_ids import deterministic_evidence_id
 
 
 KST = ZoneInfo("Asia/Seoul")
@@ -108,7 +108,16 @@ class CandidateEvidenceBuilder:
             factor_snapshot=factor_snapshot,
             trading_mode=trading_mode,
         )
-        packet_id = f"QEV-{as_of_date:%Y%m%d}-{uuid4().hex}"
+        packet_id = deterministic_evidence_id(
+            "QEV",
+            as_of_date,
+            {
+                "strategy_id": self.strategy_id,
+                "universe": universe.output_fingerprint,
+                "factor": factor_snapshot.output_fingerprint,
+                "max_candidates": self.max_candidates,
+            },
+        )
         base_lineage = LineageFingerprint(
             universe_snapshot_id=universe.snapshot_id,
             universe_output_fingerprint=universe.output_fingerprint,

@@ -36,7 +36,7 @@ def _build():
 def test_universe_output_fingerprint_is_deterministic():
     first = _build()
     second = _build()
-    assert first.snapshot_id != second.snapshot_id
+    assert first.snapshot_id == second.snapshot_id
     assert first.output_fingerprint == second.output_fingerprint
     assert first.manifest.reason_counts == {"FINANCIAL_DATA_INCOMPLETE": 1}
 
