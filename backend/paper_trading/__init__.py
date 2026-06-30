@@ -149,6 +149,37 @@ from backend.paper_trading.replay_batch_models import (
     ReplayDayScenario,
     ReplayDayStatus,
 )
+from backend.paper_trading.promotion_evidence_builder import (
+    PromotionEvidenceError,
+    build_promotion_evidence_pack,
+)
+from backend.paper_trading.promotion_evidence_contracts import (
+    PromotionEvidenceContractError,
+    assert_evidence_bundle_safe,
+    assert_promotion_evidence_safe,
+    assert_virtual_readiness_safe,
+    export_evidence_json,
+    render_evidence_markdown,
+)
+from backend.paper_trading.promotion_evidence_manifest import (
+    PromotionEvidenceManifestError,
+    build_promotion_evidence_manifest_entry,
+    write_promotion_evidence_manifest,
+)
+from backend.paper_trading.promotion_evidence_models import (
+    DayEvidenceRef,
+    EvidenceCriterion,
+    EvidenceMetricsSummary,
+    EvidenceWarning,
+    PromotionEvidencePack,
+    ReadinessStatus,
+    VirtualReadinessDecision,
+    WarningSeverity,
+)
+from backend.paper_trading.virtual_readiness_gate import (
+    VirtualReadinessGateError,
+    evaluate_virtual_readiness,
+)
 
 __all__ = [
     "PaperCostModel",
@@ -255,4 +286,26 @@ __all__ = [
     "calculate_replay_batch_metrics",
     "evaluate_promotion",
     "write_replay_batch_manifest",
+    # P6G promotion evidence and KIS virtual readiness gate
+    "DayEvidenceRef",
+    "EvidenceCriterion",
+    "EvidenceMetricsSummary",
+    "EvidenceWarning",
+    "PromotionEvidenceContractError",
+    "PromotionEvidenceError",
+    "PromotionEvidenceManifestError",
+    "PromotionEvidencePack",
+    "ReadinessStatus",
+    "VirtualReadinessDecision",
+    "VirtualReadinessGateError",
+    "WarningSeverity",
+    "assert_evidence_bundle_safe",
+    "assert_promotion_evidence_safe",
+    "assert_virtual_readiness_safe",
+    "build_promotion_evidence_manifest_entry",
+    "build_promotion_evidence_pack",
+    "evaluate_virtual_readiness",
+    "export_evidence_json",
+    "render_evidence_markdown",
+    "write_promotion_evidence_manifest",
 ]
