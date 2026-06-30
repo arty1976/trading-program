@@ -145,6 +145,33 @@ from .kis_virtual_execution_manifest import (
     has_successful_execution,
     write_execution_manifest,
 )
+from .kis_virtual_order_models import (
+    KIS_VIRTUAL_ORDER_SCHEMA_VERSION,
+    ORDER_SUBMISSION_DISABLED_CODE,
+    VirtualOrderBoundaryDecision,
+    VirtualOrderBoundaryStatus,
+    VirtualOrderIntent,
+    VirtualOrderReasonCode,
+    VirtualOrderSide,
+    assert_virtual_order_safe,
+    virtual_order_decision_fingerprint,
+    virtual_order_intent_fingerprint,
+)
+from .kis_virtual_order_boundary import (
+    VirtualOrderBoundaryError,
+    evaluate_virtual_order_boundary,
+)
+from .kis_virtual_order_contracts import (
+    VirtualOrderContractError,
+    assert_virtual_order_decision_safe,
+    export_virtual_order_json,
+    render_virtual_order_markdown,
+)
+from .kis_virtual_order_manifest import (
+    VirtualOrderManifestError,
+    build_virtual_order_manifest_entry,
+    write_virtual_order_manifest,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -255,4 +282,24 @@ __all__ = [
     "build_execution_manifest_entry",
     "has_successful_execution",
     "write_execution_manifest",
+    # P7A KIS virtual order boundary (no-submit, fail-closed)
+    "KIS_VIRTUAL_ORDER_SCHEMA_VERSION",
+    "ORDER_SUBMISSION_DISABLED_CODE",
+    "VirtualOrderBoundaryDecision",
+    "VirtualOrderBoundaryStatus",
+    "VirtualOrderIntent",
+    "VirtualOrderReasonCode",
+    "VirtualOrderSide",
+    "assert_virtual_order_safe",
+    "virtual_order_decision_fingerprint",
+    "virtual_order_intent_fingerprint",
+    "VirtualOrderBoundaryError",
+    "evaluate_virtual_order_boundary",
+    "VirtualOrderContractError",
+    "assert_virtual_order_decision_safe",
+    "export_virtual_order_json",
+    "render_virtual_order_markdown",
+    "VirtualOrderManifestError",
+    "build_virtual_order_manifest_entry",
+    "write_virtual_order_manifest",
 ]
