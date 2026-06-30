@@ -115,6 +115,36 @@ from .kis_virtual_actual_smoke_manifest import (
     build_actual_smoke_manifest_entry,
     write_actual_smoke_manifest,
 )
+from .kis_virtual_execution_models import (
+    KIS_VIRTUAL_EXECUTION_SCHEMA_VERSION,
+    ExecutionReason,
+    ExecutionStatus,
+    KisVirtualExecutionResult,
+    kis_virtual_execution_fingerprint,
+)
+from .kis_virtual_execution_guard import (
+    EnvPreflight,
+    KisVirtualExecutionGuardError,
+    assert_env_preflight,
+    check_repeat_guard,
+    evaluate_env_preflight,
+)
+from .kis_virtual_execution_runner import (
+    KisVirtualExecutionRunnerError,
+    run_one_time_readonly_execution,
+)
+from .kis_virtual_execution_export import (
+    KisVirtualExecutionExportError,
+    assert_execution_safe,
+    export_execution_json,
+    render_execution_markdown,
+)
+from .kis_virtual_execution_manifest import (
+    KisVirtualExecutionManifestError,
+    build_execution_manifest_entry,
+    has_successful_execution,
+    write_execution_manifest,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -204,4 +234,25 @@ __all__ = [
     "KisVirtualActualSmokeManifestError",
     "build_actual_smoke_manifest_entry",
     "write_actual_smoke_manifest",
+    # P6K one-time virtual read-only execution guard
+    "KIS_VIRTUAL_EXECUTION_SCHEMA_VERSION",
+    "ExecutionReason",
+    "ExecutionStatus",
+    "KisVirtualExecutionResult",
+    "kis_virtual_execution_fingerprint",
+    "EnvPreflight",
+    "KisVirtualExecutionGuardError",
+    "assert_env_preflight",
+    "check_repeat_guard",
+    "evaluate_env_preflight",
+    "KisVirtualExecutionRunnerError",
+    "run_one_time_readonly_execution",
+    "KisVirtualExecutionExportError",
+    "assert_execution_safe",
+    "export_execution_json",
+    "render_execution_markdown",
+    "KisVirtualExecutionManifestError",
+    "build_execution_manifest_entry",
+    "has_successful_execution",
+    "write_execution_manifest",
 ]
