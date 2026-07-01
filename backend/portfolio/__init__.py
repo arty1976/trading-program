@@ -393,6 +393,34 @@ from .kis_virtual_paper_promotion_export import (
     export_paper_run_promotion_json,
     render_paper_run_promotion_markdown,
 )
+from .kis_virtual_multirun_readiness_models import (
+    KIS_VIRTUAL_MULTIRUN_READINESS_SCHEMA_VERSION,
+    KisVirtualMultirunReadinessEvidence,
+    MultirunReadinessMetrics,
+    MultirunReadinessPolicy,
+    MultirunReadinessStatus,
+    PaperRunReadinessInput,
+    expected_multirun_status,
+    kis_virtual_multirun_readiness_fingerprint,
+    paper_run_readiness_input_fingerprint,
+)
+from .kis_virtual_multirun_readiness_builder import (
+    VirtualMultirunReadinessBuildError,
+    build_multirun_readiness,
+)
+from .kis_virtual_multirun_readiness_contracts import (
+    VirtualMultirunReadinessContractError,
+    assert_multirun_input_safe,
+    assert_multirun_readiness_safe,
+    assert_virtual_execution_review_ready,
+    export_multirun_readiness_json,
+    render_multirun_readiness_markdown,
+)
+from .kis_virtual_multirun_readiness_manifest import (
+    VirtualMultirunReadinessManifestError,
+    build_multirun_readiness_manifest_entry,
+    write_multirun_readiness_manifest,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -681,4 +709,25 @@ __all__ = [
     "assert_paper_run_promotion_source_safe",
     "export_paper_run_promotion_json",
     "render_paper_run_promotion_markdown",
+    # P7I multi-run paper promotion readiness gate
+    "KIS_VIRTUAL_MULTIRUN_READINESS_SCHEMA_VERSION",
+    "KisVirtualMultirunReadinessEvidence",
+    "MultirunReadinessMetrics",
+    "MultirunReadinessPolicy",
+    "MultirunReadinessStatus",
+    "PaperRunReadinessInput",
+    "expected_multirun_status",
+    "kis_virtual_multirun_readiness_fingerprint",
+    "paper_run_readiness_input_fingerprint",
+    "VirtualMultirunReadinessBuildError",
+    "build_multirun_readiness",
+    "VirtualMultirunReadinessContractError",
+    "assert_multirun_input_safe",
+    "assert_multirun_readiness_safe",
+    "assert_virtual_execution_review_ready",
+    "export_multirun_readiness_json",
+    "render_multirun_readiness_markdown",
+    "VirtualMultirunReadinessManifestError",
+    "build_multirun_readiness_manifest_entry",
+    "write_multirun_readiness_manifest",
 ]
