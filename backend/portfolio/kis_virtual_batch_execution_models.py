@@ -50,6 +50,8 @@ class ExecutionPlanItem(BaseModel):
     client_intent_ref: str = Field(min_length=1, max_length=120)
     symbol: str = Field(pattern=r"^\d{6}$")
     side: Literal["BUY", "SELL"]
+    quantity: int = Field(gt=0)
+    limit_price_krw: Decimal = Field(gt=0)
     planned_order_ref: str = Field(pattern=r"^PO-[0-9a-f]{24}$")
     boundary_decision_id: str = Field(pattern=r"^VOB-[0-9a-f]{24}$")
     boundary_output_fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
@@ -76,6 +78,7 @@ class KisVirtualBatchExecutionPlan(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     execution_plan_id: str = Field(pattern=r"^VXP-[0-9a-f]{24}$")
+    status: Literal["PLAN_CREATED"] = "PLAN_CREATED"
     schema_version: str = KIS_VIRTUAL_BATCH_EXECUTION_SCHEMA_VERSION
     environment: Literal["virtual"] = "virtual"
     batch_id: str = Field(pattern=r"^VOBT-[0-9a-f]{24}$")

@@ -325,6 +325,40 @@ from .kis_virtual_batch_execution_manifest import (
     build_execution_plan_manifest_entry,
     write_execution_plan_manifest,
 )
+from .kis_virtual_batch_execution_persistence_models import (
+    KIS_VIRTUAL_BATCH_PAPER_RUN_SCHEMA_VERSION,
+    BatchExecutionPlanPersistenceReceipt,
+    BatchPaperFillMode,
+    BatchPaperReconciliation,
+    BatchPaperRunItem,
+    BatchPaperRunItemStatus,
+    BatchPaperRunStatus,
+    KisVirtualBatchPaperRun,
+    batch_paper_run_item_fingerprint,
+    batch_paper_run_ledger_fingerprint,
+    kis_virtual_batch_paper_run_fingerprint,
+)
+from .kis_virtual_batch_execution_repository import (
+    VirtualBatchExecutionRepository,
+    VirtualBatchExecutionRepositoryError,
+)
+from .kis_virtual_batch_paper_runner import (
+    VirtualBatchPaperRunnerError,
+    run_virtual_batch_paper_plan,
+)
+from .kis_virtual_batch_paper_reconciliation import (
+    VirtualBatchPaperReconciliationError,
+    reconcile_virtual_batch_paper_run,
+)
+from .kis_virtual_batch_execution_persistence_contracts import (
+    VirtualBatchExecutionPersistenceContractError,
+    assert_execution_plan_persistable,
+    assert_paper_run_persistable,
+)
+from .kis_virtual_batch_execution_export import (
+    export_batch_paper_run_json,
+    render_batch_paper_run_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -567,4 +601,27 @@ __all__ = [
     "VirtualOrderBatchExecutionManifestError",
     "build_execution_plan_manifest_entry",
     "write_execution_plan_manifest",
+    # P7G durable execution-plan persistence + deterministic paper runner
+    "KIS_VIRTUAL_BATCH_PAPER_RUN_SCHEMA_VERSION",
+    "BatchExecutionPlanPersistenceReceipt",
+    "BatchPaperFillMode",
+    "BatchPaperReconciliation",
+    "BatchPaperRunItem",
+    "BatchPaperRunItemStatus",
+    "BatchPaperRunStatus",
+    "KisVirtualBatchPaperRun",
+    "batch_paper_run_item_fingerprint",
+    "batch_paper_run_ledger_fingerprint",
+    "kis_virtual_batch_paper_run_fingerprint",
+    "VirtualBatchExecutionRepository",
+    "VirtualBatchExecutionRepositoryError",
+    "VirtualBatchPaperRunnerError",
+    "run_virtual_batch_paper_plan",
+    "VirtualBatchPaperReconciliationError",
+    "reconcile_virtual_batch_paper_run",
+    "VirtualBatchExecutionPersistenceContractError",
+    "assert_execution_plan_persistable",
+    "assert_paper_run_persistable",
+    "export_batch_paper_run_json",
+    "render_batch_paper_run_markdown",
 ]

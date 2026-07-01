@@ -72,6 +72,7 @@ def build_batch_execution_plan(
     scenarios = _partial_failure_scenarios(ordered_items, rollback_policy)
 
     payload = {
+        "status": "PLAN_CREATED",
         "environment": "virtual",
         "batch_id": batch.batch_id,
         "batch_output_fingerprint": batch.output_fingerprint,
@@ -197,6 +198,8 @@ def _order_items(
                 client_intent_ref=item.intent.client_intent_ref,
                 symbol=item.intent.symbol,
                 side=item.intent.side.value,
+                quantity=item.intent.quantity,
+                limit_price_krw=item.intent.limit_price_krw,
                 planned_order_ref=planned_ref,
                 boundary_decision_id=item.boundary_decision.decision_id,
                 boundary_output_fingerprint=item.boundary_decision.output_fingerprint,
