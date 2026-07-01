@@ -267,6 +267,39 @@ from .kis_virtual_order_batch_manifest import (
     build_virtual_order_batch_manifest_entry,
     write_virtual_order_batch_manifest,
 )
+from .kis_virtual_order_batch_persistence_models import (
+    KIS_VIRTUAL_ORDER_BATCH_PERSISTENCE_SCHEMA_VERSION,
+    BatchPersistenceReadiness,
+    BatchReplayStatus,
+    BatchReviewDecision,
+    StoredVirtualOrderBatch,
+    VirtualOrderBatchPersistenceReceipt,
+    VirtualOrderBatchReplayAudit,
+    VirtualOrderBatchReview,
+    virtual_order_batch_replay_audit_fingerprint,
+    virtual_order_batch_review_fingerprint,
+)
+from .kis_virtual_order_batch_repository import (
+    VirtualOrderBatchRepository,
+    VirtualOrderBatchRepositoryError,
+)
+from .kis_virtual_order_batch_persistence_contracts import (
+    VirtualOrderBatchPersistenceContractError,
+    assert_batch_persistable,
+    assert_persisted_batch_downstream_ready,
+    evaluate_persisted_batch_readiness,
+)
+from .kis_virtual_order_batch_review import (
+    VirtualOrderBatchReviewError,
+    assert_batch_review_ready,
+    submit_batch_review,
+    summarize_batch_reviews,
+)
+from .kis_virtual_order_batch_export import (
+    VirtualOrderBatchExportError,
+    export_persisted_batch_json,
+    render_persisted_batch_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -467,4 +500,28 @@ __all__ = [
     "VirtualOrderBatchManifestError",
     "build_virtual_order_batch_manifest_entry",
     "write_virtual_order_batch_manifest",
+    # P7E durable virtual-order batch persistence/review/replay audit
+    "KIS_VIRTUAL_ORDER_BATCH_PERSISTENCE_SCHEMA_VERSION",
+    "BatchPersistenceReadiness",
+    "BatchReplayStatus",
+    "BatchReviewDecision",
+    "StoredVirtualOrderBatch",
+    "VirtualOrderBatchPersistenceReceipt",
+    "VirtualOrderBatchReplayAudit",
+    "VirtualOrderBatchReview",
+    "virtual_order_batch_replay_audit_fingerprint",
+    "virtual_order_batch_review_fingerprint",
+    "VirtualOrderBatchRepository",
+    "VirtualOrderBatchRepositoryError",
+    "VirtualOrderBatchPersistenceContractError",
+    "assert_batch_persistable",
+    "assert_persisted_batch_downstream_ready",
+    "evaluate_persisted_batch_readiness",
+    "VirtualOrderBatchReviewError",
+    "assert_batch_review_ready",
+    "submit_batch_review",
+    "summarize_batch_reviews",
+    "VirtualOrderBatchExportError",
+    "export_persisted_batch_json",
+    "render_persisted_batch_markdown",
 ]

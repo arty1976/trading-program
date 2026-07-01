@@ -36,6 +36,11 @@ from .kis_virtual_order_simulation import (
     KisVirtualOrderSimulationReview,
     KisVirtualOrderSimulationRun,
 )
+from .kis_virtual_order_batch import (
+    KisVirtualOrderBatchItemRecord,
+    KisVirtualOrderBatchRecord,
+    KisVirtualOrderBatchReviewRecord,
+)
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import (
     AlertOutbox,
@@ -59,6 +64,8 @@ __all__ = [
     "KisVirtualReadonlySmokeRun",
     "KisVirtualOrderSimulationRun", "KisVirtualOrderSimulationReconciliation",
     "KisVirtualOrderSimulationReview",
+    "KisVirtualOrderBatchRecord", "KisVirtualOrderBatchItemRecord",
+    "KisVirtualOrderBatchReviewRecord",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "OperatorApproval", "AlertOutbox", "DatabaseRestoreEvent",
     "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"
