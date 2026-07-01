@@ -359,6 +359,40 @@ from .kis_virtual_batch_execution_export import (
     export_batch_paper_run_json,
     render_batch_paper_run_markdown,
 )
+from .kis_virtual_paper_promotion_models import (
+    KIS_VIRTUAL_PAPER_PROMOTION_SCHEMA_VERSION,
+    PaperRunPromotionEvidence,
+    PaperRunPromotionPersistenceReceipt,
+    PaperRunPromotionReview,
+    PaperRunPromotionStatus,
+    PaperRunReviewDecision,
+    StoredPaperRunPromotion,
+    paper_run_promotion_fingerprint,
+    paper_run_promotion_review_fingerprint,
+)
+from .kis_virtual_paper_promotion_repository import (
+    VirtualPaperPromotionRepository,
+    VirtualPaperPromotionRepositoryError,
+)
+from .kis_virtual_paper_promotion_gate import (
+    VirtualPaperPromotionGateError,
+    evaluate_paper_run_promotion,
+)
+from .kis_virtual_paper_promotion_review import (
+    VirtualPaperPromotionReviewError,
+    submit_paper_run_review,
+    summarize_paper_run_reviews,
+)
+from .kis_virtual_paper_promotion_contracts import (
+    VirtualPaperPromotionContractError,
+    assert_paper_run_promotion_evidence_safe,
+    assert_paper_run_promotion_ready,
+    assert_paper_run_promotion_source_safe,
+)
+from .kis_virtual_paper_promotion_export import (
+    export_paper_run_promotion_json,
+    render_paper_run_promotion_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -624,4 +658,27 @@ __all__ = [
     "assert_paper_run_persistable",
     "export_batch_paper_run_json",
     "render_batch_paper_run_markdown",
+    # P7H paper-run operator review and promotion gate
+    "KIS_VIRTUAL_PAPER_PROMOTION_SCHEMA_VERSION",
+    "PaperRunPromotionEvidence",
+    "PaperRunPromotionPersistenceReceipt",
+    "PaperRunPromotionReview",
+    "PaperRunPromotionStatus",
+    "PaperRunReviewDecision",
+    "StoredPaperRunPromotion",
+    "paper_run_promotion_fingerprint",
+    "paper_run_promotion_review_fingerprint",
+    "VirtualPaperPromotionRepository",
+    "VirtualPaperPromotionRepositoryError",
+    "VirtualPaperPromotionGateError",
+    "evaluate_paper_run_promotion",
+    "VirtualPaperPromotionReviewError",
+    "submit_paper_run_review",
+    "summarize_paper_run_reviews",
+    "VirtualPaperPromotionContractError",
+    "assert_paper_run_promotion_evidence_safe",
+    "assert_paper_run_promotion_ready",
+    "assert_paper_run_promotion_source_safe",
+    "export_paper_run_promotion_json",
+    "render_paper_run_promotion_markdown",
 ]

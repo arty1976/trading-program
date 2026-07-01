@@ -47,6 +47,10 @@ from .kis_virtual_batch_execution import (
     KisVirtualBatchPaperRunItemRecord,
     KisVirtualBatchPaperRunRecord,
 )
+from .kis_virtual_paper_promotion import (
+    KisVirtualPaperRunPromotionEvidenceRecord,
+    KisVirtualPaperRunReviewRecord,
+)
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import (
     AlertOutbox,
@@ -74,6 +78,7 @@ __all__ = [
     "KisVirtualOrderBatchReviewRecord",
     "KisVirtualBatchExecutionPlanRecord", "KisVirtualBatchExecutionPlanItemRecord",
     "KisVirtualBatchPaperRunRecord", "KisVirtualBatchPaperRunItemRecord",
+    "KisVirtualPaperRunReviewRecord", "KisVirtualPaperRunPromotionEvidenceRecord",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "OperatorApproval", "AlertOutbox", "DatabaseRestoreEvent",
     "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"
