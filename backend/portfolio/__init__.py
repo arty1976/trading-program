@@ -300,6 +300,31 @@ from .kis_virtual_order_batch_export import (
     export_persisted_batch_json,
     render_persisted_batch_markdown,
 )
+from .kis_virtual_batch_execution_models import (
+    KIS_VIRTUAL_BATCH_EXECUTION_SCHEMA_VERSION,
+    ExecutionItemFailureAction,
+    ExecutionPlanItem,
+    ExecutionRollbackPolicy,
+    KisVirtualBatchExecutionPlan,
+    PartialFailureScenario,
+    kis_virtual_batch_execution_fingerprint,
+    kis_virtual_batch_execution_replay_fingerprint,
+)
+from .kis_virtual_batch_execution_planner import (
+    VirtualOrderBatchExecutionPlanError,
+    build_batch_execution_plan,
+)
+from .kis_virtual_batch_execution_contracts import (
+    VirtualOrderBatchExecutionContractError,
+    assert_execution_plan_safe,
+    export_execution_plan_json,
+    render_execution_plan_markdown,
+)
+from .kis_virtual_batch_execution_manifest import (
+    VirtualOrderBatchExecutionManifestError,
+    build_execution_plan_manifest_entry,
+    write_execution_plan_manifest,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -524,4 +549,22 @@ __all__ = [
     "VirtualOrderBatchExportError",
     "export_persisted_batch_json",
     "render_persisted_batch_markdown",
+    # P7F virtual batch execution plan / paper session gate
+    "KIS_VIRTUAL_BATCH_EXECUTION_SCHEMA_VERSION",
+    "ExecutionItemFailureAction",
+    "ExecutionPlanItem",
+    "ExecutionRollbackPolicy",
+    "KisVirtualBatchExecutionPlan",
+    "PartialFailureScenario",
+    "kis_virtual_batch_execution_fingerprint",
+    "kis_virtual_batch_execution_replay_fingerprint",
+    "VirtualOrderBatchExecutionPlanError",
+    "build_batch_execution_plan",
+    "VirtualOrderBatchExecutionContractError",
+    "assert_execution_plan_safe",
+    "export_execution_plan_json",
+    "render_execution_plan_markdown",
+    "VirtualOrderBatchExecutionManifestError",
+    "build_execution_plan_manifest_entry",
+    "write_execution_plan_manifest",
 ]
