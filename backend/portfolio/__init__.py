@@ -172,6 +172,30 @@ from .kis_virtual_order_manifest import (
     build_virtual_order_manifest_entry,
     write_virtual_order_manifest,
 )
+from .kis_virtual_order_simulation_models import (
+    KIS_VIRTUAL_ORDER_SIMULATION_SCHEMA_VERSION,
+    KisVirtualOrderSimulationResult,
+    LedgerDeltaEvidence,
+    SimulatedFillSummary,
+    SimulatedOrderStatus,
+    SimulationFillMode,
+    kis_virtual_order_simulation_fingerprint,
+)
+from .kis_virtual_order_simulation_bridge import (
+    VirtualOrderSimulationError,
+    simulate_virtual_order,
+)
+from .kis_virtual_order_simulation_contracts import (
+    VirtualOrderSimulationContractError,
+    assert_simulation_safe,
+    export_simulation_json,
+    render_simulation_markdown,
+)
+from .kis_virtual_order_simulation_manifest import (
+    VirtualOrderSimulationManifestError,
+    build_simulation_manifest_entry,
+    write_simulation_manifest,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -302,4 +326,21 @@ __all__ = [
     "VirtualOrderManifestError",
     "build_virtual_order_manifest_entry",
     "write_virtual_order_manifest",
+    # P7B virtual order simulation / ledger bridge
+    "KIS_VIRTUAL_ORDER_SIMULATION_SCHEMA_VERSION",
+    "KisVirtualOrderSimulationResult",
+    "LedgerDeltaEvidence",
+    "SimulatedFillSummary",
+    "SimulatedOrderStatus",
+    "SimulationFillMode",
+    "kis_virtual_order_simulation_fingerprint",
+    "VirtualOrderSimulationError",
+    "simulate_virtual_order",
+    "VirtualOrderSimulationContractError",
+    "assert_simulation_safe",
+    "export_simulation_json",
+    "render_simulation_markdown",
+    "VirtualOrderSimulationManifestError",
+    "build_simulation_manifest_entry",
+    "write_simulation_manifest",
 ]
