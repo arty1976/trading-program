@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P7C Virtual Order Simulation Reconciliation / Review Handoff (2026-07-01)
+
+- 현재 목표: P7B `KisVirtualOrderSimulationResult` 중 `COMPLETED` 결과만 실제 KIS 주문 제출 없이 append-only DB에 영속 저장하고, simulated fill 기반 cash/position delta와 ledger/replay fingerprint를 독립 재검증한 뒤 operator 승인/거부·조회·JSON/Markdown export 감사를 제공한다. 실제 order/hashkey/signing/cash-order/OMS submit 경계는 계속 닫는다.
+- 변경 파일: P7B 결과 계약의 `status=COMPLETED`·`limit_price_krw` 명시, `backend/db/models/kis_virtual_order_simulation.py`, Alembic `012_virtual_order_simulation_review`, P7C persistence/repository/reconciliation/review/export/contracts 모듈, `backend/run_kis_virtual_order_simulation_review.py`, package export, P7C fixture와 전용 테스트 6개, `project.md`.
+- 검증 결과: P7C 전용 `22 passed`; P7B 회귀 `39 passed`; 전체 pytest `1328 passed, 3 skipped, 17 warnings`(실패 0); `compileall backend -q` PASS; `git diff --check` PASS. fresh SQLite에서 Alembic `upgrade head`가 `012_virtual_order_simulation_review`까지 성공했고 `alembic check` drift 없음, `backend/main.py --selfcheck` `SELFCHECK PASSED`. CLI record/status/APPROVED·REJECTED review/Markdown export를 fixture DB로 검증했으며 실제 KIS/OpenRouter/Telegram/OMS 네트워크 호출과 주문 제출은 0이었다.
+- 주요 구현: `kis_virtual_order_simulation_runs`, `kis_virtual_order_simulation_reconciliations`, `kis_virtual_order_simulation_reviews` 3개 테이블과 false-only DB CHECK constraints를 추가했다. `simulation_result_id + output_fingerprint` 동일 입력은 idempotent하고 다른 fingerprint는 충돌로 차단한다. fill별 net cash 합계와 side 기반 position delta를 DB row와 대조하고 ledger/replay fingerprint mismatch를 FAIL로 저장한다. reconciliation PASS와 APPROVED review가 모두 있어야 downstream READY이며 missing review, REJECTED, 어떤 reconciliation FAIL도 fail-closed다. review는 content-addressed append-only audit이며 JSON/Markdown export는 broker/account/token/secret/hashkey/tr_id/raw payload를 재검사한다.
+- 다음 단계: P7D에서 P7C READY 결과만 후속 virtual/paper promotion evidence로 전달하는 downstream gate와 운영 조회·보존 정책을 연결한다. 실제 KIS 주문 기능을 여는 단계는 아니며 별도 승인·live safety gate 전까지 제출은 계속 금지한다.
+- 남은 위험: 현재 012 스키마는 P7B의 단일 simulated fill 계약을 보존하므로 다회 부분체결은 별도 fill child table 확장이 필요하다. append-only는 repository API와 content-addressed ID/unique constraint로 강제되지만 DB 권한 수준의 UPDATE/DELETE 금지는 운영 PostgreSQL role 정책에서 추가해야 한다. 동시 writer의 동일 ID 경합은 unique constraint로 fail-closed되지만 retry/transaction 격리 정책을 운영 DB에서 검증해야 한다. `LIVE_AUTO_ENABLED=false`, `KIS_REAL_ORDER_ENABLED=false`를 유지한다.
+
 ## P7B Virtual Order Simulation / Ledger Bridge Handoff (2026-07-01)
 
 - 현재 목표: P7A `VirtualOrderBoundaryDecision` 중 BLOCKED/ORDER_SUBMISSION_DISABLED 상태의 적격 virtual order intent를 실제 KIS 제출로 보내지 않고 P6A `SimulatedFillEngine`·cost/slippage 모델과 paper ledger 호환 증거로 연결하는 가상 주문 시뮬레이션 bridge를 구현한다. P7B는 실제 주문 단계가 아니며 order/hashkey/signing/cash-order/OMS submit은 계속 금지한다.

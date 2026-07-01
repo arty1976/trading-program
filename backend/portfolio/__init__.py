@@ -196,6 +196,43 @@ from .kis_virtual_order_simulation_manifest import (
     build_simulation_manifest_entry,
     write_simulation_manifest,
 )
+from .kis_virtual_order_simulation_persistence_models import (
+    KIS_VIRTUAL_ORDER_SIMULATION_PERSISTENCE_SCHEMA_VERSION,
+    PersistedVirtualOrderSimulation,
+    SimulationReconciliationStatus,
+    SimulationReviewDecision,
+    SimulationReviewReadiness,
+    StoredVirtualOrderSimulation,
+    VirtualOrderSimulationPersistenceReceipt,
+    VirtualOrderSimulationReconciliation,
+    VirtualOrderSimulationReview,
+    simulation_reconciliation_fingerprint,
+    simulation_review_fingerprint,
+)
+from .kis_virtual_order_simulation_repository import (
+    VirtualOrderSimulationRepository,
+    VirtualOrderSimulationRepositoryError,
+)
+from .kis_virtual_order_simulation_reconciliation import (
+    reconcile_virtual_order_simulation,
+)
+from .kis_virtual_order_simulation_persistence_contracts import (
+    VirtualOrderSimulationPersistenceContractError,
+    assert_simulation_downstream_ready,
+    assert_simulation_persistable,
+    evaluate_simulation_review_readiness,
+)
+from .kis_virtual_order_simulation_review import (
+    VirtualOrderSimulationReviewError,
+    assert_simulation_review_approved,
+    submit_simulation_review,
+    summarize_simulation_reviews,
+)
+from .kis_virtual_order_simulation_export import (
+    VirtualOrderSimulationExportError,
+    export_simulation_review_json,
+    render_simulation_review_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -343,4 +380,30 @@ __all__ = [
     "VirtualOrderSimulationManifestError",
     "build_simulation_manifest_entry",
     "write_simulation_manifest",
+    # P7C durable simulation reconciliation + operator review
+    "KIS_VIRTUAL_ORDER_SIMULATION_PERSISTENCE_SCHEMA_VERSION",
+    "PersistedVirtualOrderSimulation",
+    "SimulationReconciliationStatus",
+    "SimulationReviewDecision",
+    "SimulationReviewReadiness",
+    "StoredVirtualOrderSimulation",
+    "VirtualOrderSimulationPersistenceReceipt",
+    "VirtualOrderSimulationReconciliation",
+    "VirtualOrderSimulationReview",
+    "simulation_reconciliation_fingerprint",
+    "simulation_review_fingerprint",
+    "VirtualOrderSimulationRepository",
+    "VirtualOrderSimulationRepositoryError",
+    "reconcile_virtual_order_simulation",
+    "VirtualOrderSimulationPersistenceContractError",
+    "assert_simulation_downstream_ready",
+    "assert_simulation_persistable",
+    "evaluate_simulation_review_readiness",
+    "VirtualOrderSimulationReviewError",
+    "assert_simulation_review_approved",
+    "submit_simulation_review",
+    "summarize_simulation_reviews",
+    "VirtualOrderSimulationExportError",
+    "export_simulation_review_json",
+    "render_simulation_review_markdown",
 ]

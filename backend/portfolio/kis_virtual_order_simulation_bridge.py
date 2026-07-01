@@ -105,6 +105,7 @@ def simulate_virtual_order(
 
     order_status = _STATUS_MAP[order_a.status]
     payload = {
+        "status": "COMPLETED",
         "environment": "virtual",
         "boundary_decision_id": decision.decision_id,
         "intent_fingerprint": decision.intent_fingerprint,
@@ -115,6 +116,7 @@ def simulate_virtual_order(
         "fill_mode": fill_mode.value,
         "order_status": order_status.value,
         "requested_quantity": order_a.requested_quantity,
+        "limit_price_krw": str(decision.limit_price_krw),
         "filled_quantity": order_a.filled_quantity,
         "remaining_quantity": order_a.remaining_quantity,
         "fills": [item.model_dump(mode="json") for item in fills_a],

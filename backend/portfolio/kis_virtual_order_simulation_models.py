@@ -81,6 +81,7 @@ class KisVirtualOrderSimulationResult(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     simulation_id: str = Field(pattern=r"^VOS-[0-9a-f]{24}$")
+    status: Literal["COMPLETED"] = "COMPLETED"
     schema_version: str = KIS_VIRTUAL_ORDER_SIMULATION_SCHEMA_VERSION
     environment: Literal["virtual"] = "virtual"
     boundary_decision_id: str = Field(pattern=r"^VOB-[0-9a-f]{24}$")
@@ -92,6 +93,7 @@ class KisVirtualOrderSimulationResult(BaseModel):
     fill_mode: SimulationFillMode
     order_status: SimulatedOrderStatus
     requested_quantity: int = Field(gt=0)
+    limit_price_krw: Decimal = Field(gt=0)
     filled_quantity: int = Field(ge=0)
     remaining_quantity: int = Field(ge=0)
     fills: list[SimulatedFillSummary] = Field(default_factory=list)
