@@ -233,6 +233,40 @@ from .kis_virtual_order_simulation_export import (
     export_simulation_review_json,
     render_simulation_review_markdown,
 )
+from .kis_virtual_order_batch_models import (
+    KIS_VIRTUAL_ORDER_BATCH_SCHEMA_VERSION,
+    VirtualOrderBatch,
+    VirtualOrderBatchImpact,
+    VirtualOrderBatchItem,
+    VirtualOrderBatchItemImpact,
+    VirtualOrderBatchPolicy,
+    VirtualOrderBatchReadiness,
+    VirtualOrderBatchReasonCode,
+    VirtualOrderBatchReviewState,
+    VirtualOrderBatchSource,
+    VirtualOrderBatchStatus,
+    VirtualOrderSymbolClassification,
+    virtual_order_batch_fingerprint,
+    virtual_order_batch_impact_fingerprint,
+)
+from .kis_virtual_order_batch_builder import (
+    VirtualOrderBatchBuildError,
+    VirtualOrderBatchBuilder,
+)
+from .kis_virtual_order_batch_impact import calculate_virtual_order_batch_impact
+from .kis_virtual_order_batch_contracts import (
+    VirtualOrderBatchContractError,
+    assert_batch_ready_for_downstream,
+    assert_batch_ready_for_simulation,
+    assert_virtual_order_batch_safe,
+    export_virtual_order_batch_json,
+    render_virtual_order_batch_markdown,
+)
+from .kis_virtual_order_batch_manifest import (
+    VirtualOrderBatchManifestError,
+    build_virtual_order_batch_manifest_entry,
+    write_virtual_order_batch_manifest,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -406,4 +440,31 @@ __all__ = [
     "VirtualOrderSimulationExportError",
     "export_simulation_review_json",
     "render_simulation_review_markdown",
+    # P7D no-submit virtual-order batch portfolio impact gate
+    "KIS_VIRTUAL_ORDER_BATCH_SCHEMA_VERSION",
+    "VirtualOrderBatch",
+    "VirtualOrderBatchImpact",
+    "VirtualOrderBatchItem",
+    "VirtualOrderBatchItemImpact",
+    "VirtualOrderBatchPolicy",
+    "VirtualOrderBatchReadiness",
+    "VirtualOrderBatchReasonCode",
+    "VirtualOrderBatchReviewState",
+    "VirtualOrderBatchSource",
+    "VirtualOrderBatchStatus",
+    "VirtualOrderSymbolClassification",
+    "virtual_order_batch_fingerprint",
+    "virtual_order_batch_impact_fingerprint",
+    "VirtualOrderBatchBuildError",
+    "VirtualOrderBatchBuilder",
+    "calculate_virtual_order_batch_impact",
+    "VirtualOrderBatchContractError",
+    "assert_batch_ready_for_downstream",
+    "assert_batch_ready_for_simulation",
+    "assert_virtual_order_batch_safe",
+    "export_virtual_order_batch_json",
+    "render_virtual_order_batch_markdown",
+    "VirtualOrderBatchManifestError",
+    "build_virtual_order_batch_manifest_entry",
+    "write_virtual_order_batch_manifest",
 ]
