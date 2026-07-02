@@ -489,6 +489,43 @@ from .kis_virtual_operator_package_manifest import (
     build_operator_package_manifest_entry,
     write_operator_package_manifest,
 )
+from .kis_virtual_live_gate_design_models import (
+    KIS_VIRTUAL_LIVE_GATE_DESIGN_SCHEMA_VERSION,
+    REQUIRED_RISK_CHECKS,
+    AuditLogDesignContract,
+    DesignContractStatus,
+    KisVirtualLiveGateDesignEvidence,
+    KillSwitchDesignContract,
+    LiveGateDesignContract,
+    LiveGateDesignPolicy,
+    LiveGateDesignStatus,
+    NoSubmitDesignStatus,
+    OmsBoundaryDesignContract,
+    OmsDesignState,
+    OperatorApprovalDesignContract,
+    ReconciliationDesignContract,
+    RiskPolicyDesignContract,
+    RollbackDesignContract,
+    kis_virtual_live_gate_design_fingerprint,
+    live_gate_design_policy_fingerprint,
+)
+from .kis_virtual_live_gate_design_builder import (
+    VirtualLiveGateDesignBuildError,
+    build_virtual_live_gate_design,
+)
+from .kis_virtual_live_gate_design_contracts import (
+    VirtualLiveGateDesignContractError,
+    assert_live_gate_design_ready,
+    assert_live_gate_design_safe,
+    export_live_gate_design_json,
+    operator_package_from_export,
+    render_live_gate_design_markdown,
+)
+from .kis_virtual_live_gate_design_manifest import (
+    VirtualLiveGateDesignManifestError,
+    build_live_gate_design_manifest_entry,
+    write_live_gate_design_manifest,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -850,4 +887,34 @@ __all__ = [
     "VirtualOperatorPackageManifestError",
     "build_operator_package_manifest_entry",
     "write_operator_package_manifest",
+    # P8A risk/OMS/live-gate design-only contract
+    "KIS_VIRTUAL_LIVE_GATE_DESIGN_SCHEMA_VERSION",
+    "REQUIRED_RISK_CHECKS",
+    "AuditLogDesignContract",
+    "DesignContractStatus",
+    "KisVirtualLiveGateDesignEvidence",
+    "KillSwitchDesignContract",
+    "LiveGateDesignContract",
+    "LiveGateDesignPolicy",
+    "LiveGateDesignStatus",
+    "NoSubmitDesignStatus",
+    "OmsBoundaryDesignContract",
+    "OmsDesignState",
+    "OperatorApprovalDesignContract",
+    "ReconciliationDesignContract",
+    "RiskPolicyDesignContract",
+    "RollbackDesignContract",
+    "kis_virtual_live_gate_design_fingerprint",
+    "live_gate_design_policy_fingerprint",
+    "VirtualLiveGateDesignBuildError",
+    "build_virtual_live_gate_design",
+    "VirtualLiveGateDesignContractError",
+    "assert_live_gate_design_ready",
+    "assert_live_gate_design_safe",
+    "export_live_gate_design_json",
+    "operator_package_from_export",
+    "render_live_gate_design_markdown",
+    "VirtualLiveGateDesignManifestError",
+    "build_live_gate_design_manifest_entry",
+    "write_live_gate_design_manifest",
 ]
