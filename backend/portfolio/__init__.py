@@ -682,6 +682,38 @@ from .kis_virtual_pretrade_risk_manifest import (
     build_pretrade_risk_manifest_entry,
     write_pretrade_risk_manifest,
 )
+from .kis_virtual_pretrade_risk_persistence_models import (
+    KIS_VIRTUAL_PRETRADE_RISK_PERSISTENCE_SCHEMA_VERSION,
+    PretradeRiskPersistenceReceipt,
+    PretradeRiskPersistenceStatus,
+    PretradeRiskReview,
+    PretradeRiskReviewDecision,
+    StoredPretradeRiskEvaluation,
+    pretrade_risk_candidate_columns,
+    pretrade_risk_check_columns,
+    pretrade_risk_from_storage_payload,
+    pretrade_risk_review_fingerprint,
+    pretrade_risk_storage_payload,
+)
+from .kis_virtual_pretrade_risk_persistence_contracts import (
+    VirtualPretradeRiskPersistenceContractError,
+    assert_pretrade_risk_downstream_ready,
+    assert_pretrade_risk_execution_review_ready,
+    assert_pretrade_risk_persistable,
+    evaluate_pretrade_risk_persistence_status,
+)
+from .kis_virtual_pretrade_risk_repository import (
+    VirtualPretradeRiskRepository,
+    VirtualPretradeRiskRepositoryError,
+)
+from .kis_virtual_pretrade_risk_review import (
+    submit_pretrade_risk_review,
+    summarize_pretrade_risk_evaluation,
+)
+from .kis_virtual_pretrade_risk_review_export import (
+    export_pretrade_risk_review_json,
+    render_pretrade_risk_review_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -1195,4 +1227,27 @@ __all__ = [
     "VirtualPretradeRiskManifestError",
     "build_pretrade_risk_manifest_entry",
     "write_pretrade_risk_manifest",
+    # P8F durable pre-trade risk evaluation persistence/review lifecycle
+    "KIS_VIRTUAL_PRETRADE_RISK_PERSISTENCE_SCHEMA_VERSION",
+    "PretradeRiskPersistenceReceipt",
+    "PretradeRiskPersistenceStatus",
+    "PretradeRiskReview",
+    "PretradeRiskReviewDecision",
+    "StoredPretradeRiskEvaluation",
+    "pretrade_risk_candidate_columns",
+    "pretrade_risk_check_columns",
+    "pretrade_risk_from_storage_payload",
+    "pretrade_risk_review_fingerprint",
+    "pretrade_risk_storage_payload",
+    "VirtualPretradeRiskPersistenceContractError",
+    "assert_pretrade_risk_downstream_ready",
+    "assert_pretrade_risk_execution_review_ready",
+    "assert_pretrade_risk_persistable",
+    "evaluate_pretrade_risk_persistence_status",
+    "VirtualPretradeRiskRepository",
+    "VirtualPretradeRiskRepositoryError",
+    "submit_pretrade_risk_review",
+    "summarize_pretrade_risk_evaluation",
+    "export_pretrade_risk_review_json",
+    "render_pretrade_risk_review_markdown",
 ]
