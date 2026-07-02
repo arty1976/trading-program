@@ -456,6 +456,39 @@ from .kis_virtual_multirun_export import (
     export_multirun_readiness_json,
     render_multirun_readiness_markdown,
 )
+from .kis_virtual_operator_package_models import (
+    KIS_VIRTUAL_OPERATOR_PACKAGE_SCHEMA_VERSION,
+    KisVirtualOperatorPackage,
+    NoSubmitAuthorizationEnvelope,
+    OperatorPackageReadinessSource,
+    OperatorPackageStatus,
+    OperatorRiskChecklistItem,
+    RiskChecklistStatus,
+    VirtualOperatorPackagePolicy,
+    kis_virtual_operator_package_fingerprint,
+    no_submit_authorization_fingerprint,
+    operator_package_policy_fingerprint,
+)
+from .kis_virtual_operator_package_builder import (
+    VirtualOperatorPackageBuildError,
+    build_virtual_operator_package,
+)
+from .kis_virtual_operator_package_contracts import (
+    VirtualOperatorPackageContractError,
+    assert_operator_package_payload_safe,
+    assert_operator_package_ready,
+    assert_operator_package_safe,
+    assert_operator_package_source_safe,
+    export_operator_package_json,
+    render_operator_package_markdown,
+    source_from_p7j_export,
+    source_from_stored_readiness,
+)
+from .kis_virtual_operator_package_manifest import (
+    VirtualOperatorPackageManifestError,
+    build_operator_package_manifest_entry,
+    write_operator_package_manifest,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -791,4 +824,30 @@ __all__ = [
     "supersede_multirun_readiness",
     "export_multirun_readiness_json",
     "render_multirun_readiness_markdown",
+    # P7K no-submit virtual execution operator review package
+    "KIS_VIRTUAL_OPERATOR_PACKAGE_SCHEMA_VERSION",
+    "KisVirtualOperatorPackage",
+    "NoSubmitAuthorizationEnvelope",
+    "OperatorPackageReadinessSource",
+    "OperatorPackageStatus",
+    "OperatorRiskChecklistItem",
+    "RiskChecklistStatus",
+    "VirtualOperatorPackagePolicy",
+    "kis_virtual_operator_package_fingerprint",
+    "no_submit_authorization_fingerprint",
+    "operator_package_policy_fingerprint",
+    "VirtualOperatorPackageBuildError",
+    "build_virtual_operator_package",
+    "VirtualOperatorPackageContractError",
+    "assert_operator_package_payload_safe",
+    "assert_operator_package_ready",
+    "assert_operator_package_safe",
+    "assert_operator_package_source_safe",
+    "export_operator_package_json",
+    "render_operator_package_markdown",
+    "source_from_p7j_export",
+    "source_from_stored_readiness",
+    "VirtualOperatorPackageManifestError",
+    "build_operator_package_manifest_entry",
+    "write_operator_package_manifest",
 ]

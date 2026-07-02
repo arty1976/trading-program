@@ -15,6 +15,7 @@ artifacts/
 /paper_manifests/
 /temp_manifests/
 /paper_replay_manifests/
+/kis_virtual_operator_packages/
 *.log
 
 # 로컬 DB
