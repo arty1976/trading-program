@@ -647,6 +647,41 @@ from .kis_virtual_risk_policy_export import (
     export_risk_policy_review_json,
     render_risk_policy_review_markdown,
 )
+from .kis_virtual_pretrade_risk_models import (
+    KIS_VIRTUAL_PRETRADE_RISK_SCHEMA_VERSION,
+    ActiveRiskPolicySource,
+    CandidateOrderDraft,
+    CandidateOrderSide,
+    KisVirtualPretradeRiskEvidence,
+    NoSubmitPretradeStatus,
+    PretradeCheckResult,
+    PretradeRiskStatus,
+    RiskEvaluationContext,
+    active_risk_policy_source_fingerprint,
+    candidate_order_draft_fingerprint,
+    kis_virtual_pretrade_risk_fingerprint,
+    risk_evaluation_context_fingerprint,
+)
+from .kis_virtual_pretrade_risk_evaluator import (
+    VirtualPretradeRiskBuildError,
+    build_kis_virtual_pretrade_risk,
+    evaluate_pretrade_risk,
+)
+from .kis_virtual_pretrade_risk_contracts import (
+    VirtualPretradeRiskContractError,
+    active_risk_policy_source_from_export,
+    active_risk_policy_source_from_stored,
+    assert_active_risk_policy_source_safe,
+    assert_pretrade_risk_evidence_safe,
+    assert_pretrade_risk_pass,
+    export_pretrade_risk_json,
+    render_pretrade_risk_markdown,
+)
+from .kis_virtual_pretrade_risk_manifest import (
+    VirtualPretradeRiskManifestError,
+    build_pretrade_risk_manifest_entry,
+    write_pretrade_risk_manifest,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -1132,4 +1167,32 @@ __all__ = [
     "supersede_risk_policy",
     "export_risk_policy_review_json",
     "render_risk_policy_review_markdown",
+    # P8E no-submit pre-trade risk evaluator
+    "KIS_VIRTUAL_PRETRADE_RISK_SCHEMA_VERSION",
+    "ActiveRiskPolicySource",
+    "CandidateOrderDraft",
+    "CandidateOrderSide",
+    "KisVirtualPretradeRiskEvidence",
+    "NoSubmitPretradeStatus",
+    "PretradeCheckResult",
+    "PretradeRiskStatus",
+    "RiskEvaluationContext",
+    "active_risk_policy_source_fingerprint",
+    "candidate_order_draft_fingerprint",
+    "kis_virtual_pretrade_risk_fingerprint",
+    "risk_evaluation_context_fingerprint",
+    "VirtualPretradeRiskBuildError",
+    "build_kis_virtual_pretrade_risk",
+    "evaluate_pretrade_risk",
+    "VirtualPretradeRiskContractError",
+    "active_risk_policy_source_from_export",
+    "active_risk_policy_source_from_stored",
+    "assert_active_risk_policy_source_safe",
+    "assert_pretrade_risk_evidence_safe",
+    "assert_pretrade_risk_pass",
+    "export_pretrade_risk_json",
+    "render_pretrade_risk_markdown",
+    "VirtualPretradeRiskManifestError",
+    "build_pretrade_risk_manifest_entry",
+    "write_pretrade_risk_manifest",
 ]
