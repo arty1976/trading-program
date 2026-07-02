@@ -421,6 +421,41 @@ from .kis_virtual_multirun_readiness_manifest import (
     build_multirun_readiness_manifest_entry,
     write_multirun_readiness_manifest,
 )
+from .kis_virtual_multirun_persistence_models import (
+    KIS_VIRTUAL_MULTIRUN_PERSISTENCE_SCHEMA_VERSION,
+    MultirunPersistenceStatus,
+    MultirunReadinessPersistenceReceipt,
+    MultirunReadinessReview,
+    MultirunReadinessRevocation,
+    MultirunReadinessSupersession,
+    MultirunReviewDecision,
+    StoredMultirunReadiness,
+    multirun_metrics_fingerprint,
+    multirun_policy_fingerprint,
+    multirun_review_fingerprint,
+    multirun_revocation_fingerprint,
+    multirun_supersession_fingerprint,
+)
+from .kis_virtual_multirun_persistence_contracts import (
+    VirtualMultirunPersistenceContractError,
+    assert_multirun_downstream_review_ready,
+    assert_multirun_persistable,
+    evaluate_multirun_persistence_status,
+)
+from .kis_virtual_multirun_repository import (
+    VirtualMultirunRepository,
+    VirtualMultirunRepositoryError,
+)
+from .kis_virtual_multirun_review import (
+    revoke_multirun_readiness,
+    submit_multirun_review,
+    summarize_multirun_readiness,
+    supersede_multirun_readiness,
+)
+from .kis_virtual_multirun_export import (
+    export_multirun_readiness_json,
+    render_multirun_readiness_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -730,4 +765,30 @@ __all__ = [
     "VirtualMultirunReadinessManifestError",
     "build_multirun_readiness_manifest_entry",
     "write_multirun_readiness_manifest",
+    # P7J durable multi-run readiness persistence/review lifecycle
+    "KIS_VIRTUAL_MULTIRUN_PERSISTENCE_SCHEMA_VERSION",
+    "MultirunPersistenceStatus",
+    "MultirunReadinessPersistenceReceipt",
+    "MultirunReadinessReview",
+    "MultirunReadinessRevocation",
+    "MultirunReadinessSupersession",
+    "MultirunReviewDecision",
+    "StoredMultirunReadiness",
+    "multirun_metrics_fingerprint",
+    "multirun_policy_fingerprint",
+    "multirun_review_fingerprint",
+    "multirun_revocation_fingerprint",
+    "multirun_supersession_fingerprint",
+    "VirtualMultirunPersistenceContractError",
+    "assert_multirun_downstream_review_ready",
+    "assert_multirun_persistable",
+    "evaluate_multirun_persistence_status",
+    "VirtualMultirunRepository",
+    "VirtualMultirunRepositoryError",
+    "revoke_multirun_readiness",
+    "submit_multirun_review",
+    "summarize_multirun_readiness",
+    "supersede_multirun_readiness",
+    "export_multirun_readiness_json",
+    "render_multirun_readiness_markdown",
 ]
