@@ -15,7 +15,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from enum import StrEnum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from backend.backtest.models import DailyBar
 from backend.paper_trading.ledger_models import paper_fingerprint
@@ -232,3 +232,244 @@ def generate_synthetic_dataset(config: SyntheticDataConfig) -> SyntheticDataset:
     bars.sort(key=lambda bar: (bar.date, bar.symbol))
     fingerprint = paper_fingerprint([bar.model_dump(mode="json") for bar in bars])
     return SyntheticDataset(tuple(bars), fingerprint)
+
+
+# --------------------------------------------------------------------------- #
+# P8K multi-factor extension: raw per-factor observations with injected        #
+# outliers and missing values, kept separate from the baked factor_score path. #
+# --------------------------------------------------------------------------- #
+
+DEFAULT_FACTOR_NAMES = (
+    "value",
+    "momentum",
+    "quality",
+    "low_volatility",
+    "liquidity",
+    "flow",
+)
+
+
+class FactorSignalSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    signal_strength: Decimal = Field(ge=0, le=1)
+    noise_volatility: Decimal = Field(default=Decimal("1.0"), ge=0)
+    outlier_rate: Decimal = Field(default=Decimal("0.02"), ge=0, le=1)
+    outlier_magnitude: Decimal = Field(default=Decimal("5"), ge=1)
+    missing_rate: Decimal = Field(default=Decimal("0.02"), ge=0, le=1)
+
+
+def default_factor_specs() -> dict[str, FactorSignalSpec]:
+    """High-SNR value/quality/flow signal plus low_vol/liquidity/momentum noise.
+
+    Informative factors carry a strong signal with low noise; the remaining
+    factors are pure noise so an equal-weight baseline is diluted and a policy
+    that concentrates weight on the informative factors is genuinely better.
+    """
+    specs = {
+        "value": ("0.95", "0.25"),
+        "quality": ("0.80", "0.35"),
+        "flow": ("0.60", "0.45"),
+        "momentum": ("0.0", "2.0"),
+        "low_volatility": ("0.0", "2.0"),
+        "liquidity": ("0.0", "2.0"),
+    }
+    return {
+        name: FactorSignalSpec(
+            signal_strength=Decimal(strength), noise_volatility=Decimal(noise)
+        )
+        for name, (strength, noise) in specs.items()
+    }
+
+
+class MultiFactorDataConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    seed: int = Field(ge=0)
+    symbol_count: int = Field(default=12, ge=2, le=100)
+    trading_days: int = Field(default=240, ge=20, le=2000)
+    start_date: date
+    initial_price_min_krw: Decimal = Field(default=Decimal("10000"), gt=0)
+    initial_price_max_krw: Decimal = Field(default=Decimal("90000"), gt=0)
+    sector_count: int = Field(default=4, ge=1, le=20)
+    momentum_lookback: int = Field(default=10, ge=1, le=120)
+    regime_schedule: list[RegimeSegment] = Field(default_factory=list)
+    factor_specs: dict[str, FactorSignalSpec] = Field(default_factory=default_factor_specs)
+    dataset_fingerprint: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+    @field_validator("factor_specs")
+    @classmethod
+    def validate_specs(cls, value: dict[str, FactorSignalSpec]) -> dict[str, FactorSignalSpec]:
+        if not value:
+            raise ValueError("at least one factor spec is required")
+        return dict(sorted(value.items()))
+
+    @model_validator(mode="after")
+    def validate_config(self) -> "MultiFactorDataConfig":
+        if self.initial_price_max_krw < self.initial_price_min_krw:
+            raise ValueError("initial_price_max_krw must not be below the minimum")
+        fingerprint = multifactor_data_config_fingerprint(self)
+        if self.dataset_fingerprint is not None and self.dataset_fingerprint != fingerprint:
+            raise ValueError("multi-factor data config fingerprint mismatch")
+        return self
+
+    def as_base(self) -> SyntheticDataConfig:
+        return SyntheticDataConfig(
+            seed=self.seed,
+            symbol_count=self.symbol_count,
+            trading_days=self.trading_days,
+            start_date=self.start_date,
+            initial_price_min_krw=self.initial_price_min_krw,
+            initial_price_max_krw=self.initial_price_max_krw,
+            sector_count=self.sector_count,
+            momentum_lookback=self.momentum_lookback,
+            regime_schedule=list(self.regime_schedule),
+        )
+
+
+class MultiFactorDataset:
+    """Price bars with an empty factor_score plus raw per-factor observations."""
+
+    def __init__(
+        self,
+        bars: tuple[DailyBar, ...],
+        raw_observations: dict[date, dict[str, dict[str, Decimal | None]]],
+        factor_names: tuple[str, ...],
+        dataset_fingerprint: str,
+    ) -> None:
+        self.bars = bars
+        self.raw_observations = raw_observations
+        self.factor_names = factor_names
+        self.dataset_fingerprint = dataset_fingerprint
+
+
+def multifactor_data_config_fingerprint(
+    config: MultiFactorDataConfig | dict[str, Any],
+) -> str:
+    payload = (
+        config.model_dump(mode="json")
+        if isinstance(config, BaseModel)
+        else dict(config)
+    )
+    payload.pop("dataset_fingerprint", None)
+    return paper_fingerprint(payload)
+
+
+def _standardize(values: dict[str, Decimal]) -> dict[str, Decimal]:
+    items = list(values.values())
+    mean = sum(items, Decimal("0")) / Decimal(len(items))
+    variance = sum(((item - mean) ** 2 for item in items), Decimal("0")) / Decimal(len(items))
+    std = variance.sqrt() or Decimal("1")
+    return {key: (value - mean) / std for key, value in values.items()}
+
+
+def generate_multifactor_dataset(config: MultiFactorDataConfig) -> MultiFactorDataset:
+    rng = random.Random(config.seed)
+    symbols = [f"{100000 + index:06d}" for index in range(config.symbol_count)]
+    sectors = {
+        symbol: f"SECTOR_{index % config.sector_count:02d}"
+        for index, symbol in enumerate(symbols)
+    }
+    bias = {symbol: Decimal(str(rng.uniform(-0.002, 0.002))) for symbol in symbols}
+    initial_price = {
+        symbol: _won(
+            Decimal(
+                str(
+                    rng.uniform(
+                        float(config.initial_price_min_krw),
+                        float(config.initial_price_max_krw),
+                    )
+                )
+            )
+        )
+        for symbol in symbols
+    }
+    regimes = _regime_per_day(config.as_base())
+    dates = [config.start_date + timedelta(days=offset) for offset in range(config.trading_days)]
+
+    closes: dict[str, list[Decimal]] = {symbol: [] for symbol in symbols}
+    price = dict(initial_price)
+    for day_index in range(config.trading_days):
+        drift, volatility = regimes[day_index].params()
+        for symbol in symbols:
+            shock = Decimal(str(rng.gauss(0.0, float(volatility))))
+            daily_return = min(_RETURN_CAP, max(_RETURN_FLOOR, drift + bias[symbol] + shock))
+            price[symbol] = _won(price[symbol] * (Decimal("1") + daily_return))
+            closes[symbol].append(price[symbol])
+
+    bias_z = _standardize(bias)
+    factor_names = tuple(config.factor_specs)
+    lookback = config.momentum_lookback
+
+    bars: list[DailyBar] = []
+    raw_observations: dict[date, dict[str, dict[str, Decimal | None]]] = {}
+    for day_index, as_of in enumerate(dates):
+        regime = regimes[day_index].regime.value
+        momentum = {
+            symbol: (
+                (closes[symbol][day_index] / closes[symbol][day_index - lookback]) - Decimal("1")
+                if day_index >= lookback and closes[symbol][day_index - lookback] > 0
+                else Decimal("0")
+            )
+            for symbol in symbols
+        }
+        momentum_z = _standardize(momentum)
+        raw_observations[as_of] = {}
+        for symbol in symbols:
+            close = closes[symbol][day_index]
+            prev_close = closes[symbol][day_index - 1] if day_index else initial_price[symbol]
+            gap = Decimal(str(rng.uniform(-0.01, 0.01)))
+            open_price = _won(prev_close * (Decimal("1") + gap))
+            high = _won(max(open_price, close) * (Decimal("1") + Decimal(str(rng.uniform(0.0, 0.02)))))
+            low = _won(min(open_price, close) * (Decimal("1") - Decimal(str(rng.uniform(0.0, 0.02)))))
+            high = max(high, open_price, close)
+            low = min(low, open_price, close)
+            volume = 10_000 + rng.randint(0, 90_000)
+            bars.append(
+                DailyBar(
+                    date=as_of,
+                    symbol=symbol,
+                    open_krw=open_price,
+                    high_krw=high,
+                    low_krw=low,
+                    close_krw=close,
+                    volume=volume,
+                    market_cap=_won(close * Decimal(volume)),
+                    factor_score=None,
+                    sector=sectors[symbol],
+                    market_regime=regime,
+                )
+            )
+            observations: dict[str, Decimal | None] = {}
+            for name in factor_names:
+                spec = config.factor_specs[name]
+                base_signal = momentum_z[symbol] if name == "momentum" else bias_z[symbol]
+                noise = Decimal(str(rng.gauss(0.0, float(spec.noise_volatility))))
+                raw = spec.signal_strength * base_signal + noise
+                if Decimal(str(rng.random())) < spec.outlier_rate:
+                    sign = Decimal("1") if rng.random() < 0.5 else Decimal("-1")
+                    raw = raw * spec.outlier_magnitude * sign
+                if Decimal(str(rng.random())) < spec.missing_rate:
+                    observations[name] = None
+                else:
+                    observations[name] = raw.quantize(Decimal("0.000001"))
+            raw_observations[as_of][symbol] = observations
+
+    bars.sort(key=lambda bar: (bar.date, bar.symbol))
+    canonical_raw = {
+        day.isoformat(): {
+            symbol: {
+                name: (None if value is None else format(value, "f"))
+                for name, value in observations.items()
+            }
+            for symbol, observations in symbol_map.items()
+        }
+        for day, symbol_map in raw_observations.items()
+    }
+    fingerprint = paper_fingerprint(
+        {
+            "bars": [bar.model_dump(mode="json") for bar in bars],
+            "raw_observations": canonical_raw,
+        }
+    )
+    return MultiFactorDataset(tuple(bars), raw_observations, factor_names, fingerprint)
