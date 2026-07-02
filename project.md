@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P8H Deterministic Backtest Framework Handoff (2026-07-02)
+
+- 현재 목표: fixture 일봉만 사용해 factor score → target weight → 익일 리밸런싱 → P8G 호환 exit trigger → P6A 비용 모델 → cash/holdings/ledger를 60일 단위로 deterministic replay하고, 성과·exit attribution을 no-submit evidence로 내보낸다. 실제 execution/orders/KIS/OMS submit 경로와 외부 network는 사용하지 않는다.
+- 변경 파일: 신규 `backend/backtest/` 패키지(`models.py`, `engine.py`, `metrics.py`, `report.py`, `manifest.py`), `backend/run_backtest.py`, 3종목 60일 compact fixture 및 basic/crash/sideways config, P8H 전용 테스트 5개와 공용 fixture helper, `project.md`. 신규 migration은 없으며 Alembic head는 `019_pretrade_risk_review`를 유지한다.
+- 검증 결과: P8H 전용 `36 passed`; 전체 pytest `1928 passed, 3 skipped, 22 warnings`(실패 0). `compileall backend -q` PASS, `git diff --check` PASS. fresh SQLite Alembic `upgrade head` → `019_pretrade_risk_review`, `alembic check` drift 없음(`No new upgrade operations detected`), `backend/main.py --selfcheck` `SELFCHECK PASSED`. basic CLI smoke는 `COMPLETED`, 60 daily snapshots, 24 trades, `network_calls=0`, `submitted=false`, `oms_submit_attempted=false`였다.
+- 주요 구현: `BacktestConfig`/`DailyBar`/`TradeRecord`/`DailyLedgerSnapshot`/`BacktestResult` typed contract와 content fingerprint를 고정했다. signal date에는 해당일까지의 factor/regime/price만 읽고 거래는 다음 fixture bar의 open 또는 close에서 실행한다. 모든 symbol의 price/factor/regime가 완전하지 않은 날은 pending action을 폐기하고 `MISSING_REQUIRED_DATA` NO_TRADE로 보유를 유지한다. exit는 target 산출보다 먼저 평가하며 kill-switch, crisis, stop-loss, trailing-stop, take-profit, max-holding, score-decay 우선순위를 적용한다. P6A `PaperCostModel`로 commission/tax/slippage를 반영하고 sell-before-buy, affordable quantity, cash/holding/average cost/realized PnL을 갱신한다. total return/CAGR/volatility/Sharpe/Sortino/MDD/win rate/profit-loss ratio/turnover/factor IC/monthly returns/top trades/exit reason distribution을 계산하며 JSON/Markdown 및 append-only/idempotent JSONL manifest를 제공한다.
+- 다음 단계: P8I에서는 P8H 결과를 append-only DB에 영속하고 operator review·dataset/config lineage·replay parity를 재검증하거나, walk-forward/out-of-sample 및 parameter sensitivity evidence를 별도 research gate로 설계한다. 어떤 경우에도 live/virtual order authorization과 분리한다.
+- 남은 위험: 본 엔진은 compact synthetic fixture, close-based valuation, 단일 일봉 익일 open/close 체결, 고정 bps 비용, 정수 수량, 단일 평균단가 모델이다. corporate action, 배당, 유동성/호가잔량/시장충격, 체결 불확실성, 부분체결, borrow/short, benchmark·risk-free rate, survivorship bias는 모델링하지 않는다. factor score와 regime은 fixture lineage를 신뢰하며 P5C/P5E DB evidence를 직접 복원하지 않는다. `LIVE_AUTO_ENABLED=false`, `KIS_REAL_ORDER_ENABLED=false`와 모든 order/hashkey/signing/cash-order/OMS permission false를 유지한다.
+
 ## P8G Versioned Exit Policy Evaluator (No-Submit) Handoff (2026-07-02)
 
 - 현재 목표: P8D active `ACTIVE_READY_CANDIDATE` Risk Policy를 부모 lineage로 요구하고, versioned Exit Policy에 따라 현재 보유 포지션의 손절·트레일링·익절·최대 보유기간·점수붕괴·CRISIS 국면·kill-switch trigger를 deterministic하게 평가해 no-submit SELL intent 후보 evidence를 생성한다. `EXIT_TRIGGERED`도 주문 허용이 아니며 실제 KIS source/client/adapter와 order/hashkey/signing/cash-order/OMS submit은 계속 금지한다.

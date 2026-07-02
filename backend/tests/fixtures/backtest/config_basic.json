@@ -1,0 +1,21 @@
+{
+  "backtest_id": "p8h-basic-3-symbol-60d",
+  "start_date": "2026-01-02",
+  "end_date": "2026-03-26",
+  "initial_cash_krw": 100000000,
+  "rebalance_frequency": "WEEKLY",
+  "execution_price": "OPEN_NEXT",
+  "commission_bps": 1.5,
+  "tax_bps": 18,
+  "slippage_bps": 5,
+  "max_position_count": 3,
+  "target_weight_cap": 0.30,
+  "factor_policy_version": "factor-p5c-v1",
+  "exit_policy_version": "exit-p8g-v1",
+  "fixture_scenario": "BASIC",
+  "stop_loss_pct": -0.50,
+  "take_profit_pct": 0.80,
+  "trailing_stop_pct": -0.40,
+  "max_holding_days": 365,
+  "score_decay_exit_threshold": 0.20
+}

@@ -1,0 +1,48 @@
+{
+  "schema": "p8h.fixture.v1",
+  "start_date": "2026-01-02",
+  "days": 60,
+  "symbols": [
+    {
+      "symbol": "005930",
+      "start_price_krw": 70000,
+      "daily_return_pattern": [0.004, 0.002, -0.001, 0.003, 0.001],
+      "scenario_return_patterns": {
+        "CRASH": [0.002, 0.001, 0.002, -0.15, -0.04, 0.01, 0.005, 0.002],
+        "SIDEWAYS": [0.001, -0.001, 0.0005, -0.0005]
+      },
+      "volume": 1200000,
+      "shares": 6000000,
+      "sector": "TECH"
+    },
+    {
+      "symbol": "000660",
+      "start_price_krw": 120000,
+      "daily_return_pattern": [0.003, 0.001, 0.002, -0.001, 0.002],
+      "scenario_return_patterns": {
+        "CRASH": [0.001, 0.002, 0.001, -0.12, -0.03, 0.008, 0.004, 0.001],
+        "SIDEWAYS": [-0.001, 0.001, -0.0005, 0.0005]
+      },
+      "volume": 900000,
+      "shares": 4000000,
+      "sector": "TECH"
+    },
+    {
+      "symbol": "035420",
+      "start_price_krw": 200000,
+      "daily_return_pattern": [0.001, -0.001, 0.001, 0.002, -0.001],
+      "scenario_return_patterns": {
+        "CRASH": [0.001, 0.001, 0.002, -0.10, -0.02, 0.006, 0.003, 0.001],
+        "SIDEWAYS": [0.0005, -0.0005, 0.001, -0.001]
+      },
+      "volume": 700000,
+      "shares": 2000000,
+      "sector": "PLATFORM"
+    }
+  ],
+  "scenario_missing": {
+    "MISSING": [
+      {"date": "2026-02-10", "symbol": "000660"}
+    ]
+  }
+}

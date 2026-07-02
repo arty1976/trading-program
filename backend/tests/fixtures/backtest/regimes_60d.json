@@ -1,0 +1,12 @@
+{
+  "schema": "p8h.fixture.v1",
+  "start_date": "2026-01-02",
+  "days": 60,
+  "default": "RISK_ON",
+  "scenario_overrides": {
+    "CRASH": {
+      "2026-02-02": "RISK_OFF",
+      "2026-02-03": "RISK_OFF"
+    }
+  }
+}
