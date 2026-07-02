@@ -526,6 +526,44 @@ from .kis_virtual_live_gate_design_manifest import (
     build_live_gate_design_manifest_entry,
     write_live_gate_design_manifest,
 )
+from .kis_virtual_live_gate_design_persistence_models import (
+    KIS_VIRTUAL_LIVE_GATE_DESIGN_PERSISTENCE_SCHEMA_VERSION,
+    LIVE_GATE_DESIGN_CONTRACT_FIELDS,
+    LiveGateDesignPersistenceReceipt,
+    LiveGateDesignPersistenceStatus,
+    LiveGateDesignReview,
+    LiveGateDesignReviewDecision,
+    LiveGateDesignRevocation,
+    LiveGateDesignSupersession,
+    StoredLiveGateDesign,
+    live_gate_design_contract_fingerprints,
+    live_gate_design_from_storage_payload,
+    live_gate_design_review_fingerprint,
+    live_gate_design_revocation_fingerprint,
+    live_gate_design_storage_payload,
+    live_gate_design_supersession_fingerprint,
+)
+from .kis_virtual_live_gate_design_persistence_contracts import (
+    VirtualLiveGateDesignPersistenceContractError,
+    assert_live_gate_design_downstream_ready,
+    assert_live_gate_design_implementation_ready,
+    assert_live_gate_design_persistable,
+    evaluate_live_gate_design_persistence_status,
+)
+from .kis_virtual_live_gate_design_repository import (
+    VirtualLiveGateDesignRepository,
+    VirtualLiveGateDesignRepositoryError,
+)
+from .kis_virtual_live_gate_design_review import (
+    revoke_live_gate_design,
+    submit_live_gate_design_review,
+    summarize_live_gate_design,
+    supersede_live_gate_design,
+)
+from .kis_virtual_live_gate_design_export import (
+    export_live_gate_design_review_json,
+    render_live_gate_design_review_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -917,4 +955,33 @@ __all__ = [
     "VirtualLiveGateDesignManifestError",
     "build_live_gate_design_manifest_entry",
     "write_live_gate_design_manifest",
+    # P8B durable live-gate design persistence/review lifecycle
+    "KIS_VIRTUAL_LIVE_GATE_DESIGN_PERSISTENCE_SCHEMA_VERSION",
+    "LIVE_GATE_DESIGN_CONTRACT_FIELDS",
+    "LiveGateDesignPersistenceReceipt",
+    "LiveGateDesignPersistenceStatus",
+    "LiveGateDesignReview",
+    "LiveGateDesignReviewDecision",
+    "LiveGateDesignRevocation",
+    "LiveGateDesignSupersession",
+    "StoredLiveGateDesign",
+    "live_gate_design_contract_fingerprints",
+    "live_gate_design_from_storage_payload",
+    "live_gate_design_review_fingerprint",
+    "live_gate_design_revocation_fingerprint",
+    "live_gate_design_storage_payload",
+    "live_gate_design_supersession_fingerprint",
+    "VirtualLiveGateDesignPersistenceContractError",
+    "assert_live_gate_design_downstream_ready",
+    "assert_live_gate_design_implementation_ready",
+    "assert_live_gate_design_persistable",
+    "evaluate_live_gate_design_persistence_status",
+    "VirtualLiveGateDesignRepository",
+    "VirtualLiveGateDesignRepositoryError",
+    "revoke_live_gate_design",
+    "submit_live_gate_design_review",
+    "summarize_live_gate_design",
+    "supersede_live_gate_design",
+    "export_live_gate_design_review_json",
+    "render_live_gate_design_review_markdown",
 ]

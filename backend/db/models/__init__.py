@@ -58,6 +58,12 @@ from .kis_virtual_multirun_readiness import (
     KisVirtualMultirunReadinessRevocationRecord,
     KisVirtualMultirunReadinessSupersessionRecord,
 )
+from .kis_virtual_live_gate_design import (
+    KisVirtualLiveGateDesignRecord,
+    KisVirtualLiveGateDesignReviewRecord,
+    KisVirtualLiveGateDesignRevocationRecord,
+    KisVirtualLiveGateDesignSupersessionRecord,
+)
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import (
     AlertOutbox,
@@ -90,6 +96,9 @@ __all__ = [
     "KisVirtualMultirunReadinessReviewRecord",
     "KisVirtualMultirunReadinessRevocationRecord",
     "KisVirtualMultirunReadinessSupersessionRecord",
+    "KisVirtualLiveGateDesignRecord", "KisVirtualLiveGateDesignReviewRecord",
+    "KisVirtualLiveGateDesignRevocationRecord",
+    "KisVirtualLiveGateDesignSupersessionRecord",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "OperatorApproval", "AlertOutbox", "DatabaseRestoreEvent",
     "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"
