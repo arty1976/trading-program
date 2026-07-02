@@ -64,6 +64,13 @@ from .kis_virtual_live_gate_design import (
     KisVirtualLiveGateDesignRevocationRecord,
     KisVirtualLiveGateDesignSupersessionRecord,
 )
+from .kis_virtual_risk_policy import (
+    KisVirtualRiskPolicyRecord,
+    KisVirtualRiskPolicyCheckRecord,
+    KisVirtualRiskPolicyReviewRecord,
+    KisVirtualRiskPolicyRevocationRecord,
+    KisVirtualRiskPolicySupersessionRecord,
+)
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import (
     AlertOutbox,
@@ -99,6 +106,10 @@ __all__ = [
     "KisVirtualLiveGateDesignRecord", "KisVirtualLiveGateDesignReviewRecord",
     "KisVirtualLiveGateDesignRevocationRecord",
     "KisVirtualLiveGateDesignSupersessionRecord",
+    "KisVirtualRiskPolicyRecord", "KisVirtualRiskPolicyCheckRecord",
+    "KisVirtualRiskPolicyReviewRecord",
+    "KisVirtualRiskPolicyRevocationRecord",
+    "KisVirtualRiskPolicySupersessionRecord",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "OperatorApproval", "AlertOutbox", "DatabaseRestoreEvent",
     "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"

@@ -600,6 +600,53 @@ from .kis_virtual_risk_policy_manifest import (
     build_risk_policy_manifest_entry,
     write_risk_policy_manifest,
 )
+from .kis_virtual_risk_policy_persistence_models import (
+    KIS_VIRTUAL_RISK_POLICY_PERSISTENCE_SCHEMA_VERSION,
+    RISK_POLICY_DECIMAL_THRESHOLDS,
+    RISK_POLICY_INTEGER_THRESHOLDS,
+    ActiveRiskPolicyResolution,
+    RiskPolicyCheckRow,
+    RiskPolicyPersistenceReceipt,
+    RiskPolicyPersistenceStatus,
+    RiskPolicyReview,
+    RiskPolicyReviewDecision,
+    RiskPolicyRevocation,
+    RiskPolicySupersession,
+    StoredRiskPolicy,
+    risk_policy_check_fingerprint,
+    risk_policy_check_rows,
+    risk_policy_from_storage_payload,
+    risk_policy_review_fingerprint,
+    risk_policy_revocation_fingerprint,
+    risk_policy_storage_payload,
+    risk_policy_supersession_fingerprint,
+    risk_policy_threshold_columns,
+)
+from .kis_virtual_risk_policy_persistence_contracts import (
+    VirtualRiskPolicyPersistenceContractError,
+    assert_risk_policy_active_ready,
+    assert_risk_policy_downstream_ready,
+    assert_risk_policy_persistable,
+    evaluate_risk_policy_persistence_status,
+)
+from .kis_virtual_risk_policy_repository import (
+    VirtualRiskPolicyRepository,
+    VirtualRiskPolicyRepositoryError,
+)
+from .kis_virtual_risk_policy_active import (
+    VirtualRiskPolicyActiveError,
+    resolve_active_risk_policy,
+)
+from .kis_virtual_risk_policy_review import (
+    revoke_risk_policy,
+    submit_risk_policy_review,
+    summarize_risk_policy,
+    supersede_risk_policy,
+)
+from .kis_virtual_risk_policy_export import (
+    export_risk_policy_review_json,
+    render_risk_policy_review_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -1049,4 +1096,40 @@ __all__ = [
     "VirtualRiskPolicyManifestError",
     "build_risk_policy_manifest_entry",
     "write_risk_policy_manifest",
+    # P8D durable versioned risk-policy persistence/review/active lifecycle
+    "KIS_VIRTUAL_RISK_POLICY_PERSISTENCE_SCHEMA_VERSION",
+    "RISK_POLICY_DECIMAL_THRESHOLDS",
+    "RISK_POLICY_INTEGER_THRESHOLDS",
+    "ActiveRiskPolicyResolution",
+    "RiskPolicyCheckRow",
+    "RiskPolicyPersistenceReceipt",
+    "RiskPolicyPersistenceStatus",
+    "RiskPolicyReview",
+    "RiskPolicyReviewDecision",
+    "RiskPolicyRevocation",
+    "RiskPolicySupersession",
+    "StoredRiskPolicy",
+    "risk_policy_check_fingerprint",
+    "risk_policy_check_rows",
+    "risk_policy_from_storage_payload",
+    "risk_policy_review_fingerprint",
+    "risk_policy_revocation_fingerprint",
+    "risk_policy_storage_payload",
+    "risk_policy_supersession_fingerprint",
+    "risk_policy_threshold_columns",
+    "VirtualRiskPolicyPersistenceContractError",
+    "assert_risk_policy_active_ready",
+    "assert_risk_policy_downstream_ready",
+    "assert_risk_policy_persistable",
+    "evaluate_risk_policy_persistence_status",
+    "VirtualRiskPolicyRepository",
+    "VirtualRiskPolicyRepositoryError",
+    "VirtualRiskPolicyActiveError",
+    "resolve_active_risk_policy",
+    "revoke_risk_policy",
+    "submit_risk_policy_review",
+    "summarize_risk_policy",
+    "supersede_risk_policy",
+    "export_risk_policy_review_json",
+    "render_risk_policy_review_markdown",
 ]
