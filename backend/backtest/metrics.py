@@ -1,4 +1,14 @@
-"""Deterministic performance metrics for P8H."""
+"""Deterministic performance metrics for P8H/P8J.
+
+Annualization conventions (documented for cross-window comparison in P8J):
+
+- Volatility, Sharpe, and Sortino annualize daily returns with ``sqrt(252)``
+  (trading-day basis) and assume a risk-free rate of 0.
+- CAGR uses a calendar-day basis (``365`` days per year).
+- ``calculate_factor_ic`` is a Pearson information coefficient on raw factor
+  scores; ``calculate_rank_ic`` is the rank (Spearman) information coefficient
+  used by P8J walk-forward evidence.
+"""
 
 from __future__ import annotations
 
@@ -10,6 +20,9 @@ from statistics import fmean, pstdev
 from typing import Iterable
 
 from backend.backtest.models import DailyLedgerSnapshot, MonthlyReturn, TradeRecord
+
+
+MIN_IC_PAIRS = 5
 
 
 METRIC_QUANTUM = Decimal("0.00000001")
@@ -134,3 +147,53 @@ def calculate_factor_ic(
         if len(pairs) >= 2:
             daily.append(pearson(pairs))
     return quantize_metric(sum(daily) / len(daily)) if daily else Decimal("0")
+
+
+def _rank(values: list[Decimal]) -> list[Decimal]:
+    """Return average (fractional) ranks so ties share the mean rank."""
+    order = sorted(range(len(values)), key=lambda index: values[index])
+    ranks = [Decimal("0")] * len(values)
+    position = 0
+    while position < len(order):
+        end = position
+        while end + 1 < len(order) and values[order[end + 1]] == values[order[position]]:
+            end += 1
+        shared = Decimal(sum(range(position, end + 1))) / Decimal(end - position + 1)
+        for index in range(position, end + 1):
+            ranks[order[index]] = shared
+        position = end + 1
+    return ranks
+
+
+def calculate_rank_ic(
+    factor_observations: dict[date, dict[str, Decimal]],
+    close_prices: dict[date, dict[str, Decimal]],
+    *,
+    min_pairs: int = MIN_IC_PAIRS,
+) -> tuple[Decimal, int]:
+    """Rank (Spearman) IC of factor score vs next-day return.
+
+    Returns the mean daily rank IC and the number of days with enough pairs.
+    Days with fewer than ``min_pairs`` symbol pairs are skipped.
+    """
+    dates = sorted(set(factor_observations) & set(close_prices))
+    daily: list[Decimal] = []
+    for index, signal_date in enumerate(dates[:-1]):
+        next_date = dates[index + 1]
+        symbols: list[str] = []
+        scores: list[Decimal] = []
+        forwards: list[Decimal] = []
+        for symbol, score in factor_observations[signal_date].items():
+            current = close_prices[signal_date].get(symbol)
+            future = close_prices[next_date].get(symbol)
+            if current and future:
+                symbols.append(symbol)
+                scores.append(score)
+                forwards.append((future / current) - Decimal("1"))
+        if len(symbols) < min_pairs:
+            continue
+        pairs = list(zip(_rank(scores), _rank(forwards), strict=True))
+        daily.append(pearson(pairs))
+    if not daily:
+        return Decimal("0"), 0
+    return quantize_metric(sum(daily) / len(daily)), len(daily)
