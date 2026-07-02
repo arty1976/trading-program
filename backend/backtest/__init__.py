@@ -48,6 +48,36 @@ from backend.backtest.walkforward_manifest import (
     WalkForwardManifestError,
     write_walkforward_manifest,
 )
+from backend.backtest.persistence_models import (
+    KIS_BACKTEST_PERSISTENCE_SCHEMA_VERSION,
+    BacktestPersistenceReceipt,
+    StoredBacktestResult,
+    StoredWalkForwardEvidence,
+    WalkForwardPersistenceReceipt,
+    WalkForwardPersistenceStatus,
+    WalkForwardReview,
+    WalkForwardReviewDecision,
+    walkforward_review_fingerprint,
+)
+from backend.backtest.persistence_contracts import (
+    BacktestPersistenceContractError,
+    assert_backtest_result_persistable,
+    assert_walkforward_downstream_ready,
+    assert_walkforward_evidence_persistable,
+    assert_walkforward_promotion_ready,
+    evaluate_walkforward_persistence_status,
+)
+from backend.backtest.persistence_repository import (
+    BacktestPersistenceRepositoryError,
+    BacktestResultRepository,
+    WalkForwardRepository,
+)
+from backend.backtest.persistence_export import (
+    export_walkforward_review_json,
+    render_walkforward_review_markdown,
+    submit_walkforward_review,
+    summarize_walkforward_evidence,
+)
 
 __all__ = [
     "BacktestConfig",
@@ -86,4 +116,27 @@ __all__ = [
     "render_walkforward_markdown",
     "WalkForwardManifestError",
     "write_walkforward_manifest",
+    # P8I backtest / walk-forward persistence and review
+    "KIS_BACKTEST_PERSISTENCE_SCHEMA_VERSION",
+    "BacktestPersistenceReceipt",
+    "StoredBacktestResult",
+    "StoredWalkForwardEvidence",
+    "WalkForwardPersistenceReceipt",
+    "WalkForwardPersistenceStatus",
+    "WalkForwardReview",
+    "WalkForwardReviewDecision",
+    "walkforward_review_fingerprint",
+    "BacktestPersistenceContractError",
+    "assert_backtest_result_persistable",
+    "assert_walkforward_downstream_ready",
+    "assert_walkforward_evidence_persistable",
+    "assert_walkforward_promotion_ready",
+    "evaluate_walkforward_persistence_status",
+    "BacktestPersistenceRepositoryError",
+    "BacktestResultRepository",
+    "WalkForwardRepository",
+    "export_walkforward_review_json",
+    "render_walkforward_review_markdown",
+    "submit_walkforward_review",
+    "summarize_walkforward_evidence",
 ]

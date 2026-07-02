@@ -77,6 +77,13 @@ from .kis_virtual_pretrade_risk import (
     KisVirtualPretradeRiskCheckResultRecord,
     KisVirtualPretradeRiskReviewRecord,
 )
+from .kis_backtest import (
+    KisBacktestResultRecord,
+    KisWalkForwardEvidenceRecord,
+    KisWalkForwardSplitRecord,
+    KisWalkForwardSensitivityAxisRecord,
+    KisWalkForwardReviewRecord,
+)
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import (
     AlertOutbox,
@@ -120,6 +127,11 @@ __all__ = [
     "KisVirtualPretradeRiskCandidateRecord",
     "KisVirtualPretradeRiskCheckResultRecord",
     "KisVirtualPretradeRiskReviewRecord",
+    "KisBacktestResultRecord",
+    "KisWalkForwardEvidenceRecord",
+    "KisWalkForwardSplitRecord",
+    "KisWalkForwardSensitivityAxisRecord",
+    "KisWalkForwardReviewRecord",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "OperatorApproval", "AlertOutbox", "DatabaseRestoreEvent",
     "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"
