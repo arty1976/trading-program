@@ -564,6 +564,42 @@ from .kis_virtual_live_gate_design_export import (
     export_live_gate_design_review_json,
     render_live_gate_design_review_markdown,
 )
+from .kis_virtual_risk_policy_models import (
+    KIS_VIRTUAL_RISK_POLICY_SCHEMA_VERSION,
+    RISK_POLICY_NUMERIC_FIELDS,
+    RISK_POLICY_REQUIRED_CHECK_FIELDS,
+    RISK_POLICY_REQUIRED_FIELDS,
+    KisVirtualRiskPolicyDraft,
+    KisVirtualRiskPolicyEvidence,
+    NoSubmitRiskPolicyStatus,
+    RiskPolicyDesignSource,
+    RiskPolicyStatus,
+    VersionedRiskPolicyContract,
+    kis_virtual_risk_policy_fingerprint,
+    risk_policy_design_source_fingerprint,
+    versioned_risk_policy_fingerprint,
+)
+from .kis_virtual_risk_policy_builder import (
+    VirtualRiskPolicyBuildError,
+    build_kis_virtual_risk_policy,
+    build_versioned_risk_policy,
+    evaluate_risk_policy_fields,
+)
+from .kis_virtual_risk_policy_contracts import (
+    VirtualRiskPolicyContractError,
+    assert_risk_policy_design_source_safe,
+    assert_risk_policy_evidence_safe,
+    assert_risk_policy_ready,
+    export_risk_policy_json,
+    render_risk_policy_markdown,
+    risk_policy_design_source_from_export,
+    risk_policy_design_source_from_stored,
+)
+from .kis_virtual_risk_policy_manifest import (
+    VirtualRiskPolicyManifestError,
+    build_risk_policy_manifest_entry,
+    write_risk_policy_manifest,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -984,4 +1020,33 @@ __all__ = [
     "supersede_live_gate_design",
     "export_live_gate_design_review_json",
     "render_live_gate_design_review_markdown",
+    # P8C versioned pre-trade risk policy contract
+    "KIS_VIRTUAL_RISK_POLICY_SCHEMA_VERSION",
+    "RISK_POLICY_NUMERIC_FIELDS",
+    "RISK_POLICY_REQUIRED_CHECK_FIELDS",
+    "RISK_POLICY_REQUIRED_FIELDS",
+    "KisVirtualRiskPolicyDraft",
+    "KisVirtualRiskPolicyEvidence",
+    "NoSubmitRiskPolicyStatus",
+    "RiskPolicyDesignSource",
+    "RiskPolicyStatus",
+    "VersionedRiskPolicyContract",
+    "kis_virtual_risk_policy_fingerprint",
+    "risk_policy_design_source_fingerprint",
+    "versioned_risk_policy_fingerprint",
+    "VirtualRiskPolicyBuildError",
+    "build_kis_virtual_risk_policy",
+    "build_versioned_risk_policy",
+    "evaluate_risk_policy_fields",
+    "VirtualRiskPolicyContractError",
+    "assert_risk_policy_design_source_safe",
+    "assert_risk_policy_evidence_safe",
+    "assert_risk_policy_ready",
+    "export_risk_policy_json",
+    "render_risk_policy_markdown",
+    "risk_policy_design_source_from_export",
+    "risk_policy_design_source_from_stored",
+    "VirtualRiskPolicyManifestError",
+    "build_risk_policy_manifest_entry",
+    "write_risk_policy_manifest",
 ]
