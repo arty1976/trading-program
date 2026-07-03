@@ -829,6 +829,42 @@ from .factor_candidate_shadow_manifest import (
     FactorCandidateShadowManifestError,
     write_candidate_shadow_manifest,
 )
+from .factor_candidate_shadow_persistence_models import (
+    CANDIDATE_SHADOW_PERSISTENCE_SCHEMA_VERSION,
+    CandidateMovement,
+    CandidateShadowPersistenceReceipt,
+    CandidateShadowReview,
+    CandidateShadowReviewDecision,
+    CandidateShadowRolloutPolicy,
+    CandidateShadowRolloutStatus,
+    CandidateShadowSectorShift,
+    CandidateShadowStoredRow,
+    StoredCandidateShadowValidation,
+    candidate_shadow_review_fingerprint,
+    candidate_shadow_rows,
+    candidate_shadow_sector_shifts,
+    candidate_shadow_summary_columns,
+)
+from .factor_candidate_shadow_persistence_contracts import (
+    CandidateShadowPersistenceContractError,
+    assert_candidate_shadow_persistable,
+    assert_rollout_review_only,
+)
+from .factor_candidate_shadow_rollout_rules import (
+    evaluate_candidate_shadow_rollout,
+)
+from .factor_candidate_shadow_repository import (
+    CandidateShadowRepository,
+    CandidateShadowRepositoryError,
+)
+from .factor_candidate_shadow_review import (
+    submit_candidate_shadow_review,
+    summarize_candidate_shadow_rollout,
+)
+from .factor_candidate_shadow_export import (
+    export_candidate_shadow_rollout_json,
+    render_candidate_shadow_rollout_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -1452,4 +1488,29 @@ __all__ = [
     "render_candidate_shadow_markdown",
     "FactorCandidateShadowManifestError",
     "write_candidate_shadow_manifest",
+    # P8O candidate shadow persistence and rollout review
+    "CANDIDATE_SHADOW_PERSISTENCE_SCHEMA_VERSION",
+    "CandidateMovement",
+    "CandidateShadowPersistenceReceipt",
+    "CandidateShadowReview",
+    "CandidateShadowReviewDecision",
+    "CandidateShadowRolloutPolicy",
+    "CandidateShadowRolloutStatus",
+    "CandidateShadowSectorShift",
+    "CandidateShadowStoredRow",
+    "StoredCandidateShadowValidation",
+    "candidate_shadow_review_fingerprint",
+    "candidate_shadow_rows",
+    "candidate_shadow_sector_shifts",
+    "candidate_shadow_summary_columns",
+    "CandidateShadowPersistenceContractError",
+    "assert_candidate_shadow_persistable",
+    "assert_rollout_review_only",
+    "evaluate_candidate_shadow_rollout",
+    "CandidateShadowRepository",
+    "CandidateShadowRepositoryError",
+    "submit_candidate_shadow_review",
+    "summarize_candidate_shadow_rollout",
+    "export_candidate_shadow_rollout_json",
+    "render_candidate_shadow_rollout_markdown",
 ]

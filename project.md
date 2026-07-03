@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P8O Candidate Shadow Persistence / Rollout Review Handoff (2026-07-03)
+
+- 현재 목표: P8N `FactorCandidateShadowEvidence`를 append-only DB에 영속하고, 저장된 summary·symbol row·sector shift를 원본 evidence에서 재계산해 replay parity를 검증한다. operator APPROVED/REJECTED review와 명시적 drift threshold를 결합해 `ROLLOUT_REVIEW_CANDIDATE`, `ROLLOUT_BLOCKED`, `REVIEW_ONLY`, `NOT_READY`, `FAIL`을 판정한다. 모든 결과는 review evidence일 뿐 candidate ranking, target weight, order intent 권한을 부여하지 않는다.
+- 변경 파일: 신규 persistence/replay/review/export/rollout rule 모듈과 `backend/run_factor_candidate_shadow_review.py`; DB 모델 `backend/db/models/kis_candidate_shadow.py`; migration `db/versions/022_candidate_shadow_rollout_review.py`; portfolio/model export와 DB fixture 갱신; `backend/tests/p8o_fixtures.py` 및 P8O 전용 테스트 6개 파일(19 tests). `backend/data/factor_engine.py`와 P8N candidate scoring 경로는 무수정이다.
+- 검증 결과: P8O 전용 `19 passed`; P5C+P8M+P8N+P8O 영향권 `91 passed`; 전체 pytest `2109 passed, 3 skipped, 23 warnings`(실패 0); `compileall backend -q` PASS; `git diff --check` PASS. fresh SQLite Alembic `upgrade head` → `022_candidate_shadow_rollout_review`, `alembic check` drift 없음, `backend/main.py --selfcheck` `SELFCHECK PASSED`(db/script head 모두 `022`). 임시 DB는 검증 후 삭제했다.
+- 주요 구현: validation/row/sector-shift/review 4개 append-only 테이블과 fingerprint·uniqueness·no-submit 제약을 추가했다. repository는 동일 validation ID+fingerprint 재기록은 idempotent하게 처리하고, 다른 fingerprint 충돌과 JSON/direct column/child row/timestamp 변조를 fail-closed로 차단한다. SHADOW_VALIDATED만 threshold 평가 대상이며 legacy는 REVIEW_ONLY, source NOT_READY/FAIL 또는 REJECTED review는 FAIL, threshold 위반은 ROLLOUT_BLOCKED, 정책 통과+APPROVED만 ROLLOUT_REVIEW_CANDIDATE다. CLI는 record/review/status/export와 exit 0/1/2/3/4를 제공하고 export는 secret-safe다.
+- 다음 단계: 충분한 기간의 P5C shadow evidence를 누적한 뒤 날짜·시장 regime별 rank drift, top-N overlap, sector drift, promotion/demotion 안정성을 operator가 검토한다. 실제 candidate ranking 적용은 별도 단계에서 명시적 승인·rollback·canary 기준을 설계한 후에만 고려한다.
+- 남은 위험: 현재 rollout policy는 단일 validation 단면을 평가하므로 기간 간 안정성과 표본 대표성을 보장하지 않는다. sector 정보가 없으면 명시적 정책 허용 없이는 차단하며, APPROVED는 rollout 검토 후보 자격일 뿐 ranking/order 권한이 아니다. 실제 KIS/OMS/broker/network 호출과 주문 준비·제출은 0이다.
+
 ## P8N P5C Candidate Shadow Adoption Validation Handoff (2026-07-03)
 
 - 현재 목표: P5C `CandidateFactorEvidence`의 실제 composite·rank를 legacy 결과로 그대로 보존하면서 factor_scores만 P8M `FactorInputRow`로 변환하고, P8L active adoption 정책을 적용한 adopted score를 shadow-only로 병렬 산출해 프로덕션 후보 경로의 정책 적용 영향을 검증한다. `apply_active_adoption=false`는 DB를 열지 않고 원본 candidate를 그대로 반환하며, true여도 adopted 결과는 주문·candidate 선택에 반영하지 않는다.
