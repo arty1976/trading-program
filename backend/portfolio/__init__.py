@@ -766,6 +766,41 @@ from .kis_virtual_exit_policy_manifest import (
     write_exit_policy_manifest,
 )
 
+from .factor_engine_validation_models import (
+    FACTOR_ENGINE_VALIDATION_SCHEMA_VERSION,
+    P8M_FACTOR_FIELDS,
+    FactorEngineHookConfig,
+    FactorEngineInputMode,
+    FactorEngineValidationEvidence,
+    FactorEngineValidationStatus,
+    FactorInputRow,
+    factor_hook_config_fingerprint,
+    factor_input_rows_fingerprint,
+    factor_scores_fingerprint,
+    factor_validation_evidence_fingerprint,
+)
+from .factor_engine_adoption_hook import (
+    FactorEngineHookError,
+    adopted_composite_scores,
+    legacy_composite_scores,
+    resolve_adopted_policy,
+)
+from .factor_engine_validation_runner import (
+    FactorEngineValidationError,
+    run_factor_engine_validation,
+)
+from .factor_engine_validation_contracts import (
+    FactorEngineValidationContractError,
+    assert_factor_validation_safe,
+    assert_validation_evidence_safe,
+    export_factor_validation_json,
+    render_factor_validation_markdown,
+)
+from .factor_engine_validation_manifest import (
+    FactorEngineValidationManifestError,
+    write_factor_validation_manifest,
+)
+
 __all__ = [
     "FixturePortfolioStateProvider",
     "PortfolioStateProviderResult",
@@ -1343,4 +1378,29 @@ __all__ = [
     "VirtualExitPolicyManifestError",
     "build_exit_policy_manifest_entry",
     "write_exit_policy_manifest",
+    # P8M gated factor-engine adoption hook validation
+    "FACTOR_ENGINE_VALIDATION_SCHEMA_VERSION",
+    "P8M_FACTOR_FIELDS",
+    "FactorEngineHookConfig",
+    "FactorEngineInputMode",
+    "FactorEngineValidationEvidence",
+    "FactorEngineValidationStatus",
+    "FactorInputRow",
+    "factor_hook_config_fingerprint",
+    "factor_input_rows_fingerprint",
+    "factor_scores_fingerprint",
+    "factor_validation_evidence_fingerprint",
+    "FactorEngineHookError",
+    "adopted_composite_scores",
+    "legacy_composite_scores",
+    "resolve_adopted_policy",
+    "FactorEngineValidationError",
+    "run_factor_engine_validation",
+    "FactorEngineValidationContractError",
+    "assert_factor_validation_safe",
+    "assert_validation_evidence_safe",
+    "export_factor_validation_json",
+    "render_factor_validation_markdown",
+    "FactorEngineValidationManifestError",
+    "write_factor_validation_manifest",
 ]
