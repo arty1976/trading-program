@@ -40,6 +40,7 @@ class FactorEngineInputMode(StrEnum):
 
 class FactorEngineValidationStatus(StrEnum):
     ADOPTION_VALIDATED = "ADOPTION_VALIDATED"
+    SHADOW_VALIDATED = "SHADOW_VALIDATED"
     LEGACY_USED = "LEGACY_USED"
     NOT_READY = "NOT_READY"
     FAIL = "FAIL"

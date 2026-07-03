@@ -38,6 +38,7 @@ from backend.portfolio.factor_engine_validation_runner import (
 KST = ZoneInfo("Asia/Seoul")
 _EXIT = {
     FactorEngineValidationStatus.ADOPTION_VALIDATED: 0,
+    FactorEngineValidationStatus.SHADOW_VALIDATED: 0,
     FactorEngineValidationStatus.LEGACY_USED: 0,
     FactorEngineValidationStatus.NOT_READY: 2,
     FactorEngineValidationStatus.FAIL: 3,

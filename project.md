@@ -5,6 +5,15 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P8N P5C Candidate Shadow Adoption Validation Handoff (2026-07-03)
+
+- 현재 목표: P5C `CandidateFactorEvidence`의 실제 composite·rank를 legacy 결과로 그대로 보존하면서 factor_scores만 P8M `FactorInputRow`로 변환하고, P8L active adoption 정책을 적용한 adopted score를 shadow-only로 병렬 산출해 프로덕션 후보 경로의 정책 적용 영향을 검증한다. `apply_active_adoption=false`는 DB를 열지 않고 원본 candidate를 그대로 반환하며, true여도 adopted 결과는 주문·candidate 선택에 반영하지 않는다.
+- 변경 파일: 신규 `backend/portfolio/factor_candidate_adoption_adapter.py`, `factor_candidate_shadow_models.py`, `factor_candidate_shadow_runner.py`, `factor_candidate_shadow_contracts.py`, `factor_candidate_shadow_manifest.py`, `backend/run_factor_candidate_shadow_validation.py`; `backend/portfolio/__init__.py` export와 P8M status에 `SHADOW_VALIDATED` 추가; `backend/tests/p8n_fixtures.py` 및 P8N 전용 테스트 5개 파일 추가. `backend/data/factor_engine.py`는 무수정이고 migration 추가 없음.
+- 검증 결과: P8N 전용 `18 passed`; P5C+P8M+P8N 통합 `72 passed`; 전체 pytest `2090 passed, 3 skipped, 23 warnings`; `compileall backend -q` PASS; `git diff --check` PASS. fresh SQLite Alembic `upgrade head` → `021_factor_scoring_adoption_review`, `alembic check` drift 없음, `backend/main.py --selfcheck` PASS(db/script head 모두 `021`).
+- 주요 구현: adapter는 P5C `trading_value_flow`를 P8M `flow`로 명시 매핑하고 legacy composite를 재계산하지 않는다. runner는 P8L/P8M active policy resolve·policy fingerprint 검증·P8K adopted scoring을 재사용하며, 원본 candidate와 별도 evidence를 반환한다. per-symbol legacy/adopted score·delta·결정적 `(-score, symbol)` rank·rank delta, changed symbol 수, top-N overlap, factor 결측 수, config/policy min-cross-section 상태, sector 정보가 있을 때 top-N sector count shift를 deterministic fingerprint로 기록한다. flag off는 LEGACY_USED, active 없음/철회는 NOT_READY, 단일 valid active는 SHADOW_VALIDATED, 다중 active·fingerprint mismatch·명시 기대 위반·필수 factor 결측·min-cross-section·score 범위 위반은 FAIL이다.
+- 다음 단계: 충분한 기간의 실제 P5C candidate snapshot을 대상으로 shadow evidence를 누적하고, score/rank/top-N/sector shift 허용 기준과 operator 승인 절차를 별도 rollout 단계에서 정의한다. 그 전까지 adopted score는 candidate selection·target weight·order 경로에 절대 연결하지 않는다.
+- 남은 위험: P5C candidate에는 기본 sector 필드가 없어 sector shift는 명시적 `sector_by_symbol` 또는 candidate evidence의 sector가 있을 때만 계산된다. shadow 검증은 이미 산출된 P5C factor score를 재조합하므로 원시 재무·가격·수급 산식 변경은 다루지 않는다. 실제 KIS/OMS/broker/network 호출은 0이고 no-submit 플래그를 유지한다.
+
 ## P8M Factor Engine Adoption Hook Validation Handoff (2026-07-03)
 
 - 현재 목표: P8L active FactorScoringPolicy adoption을 read-only로 읽어 P5C composite 합성 단계에 gated hook으로 적용 가능한지 검증하고, legacy proxy vs adopted 정책의 교차검증 evidence를 생성한다. 기본 동작은 기존 P5C factor_engine을 절대 변경하지 않으며(`backend/data/factor_engine.py` 무수정), legacy 경로는 P5C의 정확한 수치 재현이 아니라 legacy-compatible proxy(FIXED_CLAMP 후 산술평균, percentile remap 없음 — P5C `_average` 의미론과 composite∈[0,1] 계약 유지)다. 분석 전용·no-submit 단계이며 실제 주문 제출 단계가 아니다. 신규 migration 없음, Alembic head는 `021_factor_scoring_adoption_review` 유지.

@@ -800,6 +800,35 @@ from .factor_engine_validation_manifest import (
     FactorEngineValidationManifestError,
     write_factor_validation_manifest,
 )
+from .factor_candidate_shadow_models import (
+    FACTOR_CANDIDATE_SHADOW_SCHEMA_VERSION,
+    CandidateAdapterResult,
+    CandidateShadowMetric,
+    FactorCandidateShadowEvidence,
+    FactorCandidateShadowResult,
+    MinCrossSectionStatus,
+    candidate_shadow_input_fingerprint,
+    factor_candidate_shadow_fingerprint,
+)
+from .factor_candidate_adoption_adapter import (
+    FactorCandidateAdapterError,
+    adapt_p5c_candidates_to_hook_rows,
+)
+from .factor_candidate_shadow_runner import (
+    FactorCandidateShadowError,
+    run_p5c_candidate_shadow_validation,
+)
+from .factor_candidate_shadow_contracts import (
+    FactorCandidateShadowContractError,
+    assert_candidate_shadow_evidence_safe,
+    assert_candidate_shadow_safe,
+    export_candidate_shadow_json,
+    render_candidate_shadow_markdown,
+)
+from .factor_candidate_shadow_manifest import (
+    FactorCandidateShadowManifestError,
+    write_candidate_shadow_manifest,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -1403,4 +1432,24 @@ __all__ = [
     "render_factor_validation_markdown",
     "FactorEngineValidationManifestError",
     "write_factor_validation_manifest",
+    # P8N P5C candidate shadow-only adoption validation
+    "FACTOR_CANDIDATE_SHADOW_SCHEMA_VERSION",
+    "CandidateAdapterResult",
+    "CandidateShadowMetric",
+    "FactorCandidateShadowEvidence",
+    "FactorCandidateShadowResult",
+    "MinCrossSectionStatus",
+    "candidate_shadow_input_fingerprint",
+    "factor_candidate_shadow_fingerprint",
+    "FactorCandidateAdapterError",
+    "adapt_p5c_candidates_to_hook_rows",
+    "FactorCandidateShadowError",
+    "run_p5c_candidate_shadow_validation",
+    "FactorCandidateShadowContractError",
+    "assert_candidate_shadow_evidence_safe",
+    "assert_candidate_shadow_safe",
+    "export_candidate_shadow_json",
+    "render_candidate_shadow_markdown",
+    "FactorCandidateShadowManifestError",
+    "write_candidate_shadow_manifest",
 ]
