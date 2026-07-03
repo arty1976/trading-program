@@ -125,6 +125,7 @@ class FactorScoringComparisonEvidence(BaseModel):
     config_fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
     baseline_policy_fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
     improved_policy_fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
+    improved_policy: FactorScoringPolicy
     dataset_config_fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
     seed_results: list[SeedComparisonResult]
     factor_ic_table: list[FactorIcRow]
@@ -167,6 +168,10 @@ class FactorScoringComparisonEvidence(BaseModel):
 
     @model_validator(mode="after")
     def validate_evidence(self) -> "FactorScoringComparisonEvidence":
+        from backend.backtest.factor_scoring import factor_scoring_policy_fingerprint
+
+        if factor_scoring_policy_fingerprint(self.improved_policy) != self.improved_policy_fingerprint:
+            raise ValueError("improved factor scoring policy fingerprint mismatch")
         if self.seed_count != len(self.seed_results):
             raise ValueError("seed_count must match seed_results")
         if self.improved_seed_count != sum(

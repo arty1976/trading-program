@@ -5,6 +5,14 @@
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`
 - Treat this directory as the default working directory for all project work, commands, tests, and file references.
 
+## P8L Factor Scoring Adoption Review Handoff (2026-07-03)
+
+- 현재 목표: P8K `FactorScoringComparisonEvidence`를 append-only DB에 seed·factor IC row와 함께 영속하고 replay parity를 검증하며, IMPROVED evidence에 대한 operator 승인/거부와 improved `FactorScoringPolicy`의 감사 가능한 adoption·active 조회·revocation 수명주기를 구현한다. adoption은 정책 fingerprint 지정일 뿐 P5C 프로덕션 factor engine 적용이나 주문 권한을 부여하지 않는다.
+- 변경 파일: P8K evidence에 replay 가능한 `improved_policy`를 포함하도록 `factor_comparison_models.py`·`factor_comparison_engine.py` 확장; 신규 `factor_adoption_models.py`, `factor_adoption_contracts.py`, `factor_adoption_repository.py`, `factor_adoption_export.py`, `backend/run_factor_adoption_review.py`, `backend/db/models/kis_factor_scoring.py`, migration `021_factor_scoring_adoption_review.py`; model export와 P8L fixture·전용 테스트 6개 추가.
+- 검증 결과: P8L 전용 `21 passed`; 전체 pytest `2035 passed, 3 skipped, 22 warnings`; `compileall backend -q` PASS; fresh SQLite Alembic `upgrade head` → `021_factor_scoring_adoption_review`, `alembic check` drift 없음, `backend/main.py --selfcheck` PASS(db/script head 모두 `021`). comparison JSON·직접 컬럼·seed row·IC row·generated/child timestamp·improved policy 및 adoption policy fingerprint 변조는 fail-closed이며, 13개 no-submit flag와 `network_calls=0` DB constraint를 유지한다.
+- 다음 단계: P8M에서 active adoption을 읽어 P5C factor engine에 명시적으로 적용하고 updater 교차검증 및 실데이터 검증을 수행한다. 그 전까지 active adoption은 감사된 정책 선택 기록으로만 취급하며 실제 KIS source/client/adapter·OMS submit 경로에는 연결하지 않는다.
+- 남은 위험: P8K 개선 판정은 통제된 합성 데이터 근거이므로 실시장 일반화를 보장하지 않는다. active singleton은 append-only adoption/revocation 조회와 중복 감지로 fail-closed하지만, 비정상 DB 직접 삽입 시 resolver가 `P8L_MULTIPLE_ACTIVE_ADOPTIONS`로 중단하며 자동 복구하지 않는다. adoption은 주문 허용이 아니고 `LIVE_AUTO_ENABLED=false`, `KIS_REAL_ORDER_ENABLED=false`를 유지한다.
+
 ## P8K Factor Scoring Improvement Evidence Handoff (2026-07-03)
 
 - 현재 목표: 동일가중·고정클램프 factor scoring을 개선하는 versioned `FactorScoringPolicy`(winsorize → 결측 제외 → 횡단면 rank/z-score 정규화 → 섹터 중립화 → 고정 가중 합성 → [0,1] 백분위 재매핑)를 구현하고, baseline(현행 재현) 대비 improved 정책을 동일 dataset·동일 split·다중 seed의 P8J walk-forward로 paired 비교해 IMPROVED/NOT_IMPROVED/FAIL 판정 evidence를 생성한다. fixture-only·no-submit 분석 단계이며 P5C 프로덕션 factor_engine 교체는 범위가 아니다(P8L에서 P8K evidence + operator review 근거로 수행). 신규 migration 없음, Alembic head는 `020_backtest_walkforward_review` 유지.

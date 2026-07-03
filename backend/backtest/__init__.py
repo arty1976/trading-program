@@ -122,6 +122,41 @@ from backend.backtest.persistence_export import (
     submit_walkforward_review,
     summarize_walkforward_evidence,
 )
+from backend.backtest.factor_adoption_models import (
+    FACTOR_ADOPTION_SCHEMA_VERSION,
+    ActiveAdoptionResolution,
+    AdoptionReceipt,
+    AdoptionRevocation,
+    FactorComparisonPersistenceReceipt,
+    FactorComparisonPersistenceStatus,
+    FactorComparisonReview,
+    FactorComparisonReviewDecision,
+    FactorScoringAdoption,
+    RevocationReceipt,
+    StoredFactorComparison,
+    adoption_revocation_fingerprint,
+    factor_adoption_fingerprint,
+    factor_review_fingerprint,
+    factor_comparison_from_storage_payload,
+    factor_comparison_storage_payload,
+)
+from backend.backtest.factor_adoption_contracts import (
+    FactorAdoptionContractError,
+    assert_adoption_ready,
+    assert_comparison_persistable,
+    evaluate_comparison_persistence_status,
+)
+from backend.backtest.factor_adoption_repository import (
+    FactorAdoptionRepository,
+    FactorAdoptionRepositoryError,
+    FactorScoringAdoptionRepository,
+    resolve_active_adoption,
+)
+from backend.backtest.factor_adoption_export import (
+    export_factor_adoption_json,
+    render_factor_adoption_markdown,
+    summarize_factor_comparison,
+)
 
 __all__ = [
     "BacktestConfig",
@@ -216,4 +251,32 @@ __all__ = [
     "render_walkforward_review_markdown",
     "submit_walkforward_review",
     "summarize_walkforward_evidence",
+    # P8L factor comparison persistence, review, and adoption lifecycle
+    "FACTOR_ADOPTION_SCHEMA_VERSION",
+    "ActiveAdoptionResolution",
+    "AdoptionReceipt",
+    "AdoptionRevocation",
+    "FactorComparisonPersistenceReceipt",
+    "FactorComparisonPersistenceStatus",
+    "FactorComparisonReview",
+    "FactorComparisonReviewDecision",
+    "FactorScoringAdoption",
+    "RevocationReceipt",
+    "StoredFactorComparison",
+    "adoption_revocation_fingerprint",
+    "factor_adoption_fingerprint",
+    "factor_review_fingerprint",
+    "factor_comparison_from_storage_payload",
+    "factor_comparison_storage_payload",
+    "FactorAdoptionContractError",
+    "assert_adoption_ready",
+    "assert_comparison_persistable",
+    "evaluate_comparison_persistence_status",
+    "FactorAdoptionRepository",
+    "FactorAdoptionRepositoryError",
+    "FactorScoringAdoptionRepository",
+    "resolve_active_adoption",
+    "export_factor_adoption_json",
+    "render_factor_adoption_markdown",
+    "summarize_factor_comparison",
 ]

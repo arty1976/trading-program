@@ -128,6 +128,7 @@ def run_factor_comparison(
         "config_fingerprint": config_fp,
         "baseline_policy_fingerprint": baseline_fp,
         "improved_policy_fingerprint": improved_fp,
+        "improved_policy": config.improved_policy,
         "dataset_config_fingerprint": _dataset_config_fingerprint(config),
         "seed_results": seed_results,
         "factor_ic_table": factor_ic_table,

@@ -84,6 +84,14 @@ from .kis_backtest import (
     KisWalkForwardSensitivityAxisRecord,
     KisWalkForwardReviewRecord,
 )
+from .kis_factor_scoring import (
+    KisFactorComparisonRecord,
+    KisFactorComparisonSeedResultRecord,
+    KisFactorComparisonFactorIcRecord,
+    KisFactorComparisonReviewRecord,
+    KisFactorScoringAdoptionRecord,
+    KisFactorScoringAdoptionRevocationRecord,
+)
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import (
     AlertOutbox,
@@ -132,6 +140,12 @@ __all__ = [
     "KisWalkForwardSplitRecord",
     "KisWalkForwardSensitivityAxisRecord",
     "KisWalkForwardReviewRecord",
+    "KisFactorComparisonRecord",
+    "KisFactorComparisonSeedResultRecord",
+    "KisFactorComparisonFactorIcRecord",
+    "KisFactorComparisonReviewRecord",
+    "KisFactorScoringAdoptionRecord",
+    "KisFactorScoringAdoptionRevocationRecord",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "OperatorApproval", "AlertOutbox", "DatabaseRestoreEvent",
     "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"
