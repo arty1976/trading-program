@@ -1,5 +1,13 @@
 # Project Context
 
+## P8P Multi-Day Shadow Rollout Aggregation Handoff (2026-07-04)
+
+- 현재 목표: P8O에 저장된 여러 날짜의 candidate shadow validation을 typed repository 경로로 replay 검증하고, 기간별 top-N overlap, rank/score drift, sector shift, churn, outlier 비율을 집계해 `STAGED_ROLLOUT_CANDIDATE`, `STAGED_ROLLOUT_BLOCKED`, `REVIEW_ONLY`, `NOT_READY`, `FAIL` evidence를 생성한다. 결과는 검토 전용이며 candidate ranking, target weight, order intent, paper order, OMS draft, KIS 경로 권한을 부여하지 않는다.
+- 변경 파일: 신규 `backend/portfolio/factor_candidate_shadow_multiday_{models,aggregator,contracts,manifest,export}.py`, `backend/run_factor_candidate_shadow_multiday.py`, P8P fixture 및 전용 테스트 6개 파일; `backend/portfolio/factor_candidate_shadow_repository.py`에 replay-verified 기간 조회를 추가하고 `backend/portfolio/__init__.py` export를 갱신했다. 신규 migration과 DB write는 없으며 Alembic head는 `022_candidate_shadow_rollout_review`다.
+- 검증 결과: P8P 전용 `32 passed`; P8N+P8O+P8P 영향권 `64 passed`; 전체 `2141 passed, 3 skipped, 23 warnings`; `compileall backend -q` PASS; `git diff --check` PASS. fresh SQLite `alembic upgrade head` 및 `alembic check` PASS(`No new upgrade operations detected`), `backend/main.py --selfcheck` PASS(db/script head 모두 `022`). 모든 P8P evidence는 `network_calls=0`, 13개 no-submit flag false이며 ranking/target/order/OMS 권한도 false다.
+- 다음 단계: 실제 운영 전에는 최소 20개 거래일의 P8O evidence와 일관된 adoption/policy fingerprint를 축적한 뒤 P8P CLI로 기간 집계를 반복 검토한다. `STAGED_ROLLOUT_CANDIDATE`가 나오더라도 실제 ranking 적용은 별도 승인·canary·rollback 설계 전까지 금지한다.
+- 남은 위험: 현 P8O schema에는 regime 필드가 없어 regime rollup은 생성되지 않으며 `regime_breakdown_required=true`는 fail-closed `FAIL`이다. P8P는 날짜별 validation을 1개로 제한하고 중복 날짜를 fail-closed 처리한다. outlier는 임의 통계 라이브러리 없이 overlap 평균 대비 25% 하락, worst rank/drift 임계 초과, sector shift 평균의 2배 초과 규칙으로 결정한다. 실제 KIS/OMS/broker/network 호출과 주문 생성은 0이다.
+
 ## Repository Root
 
 - Primary project directory: `D:\quant_investing-worktrees\trading-program`

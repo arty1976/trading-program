@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -203,6 +203,42 @@ class CandidateShadowRepository:
             target_weight_generation_allowed=False,
             order_intent_generation_allowed=False,
         )
+
+    async def list_validations(
+        self,
+        *,
+        start_date: date,
+        end_date: date,
+        rollout_policy: CandidateShadowRolloutPolicy | None = None,
+    ) -> list[StoredCandidateShadowValidation]:
+        """Return replay-verified P8O evidence in a closed date window."""
+        if end_date < start_date:
+            raise CandidateShadowRepositoryError("P8O_INVALID_DATE_WINDOW")
+        records = (
+            await self.session.execute(
+                select(ValidationRecord)
+                .where(
+                    ValidationRecord.as_of_date >= start_date,
+                    ValidationRecord.as_of_date <= end_date,
+                )
+                .order_by(
+                    ValidationRecord.as_of_date,
+                    ValidationRecord.shadow_validation_id,
+                )
+            )
+        ).scalars().all()
+        result: list[StoredCandidateShadowValidation] = []
+        for record in records:
+            restored = await self.get_validation(
+                record.shadow_validation_id,
+                rollout_policy=rollout_policy,
+            )
+            if restored is None:
+                raise CandidateShadowRepositoryError(
+                    "P8O_SHADOW_VALIDATION_REPLAY_MISMATCH"
+                )
+            result.append(restored)
+        return result
 
     async def record_review(
         self,

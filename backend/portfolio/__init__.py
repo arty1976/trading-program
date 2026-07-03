@@ -865,6 +865,34 @@ from .factor_candidate_shadow_export import (
     export_candidate_shadow_rollout_json,
     render_candidate_shadow_rollout_markdown,
 )
+from .factor_candidate_shadow_multiday_models import (
+    CANDIDATE_SHADOW_MULTIDAY_SCHEMA_VERSION,
+    CandidateShadowDailyRollup,
+    CandidateShadowMultidayAggregationConfig,
+    CandidateShadowMultidayEvidence,
+    CandidateShadowMultidayStatus,
+    CandidateShadowRegimeRollup,
+    CandidateShadowSectorRollup,
+    candidate_shadow_multiday_fingerprint,
+)
+from .factor_candidate_shadow_multiday_aggregator import (
+    CandidateShadowMultidayAggregationError,
+    aggregate_candidate_shadow_multiday,
+    build_candidate_shadow_multiday_evidence,
+)
+from .factor_candidate_shadow_multiday_contracts import (
+    CandidateShadowMultidayContractError,
+    assert_candidate_shadow_multiday_payload_safe,
+    assert_candidate_shadow_multiday_safe,
+)
+from .factor_candidate_shadow_multiday_manifest import (
+    CandidateShadowMultidayManifestError,
+    write_candidate_shadow_multiday_manifest,
+)
+from .factor_candidate_shadow_multiday_export import (
+    export_candidate_shadow_multiday_json,
+    render_candidate_shadow_multiday_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -1513,4 +1541,23 @@ __all__ = [
     "summarize_candidate_shadow_rollout",
     "export_candidate_shadow_rollout_json",
     "render_candidate_shadow_rollout_markdown",
+    # P8P multi-day candidate shadow rollout aggregation
+    "CANDIDATE_SHADOW_MULTIDAY_SCHEMA_VERSION",
+    "CandidateShadowDailyRollup",
+    "CandidateShadowMultidayAggregationConfig",
+    "CandidateShadowMultidayEvidence",
+    "CandidateShadowMultidayStatus",
+    "CandidateShadowRegimeRollup",
+    "CandidateShadowSectorRollup",
+    "candidate_shadow_multiday_fingerprint",
+    "CandidateShadowMultidayAggregationError",
+    "aggregate_candidate_shadow_multiday",
+    "build_candidate_shadow_multiday_evidence",
+    "CandidateShadowMultidayContractError",
+    "assert_candidate_shadow_multiday_payload_safe",
+    "assert_candidate_shadow_multiday_safe",
+    "CandidateShadowMultidayManifestError",
+    "write_candidate_shadow_multiday_manifest",
+    "export_candidate_shadow_multiday_json",
+    "render_candidate_shadow_multiday_markdown",
 ]
