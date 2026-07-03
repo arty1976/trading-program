@@ -92,6 +92,12 @@ from .kis_factor_scoring import (
     KisFactorScoringAdoptionRecord,
     KisFactorScoringAdoptionRevocationRecord,
 )
+from .kis_candidate_shadow import (
+    KisCandidateShadowValidationRecord,
+    KisCandidateShadowRowRecord,
+    KisCandidateShadowSectorShiftRecord,
+    KisCandidateShadowReviewRecord,
+)
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import (
     AlertOutbox,
@@ -146,6 +152,10 @@ __all__ = [
     "KisFactorComparisonReviewRecord",
     "KisFactorScoringAdoptionRecord",
     "KisFactorScoringAdoptionRevocationRecord",
+    "KisCandidateShadowValidationRecord",
+    "KisCandidateShadowRowRecord",
+    "KisCandidateShadowSectorShiftRecord",
+    "KisCandidateShadowReviewRecord",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "OperatorApproval", "AlertOutbox", "DatabaseRestoreEvent",
     "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"

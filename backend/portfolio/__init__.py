@@ -829,6 +829,50 @@ from .factor_candidate_shadow_manifest import (
     FactorCandidateShadowManifestError,
     write_candidate_shadow_manifest,
 )
+from .factor_candidate_shadow_persistence_models import (
+    KIS_CANDIDATE_SHADOW_PERSISTENCE_SCHEMA_VERSION,
+    CandidateShadowPersistenceReceipt,
+    CandidateShadowPersistenceStatus,
+    CandidateShadowReview,
+    CandidateShadowReviewDecision,
+    StoredCandidateShadowEvidence,
+    SymbolMovement,
+    candidate_shadow_review_fingerprint,
+    classify_movement,
+    compute_sector_shift_data,
+    sector_shift_columns,
+    sector_shift_fingerprint,
+    shadow_evidence_from_storage_payload,
+    shadow_evidence_storage_payload,
+    shadow_row_columns,
+    shadow_row_fingerprint,
+    shadow_validation_columns,
+)
+from .factor_candidate_shadow_persistence_contracts import (
+    CandidateShadowPersistenceContractError,
+    assert_candidate_shadow_persistable,
+    assert_candidate_shadow_rollout_ready,
+    evaluate_candidate_shadow_persistence_status,
+)
+from .factor_candidate_shadow_repository import (
+    CandidateShadowRepository,
+    CandidateShadowRepositoryError,
+)
+from .factor_candidate_shadow_rollout_rules import (
+    CandidateShadowRolloutPolicy,
+    default_rollout_policy,
+    evaluate_rollout_status,
+)
+from .factor_candidate_shadow_review import (
+    CandidateShadowReviewError,
+    submit_candidate_shadow_review,
+    summarize_candidate_shadow,
+)
+from .factor_candidate_shadow_export import (
+    CandidateShadowExportError,
+    export_stored_candidate_shadow_json,
+    render_stored_candidate_shadow_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -1452,4 +1496,37 @@ __all__ = [
     "render_candidate_shadow_markdown",
     "FactorCandidateShadowManifestError",
     "write_candidate_shadow_manifest",
+    # P8O candidate shadow persistence rollout review
+    "KIS_CANDIDATE_SHADOW_PERSISTENCE_SCHEMA_VERSION",
+    "CandidateShadowPersistenceReceipt",
+    "CandidateShadowPersistenceStatus",
+    "CandidateShadowReview",
+    "CandidateShadowReviewDecision",
+    "StoredCandidateShadowEvidence",
+    "SymbolMovement",
+    "candidate_shadow_review_fingerprint",
+    "classify_movement",
+    "compute_sector_shift_data",
+    "sector_shift_columns",
+    "sector_shift_fingerprint",
+    "shadow_evidence_from_storage_payload",
+    "shadow_evidence_storage_payload",
+    "shadow_row_columns",
+    "shadow_row_fingerprint",
+    "shadow_validation_columns",
+    "CandidateShadowPersistenceContractError",
+    "assert_candidate_shadow_persistable",
+    "assert_candidate_shadow_rollout_ready",
+    "evaluate_candidate_shadow_persistence_status",
+    "CandidateShadowRepository",
+    "CandidateShadowRepositoryError",
+    "CandidateShadowRolloutPolicy",
+    "default_rollout_policy",
+    "evaluate_rollout_status",
+    "CandidateShadowReviewError",
+    "submit_candidate_shadow_review",
+    "summarize_candidate_shadow",
+    "CandidateShadowExportError",
+    "export_stored_candidate_shadow_json",
+    "render_stored_candidate_shadow_markdown",
 ]

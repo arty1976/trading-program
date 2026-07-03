@@ -41,8 +41,10 @@ async def test_shadow_path_makes_zero_network_or_submit_calls(
     assert evidence.order_submission_allowed is False
 
 
-def test_p8n_adds_no_migration_and_head_remains_021():
+def test_p8n_adds_no_migration_and_head_remains_at_least_021():
     config = Config("db/alembic.ini")
     script = ScriptDirectory.from_config(config)
-    assert script.get_current_head() == "021_factor_scoring_adoption_review"
+    head = script.get_current_head()
+    assert head is not None
+    assert int(head.split("_")[0]) >= 21
     assert not list(Path("db/versions").glob("*p8n*"))
