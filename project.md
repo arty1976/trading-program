@@ -1,5 +1,13 @@
 # Project Context
 
+## P8Q Candidate Scoring Canary / Rollback Design Handoff (2026-07-04)
+
+- 현재 목표: P8P `STAGED_ROLLOUT_CANDIDATE` evidence를 fingerprint 재검증한 뒤 adopted candidate scoring의 실제 적용 전에 필요한 read-only canary, dual-run audit, rollback rule, operator approval, final safety gate를 deterministic 설계 evidence로 생성한다. `CANARY_PLAN_READY`도 candidate ranking·target weight·order intent·paper order·OMS draft·KIS 권한을 부여하지 않는다.
+- 변경 파일: 신규 `backend/portfolio/factor_candidate_canary_{models,builder,contracts,manifest,export}.py`, `backend/run_factor_candidate_canary_plan.py`, `backend/tests/p8q_fixtures.py`, P8Q 전용 테스트 6개 파일; `backend/portfolio/__init__.py` export를 갱신했다. 신규 migration·DB write·execution/trading/KIS adapter/OMS import는 없고 Alembic head는 `022_candidate_shadow_rollout_review`다.
+- 검증 결과: P8Q 전용 `47 passed`; P8P+P8Q 영향권 `79 passed`; 전체 `2188 passed, 3 skipped, 23 warnings`; `compileall backend -q` PASS; `git diff --check` PASS. fresh SQLite `alembic upgrade head`와 `alembic check` PASS(`No new upgrade operations detected`), `backend/main.py --selfcheck` PASS(db/script head 모두 `022`). 모든 evidence는 `network_calls=0`, 13개 no-submit flag false이며 ranking/target/order/paper/OMS 권한도 false다.
+- 다음 단계: 실제 canary 실행 전 P8P candidate evidence, 단일 active adoption, operator approval event, daily replay 저장소와 rollback 실행 경로를 별도 단계에서 구현·검증한다. P8Q manifest는 설계 검토 자료로만 사용하고 실제 candidate selection에는 연결하지 않는다.
+- 남은 위험: P8Q는 canary 실행기가 아니라 설계 evidence 생성기이므로 실제 daily dual-run 관측값과 rollback 실행 성공을 보장하지 않는다. rollback 9개 필수 metric과 candidate coverage rule, final gate 11개, audit·approval 요구사항의 존재만 검증한다. `require_dual_run`, daily replay audit, rollback, operator approval, final safety gate를 false로 낮추면 fail-closed `FAIL`이다. 실제 KIS/OMS/broker/network/order 호출은 0이다.
+
 ## P8P Multi-Day Shadow Rollout Aggregation Handoff (2026-07-04)
 
 - 현재 목표: P8O에 저장된 여러 날짜의 candidate shadow validation을 typed repository 경로로 replay 검증하고, 기간별 top-N overlap, rank/score drift, sector shift, churn, outlier 비율을 집계해 `STAGED_ROLLOUT_CANDIDATE`, `STAGED_ROLLOUT_BLOCKED`, `REVIEW_ONLY`, `NOT_READY`, `FAIL` evidence를 생성한다. 결과는 검토 전용이며 candidate ranking, target weight, order intent, paper order, OMS draft, KIS 경로 권한을 부여하지 않는다.

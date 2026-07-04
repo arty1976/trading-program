@@ -893,6 +893,41 @@ from .factor_candidate_shadow_multiday_export import (
     export_candidate_shadow_multiday_json,
     render_candidate_shadow_multiday_markdown,
 )
+from .factor_candidate_canary_models import (
+    CANDIDATE_SCORING_CANARY_SCHEMA_VERSION,
+    REQUIRED_APPROVAL_REQUIREMENTS,
+    REQUIRED_AUDIT_REQUIREMENTS,
+    REQUIRED_FINAL_SAFETY_GATE_CHECKS,
+    REQUIRED_ROLLBACK_METRICS,
+    CandidateScoringCanaryMode,
+    CandidateScoringCanaryPlanConfig,
+    CandidateScoringCanaryPlanEvidence,
+    CandidateScoringCanaryStatus,
+    CanaryRollbackAction,
+    CanaryRollbackOperator,
+    CanaryRollbackRule,
+    CanaryRollbackSeverity,
+    candidate_scoring_canary_fingerprint,
+)
+from .factor_candidate_canary_builder import (
+    CandidateScoringCanaryBuildError,
+    build_candidate_scoring_canary_plan,
+)
+from .factor_candidate_canary_contracts import (
+    CandidateScoringCanaryContractError,
+    assert_candidate_scoring_canary_payload_safe,
+    assert_candidate_scoring_canary_ready,
+    assert_candidate_scoring_canary_safe,
+    candidate_shadow_multiday_from_document,
+)
+from .factor_candidate_canary_manifest import (
+    CandidateScoringCanaryManifestError,
+    write_candidate_scoring_canary_manifest,
+)
+from .factor_candidate_canary_export import (
+    export_candidate_scoring_canary_json,
+    render_candidate_scoring_canary_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -1560,4 +1595,30 @@ __all__ = [
     "write_candidate_shadow_multiday_manifest",
     "export_candidate_shadow_multiday_json",
     "render_candidate_shadow_multiday_markdown",
+    # P8Q candidate-scoring canary and rollback design
+    "CANDIDATE_SCORING_CANARY_SCHEMA_VERSION",
+    "REQUIRED_APPROVAL_REQUIREMENTS",
+    "REQUIRED_AUDIT_REQUIREMENTS",
+    "REQUIRED_FINAL_SAFETY_GATE_CHECKS",
+    "REQUIRED_ROLLBACK_METRICS",
+    "CandidateScoringCanaryMode",
+    "CandidateScoringCanaryPlanConfig",
+    "CandidateScoringCanaryPlanEvidence",
+    "CandidateScoringCanaryStatus",
+    "CanaryRollbackAction",
+    "CanaryRollbackOperator",
+    "CanaryRollbackRule",
+    "CanaryRollbackSeverity",
+    "candidate_scoring_canary_fingerprint",
+    "CandidateScoringCanaryBuildError",
+    "build_candidate_scoring_canary_plan",
+    "CandidateScoringCanaryContractError",
+    "assert_candidate_scoring_canary_payload_safe",
+    "assert_candidate_scoring_canary_ready",
+    "assert_candidate_scoring_canary_safe",
+    "candidate_shadow_multiday_from_document",
+    "CandidateScoringCanaryManifestError",
+    "write_candidate_scoring_canary_manifest",
+    "export_candidate_scoring_canary_json",
+    "render_candidate_scoring_canary_markdown",
 ]
