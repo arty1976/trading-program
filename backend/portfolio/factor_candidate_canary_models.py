@@ -150,7 +150,7 @@ class CanaryRollbackRule(BaseModel):
     rule_id: str = Field(pattern=r"^P8Q-RB-[A-Z0-9-]+$")
     metric: str = Field(min_length=1, max_length=80)
     operator: CanaryRollbackOperator
-    threshold: bool | Decimal
+    threshold: Decimal | bool
     action: CanaryRollbackAction
     severity: CanaryRollbackSeverity
     enabled: Literal[True] = True

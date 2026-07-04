@@ -928,6 +928,34 @@ from .factor_candidate_canary_export import (
     export_candidate_scoring_canary_json,
     render_candidate_scoring_canary_markdown,
 )
+from .factor_candidate_canary_execution_models import (
+    CANDIDATE_CANARY_EXECUTION_SCHEMA_VERSION,
+    AggregateRollbackRuleSummary,
+    CandidateCanaryExecutionStatus,
+    CandidateScoringCanaryDailyInput,
+    CandidateScoringCanaryDailyObservation,
+    CandidateScoringCanaryExecutionConfig,
+    CandidateScoringCanaryExecutionEvidence,
+    RollbackRuleEvaluationResult,
+    candidate_canary_execution_fingerprint,
+)
+from .factor_candidate_canary_execution_runner import (
+    CandidateCanaryExecutionError,
+    run_candidate_scoring_canary_execution,
+)
+from .factor_candidate_canary_execution_contracts import (
+    CandidateCanaryExecutionContractError,
+    assert_candidate_canary_execution_safe,
+    canary_execution_plan_from_document,
+)
+from .factor_candidate_canary_execution_manifest import (
+    CandidateCanaryExecutionManifestError,
+    write_candidate_canary_execution_manifest,
+)
+from .factor_candidate_canary_execution_export import (
+    export_candidate_canary_execution_json,
+    render_candidate_canary_execution_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -1621,4 +1649,23 @@ __all__ = [
     "write_candidate_scoring_canary_manifest",
     "export_candidate_scoring_canary_json",
     "render_candidate_scoring_canary_markdown",
+    # P8R read-only candidate-scoring canary execution evidence
+    "CANDIDATE_CANARY_EXECUTION_SCHEMA_VERSION",
+    "AggregateRollbackRuleSummary",
+    "CandidateCanaryExecutionStatus",
+    "CandidateScoringCanaryDailyInput",
+    "CandidateScoringCanaryDailyObservation",
+    "CandidateScoringCanaryExecutionConfig",
+    "CandidateScoringCanaryExecutionEvidence",
+    "RollbackRuleEvaluationResult",
+    "candidate_canary_execution_fingerprint",
+    "CandidateCanaryExecutionError",
+    "run_candidate_scoring_canary_execution",
+    "CandidateCanaryExecutionContractError",
+    "assert_candidate_canary_execution_safe",
+    "canary_execution_plan_from_document",
+    "CandidateCanaryExecutionManifestError",
+    "write_candidate_canary_execution_manifest",
+    "export_candidate_canary_execution_json",
+    "render_candidate_canary_execution_markdown",
 ]

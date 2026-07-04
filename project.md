@@ -1,5 +1,13 @@
 # Project Context
 
+## P8R Read-Only Canary Execution Evidence Handoff (2026-07-05)
+
+- 현재 목표: P8Q `CANARY_PLAN_READY`와 여러 날짜의 P8N legacy/adopted shadow evidence를 입력받아 날짜별 replay parity·top-N overlap/drift·rank delta·sector shift·churn을 계산하고 P8Q rollback rule 9종을 매일 평가한 뒤 기간 aggregate evidence를 생성한다. 정상 기간은 `CANARY_OBSERVED`, breach 기간은 `CANARY_BREACH_DETECTED`, plan 차단은 `EXECUTION_BLOCKED`, 표본 부족은 `NOT_READY`, lineage/replay/no-submit 오류는 `FAIL`이다. 모든 상태는 read-only이며 ranking·target·order에 반영하지 않는다.
+- 변경 파일: 신규 `backend/portfolio/factor_candidate_canary_execution_{models,runner,contracts,manifest,export}.py`, `backend/run_factor_candidate_canary_execution.py`, `backend/tests/p8r_execution_fixtures.py`, P8R 전용 테스트 6개 파일; `backend/portfolio/__init__.py` export를 갱신했다. P8Q rollback threshold JSON round-trip parity를 위해 `factor_candidate_canary_models.py`의 threshold union을 `Decimal | bool`로 명확히 하고 `factor_candidate_canary_contracts.py` false-only 필드에 `rollback_execution_allowed`를 포함했다. migration·DB write·execution/trading/KIS adapter/OMS import는 없다.
+- 검증 결과: P8R 전용 `29 passed`; P8Q+P8R 영향권 `76 passed`; 전체 `2217 passed, 3 skipped, 23 warnings`; `compileall backend -q` PASS; `git diff --check` PASS. fresh SQLite `alembic upgrade head`와 `alembic check` PASS(`No new upgrade operations detected`), `backend/main.py --selfcheck` PASS(db/script head 모두 `022_candidate_shadow_rollout_review`). 모든 evidence는 `network_calls=0`, 13개 no-submit flag false이며 ranking/target/order/paper/OMS 권한도 false다.
+- 다음 단계: 실제 운영 scheduler가 매 거래일 P8N shadow evidence를 누적해 P8R daily input bundle을 만들고, 기간 종료 후 P8R aggregate manifest를 operator monitoring과 다음 승격 검토에 연결해야 한다. breach 권고를 실제 rollback으로 실행하는 기능은 별도 승인·상태 머신·감사 저장소가 준비된 후에만 구현한다.
+- 남은 위험: P8R은 P8N이 이미 계산한 legacy/adopted shadow evidence를 replay·집계할 뿐 자체 데이터 수집이나 실시간 candidate engine 실행은 하지 않는다. `candidate_snapshot_json`도 안전한 P8N-compatible evidence 구조로 복원 가능한 경우에만 허용한다. `allow_breach=true`는 breach를 기록하면서 관측을 계속할 수 있지만 적용 권한을 부여하지 않는다. 실제 KIS/OMS/broker/network/order 호출과 rollback 실행은 0이다.
+
 ## P8Q Candidate Scoring Canary / Rollback Design Handoff (2026-07-04)
 
 - 현재 목표: P8P `STAGED_ROLLOUT_CANDIDATE` evidence를 fingerprint 재검증한 뒤 adopted candidate scoring의 실제 적용 전에 필요한 read-only canary, dual-run audit, rollback rule, operator approval, final safety gate를 deterministic 설계 evidence로 생성한다. `CANARY_PLAN_READY`도 candidate ranking·target weight·order intent·paper order·OMS draft·KIS 권한을 부여하지 않는다.

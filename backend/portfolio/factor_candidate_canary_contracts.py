@@ -31,6 +31,7 @@ _FALSE_ONLY_FIELDS = {
     "paper_order_allowed",
     "oms_draft_allowed",
     "kis_path_allowed",
+    "rollback_execution_allowed",
 }
 
 
