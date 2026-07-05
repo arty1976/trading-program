@@ -98,6 +98,12 @@ from .kis_candidate_shadow import (
     KisCandidateShadowSectorShiftRecord,
     KisCandidateShadowReviewRecord,
 )
+from .kis_candidate_canary_execution import (
+    KisCandidateCanaryExecutionRecord,
+    KisCandidateCanaryExecutionDayRecord,
+    KisCandidateCanaryExecutionRollbackRuleRecord,
+    KisCandidateCanaryExecutionReviewRecord,
+)
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import (
     AlertOutbox,
@@ -156,6 +162,10 @@ __all__ = [
     "KisCandidateShadowRowRecord",
     "KisCandidateShadowSectorShiftRecord",
     "KisCandidateShadowReviewRecord",
+    "KisCandidateCanaryExecutionRecord",
+    "KisCandidateCanaryExecutionDayRecord",
+    "KisCandidateCanaryExecutionRollbackRuleRecord",
+    "KisCandidateCanaryExecutionReviewRecord",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "OperatorApproval", "AlertOutbox", "DatabaseRestoreEvent",
     "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"

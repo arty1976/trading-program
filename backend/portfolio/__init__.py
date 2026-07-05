@@ -956,6 +956,39 @@ from .factor_candidate_canary_execution_export import (
     export_candidate_canary_execution_json,
     render_candidate_canary_execution_markdown,
 )
+from .factor_candidate_canary_execution_persistence_models import (
+    KIS_CANDIDATE_CANARY_EXECUTION_PERSISTENCE_SCHEMA_VERSION,
+    CandidateCanaryExecutionPersistenceReceipt,
+    CandidateCanaryExecutionPersistenceStatus,
+    CandidateCanaryExecutionReview,
+    CandidateCanaryExecutionReviewDecision,
+    StoredCandidateCanaryExecution,
+)
+from .factor_candidate_canary_execution_review_rules import (
+    CandidateCanaryExecutionReviewPolicy,
+    default_canary_execution_review_policy,
+    evaluate_canary_execution_status,
+)
+from .factor_candidate_canary_execution_persistence_contracts import (
+    CandidateCanaryExecutionPersistenceContractError,
+    assert_candidate_canary_execution_persistable,
+    assert_candidate_canary_execution_review_candidate,
+    evaluate_candidate_canary_execution_persistence_status,
+)
+from .factor_candidate_canary_execution_repository import (
+    CandidateCanaryExecutionRepository,
+    CandidateCanaryExecutionRepositoryError,
+)
+from .factor_candidate_canary_execution_review import (
+    CandidateCanaryExecutionReviewError,
+    submit_candidate_canary_execution_review,
+    summarize_candidate_canary_execution,
+)
+from .factor_candidate_canary_execution_persistence_export import (
+    CandidateCanaryExecutionExportError,
+    export_stored_candidate_canary_execution_json,
+    render_stored_candidate_canary_execution_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -1668,4 +1701,26 @@ __all__ = [
     "write_candidate_canary_execution_manifest",
     "export_candidate_canary_execution_json",
     "render_candidate_canary_execution_markdown",
+    # P8S candidate canary execution persistence + review
+    "KIS_CANDIDATE_CANARY_EXECUTION_PERSISTENCE_SCHEMA_VERSION",
+    "CandidateCanaryExecutionPersistenceReceipt",
+    "CandidateCanaryExecutionPersistenceStatus",
+    "CandidateCanaryExecutionReview",
+    "CandidateCanaryExecutionReviewDecision",
+    "StoredCandidateCanaryExecution",
+    "CandidateCanaryExecutionReviewPolicy",
+    "default_canary_execution_review_policy",
+    "evaluate_canary_execution_status",
+    "CandidateCanaryExecutionPersistenceContractError",
+    "assert_candidate_canary_execution_persistable",
+    "assert_candidate_canary_execution_review_candidate",
+    "evaluate_candidate_canary_execution_persistence_status",
+    "CandidateCanaryExecutionRepository",
+    "CandidateCanaryExecutionRepositoryError",
+    "CandidateCanaryExecutionReviewError",
+    "submit_candidate_canary_execution_review",
+    "summarize_candidate_canary_execution",
+    "CandidateCanaryExecutionExportError",
+    "export_stored_candidate_canary_execution_json",
+    "render_stored_candidate_canary_execution_markdown",
 ]
