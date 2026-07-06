@@ -989,6 +989,48 @@ from .factor_candidate_canary_execution_persistence_export import (
     export_stored_candidate_canary_execution_json,
     render_stored_candidate_canary_execution_markdown,
 )
+from .factor_candidate_ranking_rollout_models import (
+    CANDIDATE_RANKING_ROLLOUT_SCHEMA_VERSION,
+    REQUIRED_APPROVAL_TYPES,
+    REQUIRED_FINAL_SAFETY_GATE_CHECKS,
+    REQUIRED_ROLLBACK_READINESS_CHECKS,
+    CandidateRankingRolloutGateConfig,
+    CandidateRankingRolloutGateEvidence,
+    CandidateRankingRolloutStatus,
+    RankingRolloutApprovalRequirement,
+    RankingRolloutApprovalType,
+    RankingRolloutRollbackReadinessCheck,
+    RankingRolloutSafetyGateCheck,
+    candidate_ranking_rollout_fingerprint,
+    ranking_rollout_approval_fingerprint,
+    ranking_rollout_readiness_fingerprint,
+    ranking_rollout_safety_gate_fingerprint,
+)
+from .factor_candidate_ranking_rollout_contracts import (
+    CandidateRankingRolloutContractError,
+    RankingRolloutP8SSource,
+    assert_ranking_rollout_gate_ready,
+    assert_ranking_rollout_gate_safe,
+    assert_ranking_rollout_payload_safe,
+    ranking_rollout_p8q_plan_from_document,
+    ranking_rollout_p8r_execution_from_document,
+    ranking_rollout_p8s_source_from_document,
+)
+from .factor_candidate_ranking_rollout_gate import (
+    CandidateRankingRolloutBuildError,
+    build_candidate_ranking_rollout_gate,
+    make_ranking_rollout_approval,
+    make_ranking_rollout_readiness_check,
+    make_ranking_rollout_safety_gate_check,
+)
+from .factor_candidate_ranking_rollout_manifest import (
+    CandidateRankingRolloutManifestError,
+    write_candidate_ranking_rollout_manifest,
+)
+from .factor_candidate_ranking_rollout_export import (
+    export_candidate_ranking_rollout_json,
+    render_candidate_ranking_rollout_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -1723,4 +1765,37 @@ __all__ = [
     "CandidateCanaryExecutionExportError",
     "export_stored_candidate_canary_execution_json",
     "render_stored_candidate_canary_execution_markdown",
+    # P8T candidate ranking rollout readiness / promotion gate
+    "CANDIDATE_RANKING_ROLLOUT_SCHEMA_VERSION",
+    "REQUIRED_APPROVAL_TYPES",
+    "REQUIRED_FINAL_SAFETY_GATE_CHECKS",
+    "REQUIRED_ROLLBACK_READINESS_CHECKS",
+    "CandidateRankingRolloutGateConfig",
+    "CandidateRankingRolloutGateEvidence",
+    "CandidateRankingRolloutStatus",
+    "RankingRolloutApprovalRequirement",
+    "RankingRolloutApprovalType",
+    "RankingRolloutRollbackReadinessCheck",
+    "RankingRolloutSafetyGateCheck",
+    "candidate_ranking_rollout_fingerprint",
+    "ranking_rollout_approval_fingerprint",
+    "ranking_rollout_readiness_fingerprint",
+    "ranking_rollout_safety_gate_fingerprint",
+    "CandidateRankingRolloutContractError",
+    "RankingRolloutP8SSource",
+    "assert_ranking_rollout_gate_ready",
+    "assert_ranking_rollout_gate_safe",
+    "assert_ranking_rollout_payload_safe",
+    "ranking_rollout_p8q_plan_from_document",
+    "ranking_rollout_p8r_execution_from_document",
+    "ranking_rollout_p8s_source_from_document",
+    "CandidateRankingRolloutBuildError",
+    "build_candidate_ranking_rollout_gate",
+    "make_ranking_rollout_approval",
+    "make_ranking_rollout_readiness_check",
+    "make_ranking_rollout_safety_gate_check",
+    "CandidateRankingRolloutManifestError",
+    "write_candidate_ranking_rollout_manifest",
+    "export_candidate_ranking_rollout_json",
+    "render_candidate_ranking_rollout_markdown",
 ]
