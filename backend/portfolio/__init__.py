@@ -1031,6 +1031,45 @@ from .factor_candidate_ranking_rollout_export import (
     export_candidate_ranking_rollout_json,
     render_candidate_ranking_rollout_markdown,
 )
+from .factor_candidate_ranking_activation_models import (
+    ACTIVATION_OUTPUT_MODES,
+    ALLOWED_ACTIVATION_TRANSITIONS,
+    CANDIDATE_RANKING_ACTIVATION_SCHEMA_VERSION,
+    DUAL_OPERATOR_ACTIONS,
+    GATE_REQUIRED_ACTIONS,
+    INITIAL_ACTIVATION_STATE,
+    RankingActivationAction,
+    RankingActivationOperatorAction,
+    RankingRolloutActivationState,
+    RankingRolloutActivationTransitionEvidence,
+    RankingRolloutOutputMode,
+    ranking_activation_operator_fingerprint,
+    ranking_activation_transition_fingerprint,
+)
+from .factor_candidate_ranking_activation_contracts import (
+    CandidateRankingActivationContractError,
+    assert_ranking_activation_gate_ready,
+    assert_ranking_activation_payload_safe,
+    assert_ranking_activation_transition_safe,
+    ranking_activation_p8t_gate_from_document,
+)
+from .factor_candidate_ranking_activation_machine import (
+    CandidateRankingActivationBuildError,
+    build_ranking_activation_transition,
+    make_ranking_activation_operator_action,
+)
+from .factor_candidate_ranking_activation_manifest import (
+    CandidateRankingActivationManifestError,
+    RankingActivationJournalState,
+    append_ranking_activation_transition,
+    read_ranking_activation_journal,
+    replay_ranking_activation_journal,
+)
+from .factor_candidate_ranking_activation_export import (
+    export_ranking_activation_state_json,
+    export_ranking_activation_transition_json,
+    render_ranking_activation_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -1798,4 +1837,34 @@ __all__ = [
     "write_candidate_ranking_rollout_manifest",
     "export_candidate_ranking_rollout_json",
     "render_candidate_ranking_rollout_markdown",
+    # P8U candidate ranking rollout activation state machine
+    "ACTIVATION_OUTPUT_MODES",
+    "ALLOWED_ACTIVATION_TRANSITIONS",
+    "CANDIDATE_RANKING_ACTIVATION_SCHEMA_VERSION",
+    "DUAL_OPERATOR_ACTIONS",
+    "GATE_REQUIRED_ACTIONS",
+    "INITIAL_ACTIVATION_STATE",
+    "RankingActivationAction",
+    "RankingActivationOperatorAction",
+    "RankingRolloutActivationState",
+    "RankingRolloutActivationTransitionEvidence",
+    "RankingRolloutOutputMode",
+    "ranking_activation_operator_fingerprint",
+    "ranking_activation_transition_fingerprint",
+    "CandidateRankingActivationContractError",
+    "assert_ranking_activation_gate_ready",
+    "assert_ranking_activation_payload_safe",
+    "assert_ranking_activation_transition_safe",
+    "ranking_activation_p8t_gate_from_document",
+    "CandidateRankingActivationBuildError",
+    "build_ranking_activation_transition",
+    "make_ranking_activation_operator_action",
+    "CandidateRankingActivationManifestError",
+    "RankingActivationJournalState",
+    "append_ranking_activation_transition",
+    "read_ranking_activation_journal",
+    "replay_ranking_activation_journal",
+    "export_ranking_activation_state_json",
+    "export_ranking_activation_transition_json",
+    "render_ranking_activation_markdown",
 ]
