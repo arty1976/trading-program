@@ -1070,6 +1070,43 @@ from .factor_candidate_ranking_activation_export import (
     export_ranking_activation_transition_json,
     render_ranking_activation_markdown,
 )
+from .factor_candidate_shadow_dualwrite_models import (
+    CANDIDATE_SHADOW_DUALWRITE_SCHEMA_VERSION,
+    RankingOutputEntry,
+    RankingOutputSide,
+    ShadowComparisonPolicy,
+    ShadowDailyComparisonReport,
+    ShadowDailyComparisonStatus,
+    ShadowRankingOutputRecord,
+    shadow_daily_comparison_fingerprint,
+    shadow_ranking_entries_fingerprint,
+    shadow_ranking_output_fingerprint,
+)
+from .factor_candidate_shadow_dualwrite_builder import (
+    CandidateShadowDualwriteBuildError,
+    build_shadow_daily_comparison_report,
+    build_shadow_ranking_output_record,
+)
+from .factor_candidate_shadow_dualwrite_contracts import (
+    CandidateShadowDualwriteContractError,
+    assert_shadow_daily_comparison_safe,
+    assert_shadow_dualwrite_payload_safe,
+    assert_shadow_ranking_output_safe,
+)
+from .factor_candidate_shadow_dualwrite_manifest import (
+    CandidateShadowDualwriteManifestError,
+    find_previous_adopted_output,
+    find_shadow_ranking_output,
+    read_shadow_daily_comparisons,
+    read_shadow_ranking_outputs,
+    write_shadow_daily_comparison,
+    write_shadow_ranking_output,
+)
+from .factor_candidate_shadow_dualwrite_export import (
+    export_shadow_daily_comparison_json,
+    export_shadow_ranking_output_json,
+    render_shadow_daily_comparison_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -1867,4 +1904,32 @@ __all__ = [
     "export_ranking_activation_state_json",
     "export_ranking_activation_transition_json",
     "render_ranking_activation_markdown",
+    # P8V shadow dual-write outputs + daily comparison report
+    "CANDIDATE_SHADOW_DUALWRITE_SCHEMA_VERSION",
+    "RankingOutputEntry",
+    "RankingOutputSide",
+    "ShadowComparisonPolicy",
+    "ShadowDailyComparisonReport",
+    "ShadowDailyComparisonStatus",
+    "ShadowRankingOutputRecord",
+    "shadow_daily_comparison_fingerprint",
+    "shadow_ranking_entries_fingerprint",
+    "shadow_ranking_output_fingerprint",
+    "CandidateShadowDualwriteBuildError",
+    "build_shadow_daily_comparison_report",
+    "build_shadow_ranking_output_record",
+    "CandidateShadowDualwriteContractError",
+    "assert_shadow_daily_comparison_safe",
+    "assert_shadow_dualwrite_payload_safe",
+    "assert_shadow_ranking_output_safe",
+    "CandidateShadowDualwriteManifestError",
+    "find_previous_adopted_output",
+    "find_shadow_ranking_output",
+    "read_shadow_daily_comparisons",
+    "read_shadow_ranking_outputs",
+    "write_shadow_daily_comparison",
+    "write_shadow_ranking_output",
+    "export_shadow_daily_comparison_json",
+    "export_shadow_ranking_output_json",
+    "render_shadow_daily_comparison_markdown",
 ]
