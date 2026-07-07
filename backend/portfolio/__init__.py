@@ -1107,6 +1107,30 @@ from .factor_candidate_shadow_dualwrite_export import (
     export_shadow_ranking_output_json,
     render_shadow_daily_comparison_markdown,
 )
+from .factor_candidate_dualwrite_capture_models import (
+    CANDIDATE_DUALWRITE_CAPTURE_SCHEMA_VERSION,
+    CandidateDualwriteCaptureEvidence,
+    LegacyCaptureSource,
+    candidate_dualwrite_capture_fingerprint,
+    dualwrite_capture_input_fingerprint,
+)
+from .factor_candidate_dualwrite_capture_runner import (
+    CandidateDualwriteCaptureError,
+    capture_p5c_dualwrite,
+)
+from .factor_candidate_dualwrite_capture_contracts import (
+    CandidateDualwriteCaptureContractError,
+    assert_dualwrite_capture_payload_safe,
+    assert_dualwrite_capture_safe,
+)
+from .factor_candidate_dualwrite_capture_manifest import (
+    CandidateDualwriteCaptureManifestError,
+    write_dualwrite_capture_manifest,
+)
+from .factor_candidate_dualwrite_capture_export import (
+    export_dualwrite_capture_json,
+    render_dualwrite_capture_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -1932,4 +1956,19 @@ __all__ = [
     "export_shadow_daily_comparison_json",
     "export_shadow_ranking_output_json",
     "render_shadow_daily_comparison_markdown",
+    # P8W P5C dual-write capture bridge
+    "CANDIDATE_DUALWRITE_CAPTURE_SCHEMA_VERSION",
+    "CandidateDualwriteCaptureEvidence",
+    "LegacyCaptureSource",
+    "candidate_dualwrite_capture_fingerprint",
+    "dualwrite_capture_input_fingerprint",
+    "CandidateDualwriteCaptureError",
+    "capture_p5c_dualwrite",
+    "CandidateDualwriteCaptureContractError",
+    "assert_dualwrite_capture_payload_safe",
+    "assert_dualwrite_capture_safe",
+    "CandidateDualwriteCaptureManifestError",
+    "write_dualwrite_capture_manifest",
+    "export_dualwrite_capture_json",
+    "render_dualwrite_capture_markdown",
 ]
