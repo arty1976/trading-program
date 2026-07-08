@@ -1131,6 +1131,37 @@ from .factor_candidate_dualwrite_capture_export import (
     export_dualwrite_capture_json,
     render_dualwrite_capture_markdown,
 )
+from .factor_candidate_daily_capture_models import (
+    CANDIDATE_DAILY_CAPTURE_SCHEMA_VERSION,
+    DailyCaptureMonitoringStatus,
+    DailyCaptureMonitoringSummary,
+    DailyCaptureRunMode,
+    TradingDayCaptureEntry,
+    TradingDayCaptureStatus,
+    compute_monitoring_status,
+    daily_capture_monitoring_fingerprint,
+    ranking_daily_capture_entry_fingerprint,
+)
+from .factor_candidate_daily_capture_orchestrator import (
+    CandidateDailyCaptureError,
+    DailyCaptureRequest,
+    run_daily_capture_monitoring,
+)
+from .factor_candidate_daily_capture_contracts import (
+    CandidateDailyCaptureContractError,
+    assert_daily_capture_monitoring_safe,
+    assert_daily_capture_payload_safe,
+)
+from .factor_candidate_daily_capture_manifest import (
+    CandidateDailyCaptureManifestError,
+    read_captured_trading_days,
+    read_daily_capture_monitoring_summaries,
+    write_daily_capture_monitoring_summary,
+)
+from .factor_candidate_daily_capture_export import (
+    export_daily_capture_monitoring_json,
+    render_daily_capture_monitoring_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -1971,4 +2002,26 @@ __all__ = [
     "write_dualwrite_capture_manifest",
     "export_dualwrite_capture_json",
     "render_dualwrite_capture_markdown",
+    # P8X daily capture orchestration + operator monitoring
+    "CANDIDATE_DAILY_CAPTURE_SCHEMA_VERSION",
+    "DailyCaptureMonitoringStatus",
+    "DailyCaptureMonitoringSummary",
+    "DailyCaptureRunMode",
+    "TradingDayCaptureEntry",
+    "TradingDayCaptureStatus",
+    "compute_monitoring_status",
+    "daily_capture_monitoring_fingerprint",
+    "ranking_daily_capture_entry_fingerprint",
+    "CandidateDailyCaptureError",
+    "DailyCaptureRequest",
+    "run_daily_capture_monitoring",
+    "CandidateDailyCaptureContractError",
+    "assert_daily_capture_monitoring_safe",
+    "assert_daily_capture_payload_safe",
+    "CandidateDailyCaptureManifestError",
+    "read_captured_trading_days",
+    "read_daily_capture_monitoring_summaries",
+    "write_daily_capture_monitoring_summary",
+    "export_daily_capture_monitoring_json",
+    "render_daily_capture_monitoring_markdown",
 ]
