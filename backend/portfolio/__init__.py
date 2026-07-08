@@ -1244,6 +1244,37 @@ from .factor_candidate_rollback_authorization_export import (
     render_request_rollback_authorization_markdown,
 )
 
+from .factor_candidate_rollback_transition_models import (
+    CANDIDATE_ROLLBACK_TRANSITION_SCHEMA_VERSION,
+    RollbackTransitionApplyEvidence,
+    RollbackTransitionApplyResult,
+    RollbackTransitionApplyStatus,
+    rollback_transition_apply_fingerprint,
+)
+from .factor_candidate_rollback_transition_contracts import (
+    CandidateRollbackTransitionContractError,
+    assert_rollback_transition_apply_safe,
+    assert_rollback_transition_applied,
+    assert_rollback_transition_payload_safe,
+    rollback_transition_authorization_from_document,
+)
+from .factor_candidate_rollback_transition_applier import (
+    CandidateRollbackTransitionApplyError,
+    RollbackTransitionPreflight,
+    apply_request_rollback_transition,
+    preflight_rollback_transition_apply,
+)
+from .factor_candidate_rollback_transition_manifest import (
+    CandidateRollbackTransitionManifestError,
+    append_rollback_transition_apply_evidence,
+    read_applied_transition_ids,
+    read_rollback_transition_apply_manifest,
+)
+from .factor_candidate_rollback_transition_export import (
+    export_rollback_transition_apply_json,
+    render_rollback_transition_apply_markdown,
+)
+
 __all__ = [
     "FixturePortfolioStateProvider",
     "PortfolioStateProviderResult",
@@ -2130,6 +2161,26 @@ __all__ = [
     "CandidateDailyMonitoringExportError",
     "export_stored_daily_monitoring_json",
     "render_stored_daily_monitoring_markdown",
+    "CANDIDATE_ROLLBACK_TRANSITION_SCHEMA_VERSION",
+    "RollbackTransitionApplyEvidence",
+    "RollbackTransitionApplyResult",
+    "RollbackTransitionApplyStatus",
+    "rollback_transition_apply_fingerprint",
+    "CandidateRollbackTransitionContractError",
+    "assert_rollback_transition_apply_safe",
+    "assert_rollback_transition_applied",
+    "assert_rollback_transition_payload_safe",
+    "rollback_transition_authorization_from_document",
+    "CandidateRollbackTransitionApplyError",
+    "RollbackTransitionPreflight",
+    "apply_request_rollback_transition",
+    "preflight_rollback_transition_apply",
+    "CandidateRollbackTransitionManifestError",
+    "append_rollback_transition_apply_evidence",
+    "read_applied_transition_ids",
+    "read_rollback_transition_apply_manifest",
+    "export_rollback_transition_apply_json",
+    "render_rollback_transition_apply_markdown",
     "CANDIDATE_ROLLBACK_AUTHORIZATION_SCHEMA_VERSION",
     "DEFAULT_APPROVAL_TTL_HOURS",
     "REQUIRED_APPROVAL_COUNT",
