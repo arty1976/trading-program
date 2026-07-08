@@ -104,6 +104,13 @@ from .kis_candidate_canary_execution import (
     KisCandidateCanaryExecutionRollbackRuleRecord,
     KisCandidateCanaryExecutionReviewRecord,
 )
+from .kis_candidate_daily_monitoring import (
+    KisCandidateDailyMonitoringSummaryRecord,
+    KisCandidateDailyMonitoringEntryRecord,
+    KisCandidateDailyMonitoringIncidentRecord,
+    KisCandidateDailyMonitoringReviewRecord,
+    KisCandidateDailyMonitoringRollbackCandidateRecord,
+)
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import (
     AlertOutbox,
@@ -166,6 +173,11 @@ __all__ = [
     "KisCandidateCanaryExecutionDayRecord",
     "KisCandidateCanaryExecutionRollbackRuleRecord",
     "KisCandidateCanaryExecutionReviewRecord",
+    "KisCandidateDailyMonitoringSummaryRecord",
+    "KisCandidateDailyMonitoringEntryRecord",
+    "KisCandidateDailyMonitoringIncidentRecord",
+    "KisCandidateDailyMonitoringReviewRecord",
+    "KisCandidateDailyMonitoringRollbackCandidateRecord",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "OperatorApproval", "AlertOutbox", "DatabaseRestoreEvent",
     "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"

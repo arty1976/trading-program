@@ -41,11 +41,11 @@ async def test_shadow_path_makes_zero_network_or_submit_calls(
     assert evidence.order_submission_allowed is False
 
 
-def test_p8n_adds_no_named_migration_and_project_head_is_p8s_023():
+def test_p8n_adds_no_named_migration_and_project_head_is_p8y_024():
     config = Config("db/alembic.ini")
     script = ScriptDirectory.from_config(config)
     assert (
         script.get_current_head()
-        == "023_candidate_canary_execution_persistence_review"
+        == "024_candidate_daily_monitoring_persistence_review"
     )
     assert not list(Path("db/versions").glob("*p8n*"))
