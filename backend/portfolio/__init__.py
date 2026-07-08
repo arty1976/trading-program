@@ -1436,6 +1436,41 @@ from .factor_candidate_confirm_transition_persistence_export import (
     render_stored_confirm_transition_markdown,
 )
 
+from .factor_candidate_rollback_authorization_persistence_models import (
+    ROLLBACK_AUTHORIZATION_PERSISTENCE_SCHEMA_VERSION,
+    RollbackAuthorizationPersistenceReceipt,
+    RollbackAuthorizationPersistenceStatus,
+    RollbackAuthorizationSnapshot,
+    StoredRollbackAuthorization,
+    build_snapshot,
+    is_authorization_granted,
+    snapshot_prefix_length,
+)
+from .factor_candidate_rollback_authorization_review_rules import (
+    evaluate_rollback_authorization_status,
+)
+from .factor_candidate_rollback_authorization_persistence_contracts import (
+    RollbackAuthorizationPersistenceContractError,
+    assert_action_chain_valid,
+    assert_activation_binding_valid,
+    assert_activation_lineage_valid,
+    assert_candidate_binding_valid,
+    assert_rollback_authorization_active,
+    assert_rollback_authorization_bindings,
+    assert_rollback_authorization_persistable,
+    assert_snapshot_consistent,
+    evaluate_rollback_authorization_persistence_status,
+)
+from .factor_candidate_rollback_authorization_repository import (
+    RollbackAuthorizationRepository,
+    RollbackAuthorizationRepositoryError,
+)
+from .factor_candidate_rollback_authorization_persistence_export import (
+    RollbackAuthorizationExportError,
+    export_stored_rollback_authorization_json,
+    render_stored_rollback_authorization_markdown,
+)
+
 __all__ = [
     "FixturePortfolioStateProvider",
     "PortfolioStateProviderResult",
@@ -2454,6 +2489,30 @@ __all__ = [
     "ConfirmTransitionExportError",
     "export_stored_confirm_transition_json",
     "render_stored_confirm_transition_markdown",
+    "ROLLBACK_AUTHORIZATION_PERSISTENCE_SCHEMA_VERSION",
+    "RollbackAuthorizationPersistenceReceipt",
+    "RollbackAuthorizationPersistenceStatus",
+    "RollbackAuthorizationSnapshot",
+    "StoredRollbackAuthorization",
+    "build_snapshot",
+    "is_authorization_granted",
+    "snapshot_prefix_length",
+    "evaluate_rollback_authorization_status",
+    "RollbackAuthorizationPersistenceContractError",
+    "assert_action_chain_valid",
+    "assert_activation_binding_valid",
+    "assert_activation_lineage_valid",
+    "assert_candidate_binding_valid",
+    "assert_rollback_authorization_active",
+    "assert_rollback_authorization_bindings",
+    "assert_rollback_authorization_persistable",
+    "assert_snapshot_consistent",
+    "evaluate_rollback_authorization_persistence_status",
+    "RollbackAuthorizationRepository",
+    "RollbackAuthorizationRepositoryError",
+    "RollbackAuthorizationExportError",
+    "export_stored_rollback_authorization_json",
+    "render_stored_rollback_authorization_markdown",
     "CANDIDATE_ROLLBACK_AUTHORIZATION_SCHEMA_VERSION",
     "DEFAULT_APPROVAL_TTL_HOURS",
     "REQUIRED_APPROVAL_COUNT",
