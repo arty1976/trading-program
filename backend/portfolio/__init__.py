@@ -1364,6 +1364,38 @@ from .factor_candidate_confirm_authorization_export import (
     render_confirm_rollback_authorization_markdown,
 )
 
+from .factor_candidate_confirm_transition_models import (
+    CANDIDATE_CONFIRM_TRANSITION_SCHEMA_VERSION,
+    ConfirmTransitionApplyEvidence,
+    ConfirmTransitionApplyResult,
+    ConfirmTransitionApplyStatus,
+    confirm_transition_apply_fingerprint,
+)
+from .factor_candidate_confirm_transition_contracts import (
+    CandidateConfirmTransitionContractError,
+    assert_confirm_transition_apply_safe,
+    assert_confirm_transition_applied,
+    assert_confirm_transition_payload_safe,
+    confirm_transition_authorization_from_document,
+)
+from .factor_candidate_confirm_transition_applier import (
+    CandidateConfirmTransitionApplyError,
+    ConfirmTransitionPreflight,
+    apply_confirm_rollback_transition,
+    load_stored_apply,
+    preflight_confirm_transition_apply,
+)
+from .factor_candidate_confirm_transition_manifest import (
+    CandidateConfirmTransitionManifestError,
+    append_confirm_transition_apply_evidence,
+    read_applied_confirm_transition_ids,
+    read_confirm_transition_apply_manifest,
+)
+from .factor_candidate_confirm_transition_export import (
+    export_confirm_transition_apply_json,
+    render_confirm_transition_apply_markdown,
+)
+
 __all__ = [
     "FixturePortfolioStateProvider",
     "PortfolioStateProviderResult",
@@ -2335,6 +2367,27 @@ __all__ = [
     "export_confirm_authorization_state_json",
     "export_confirm_rollback_authorization_json",
     "render_confirm_rollback_authorization_markdown",
+    "CANDIDATE_CONFIRM_TRANSITION_SCHEMA_VERSION",
+    "ConfirmTransitionApplyEvidence",
+    "ConfirmTransitionApplyResult",
+    "ConfirmTransitionApplyStatus",
+    "confirm_transition_apply_fingerprint",
+    "CandidateConfirmTransitionContractError",
+    "assert_confirm_transition_apply_safe",
+    "assert_confirm_transition_applied",
+    "assert_confirm_transition_payload_safe",
+    "confirm_transition_authorization_from_document",
+    "CandidateConfirmTransitionApplyError",
+    "ConfirmTransitionPreflight",
+    "apply_confirm_rollback_transition",
+    "load_stored_apply",
+    "preflight_confirm_transition_apply",
+    "CandidateConfirmTransitionManifestError",
+    "append_confirm_transition_apply_evidence",
+    "read_applied_confirm_transition_ids",
+    "read_confirm_transition_apply_manifest",
+    "export_confirm_transition_apply_json",
+    "render_confirm_transition_apply_markdown",
     "CANDIDATE_ROLLBACK_AUTHORIZATION_SCHEMA_VERSION",
     "DEFAULT_APPROVAL_TTL_HOURS",
     "REQUIRED_APPROVAL_COUNT",
