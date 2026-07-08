@@ -521,6 +521,24 @@ async def p8s_database(tmp_path):
 
 
 @pytest_asyncio.fixture
+async def p9b_database(tmp_path):
+    database_path = tmp_path / "p9b-rollback-transition-persistence.db"
+    engine = create_async_engine(f"sqlite+aiosqlite:///{database_path.as_posix()}")
+
+    @event.listens_for(engine.sync_engine, "connect")
+    def _enable_foreign_keys(dbapi_connection, _connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    yield {"path": database_path, "engine": engine, "factory": factory}
+    await engine.dispose()
+
+
+@pytest_asyncio.fixture
 async def p8y_database(tmp_path):
     database_path = tmp_path / "p8y-candidate-daily-monitoring-persistence.db"
     engine = create_async_engine(f"sqlite+aiosqlite:///{database_path.as_posix()}")
