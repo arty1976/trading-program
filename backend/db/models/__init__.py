@@ -118,6 +118,12 @@ from .kis_rollback_transition import (
     KisRollbackTransitionReviewRecord,
     KisRollbackConfirmCandidateRecord,
 )
+from .kis_confirm_transition import (
+    KisConfirmTransitionApplyRecord,
+    KisConfirmTransitionLineageRecord,
+    KisConfirmAuthorizationLineageRecord,
+    KisConfirmTransitionReviewRecord,
+)
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import (
     AlertOutbox,
@@ -190,6 +196,10 @@ __all__ = [
     "KisRollbackTransitionPreflightRecord",
     "KisRollbackTransitionReviewRecord",
     "KisRollbackConfirmCandidateRecord",
+    "KisConfirmTransitionApplyRecord",
+    "KisConfirmTransitionLineageRecord",
+    "KisConfirmAuthorizationLineageRecord",
+    "KisConfirmTransitionReviewRecord",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "OperatorApproval", "AlertOutbox", "DatabaseRestoreEvent",
     "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"

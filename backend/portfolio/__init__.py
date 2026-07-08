@@ -1396,6 +1396,46 @@ from .factor_candidate_confirm_transition_export import (
     render_confirm_transition_apply_markdown,
 )
 
+from .factor_candidate_confirm_transition_persistence_models import (
+    CARRY_THROUGH_KEYS,
+    CONFIRM_TRANSITION_PERSISTENCE_SCHEMA_VERSION,
+    ConfirmTransitionPersistenceReceipt,
+    ConfirmTransitionPersistenceStatus,
+    ConfirmTransitionReview,
+    ConfirmTransitionReviewDecision,
+    StoredConfirmTransitionApply,
+    confirm_transition_carry_through,
+)
+from .factor_candidate_confirm_transition_review_rules import (
+    ConfirmTransitionReviewPolicy,
+    default_confirm_transition_review_policy,
+    evaluate_confirm_transition_status,
+)
+from .factor_candidate_confirm_transition_persistence_contracts import (
+    ConfirmTransitionPersistenceContractError,
+    assert_apply_binding_valid,
+    assert_authorization_lineage_valid,
+    assert_carry_through_complete,
+    assert_confirm_transition_persistable,
+    assert_rollback_chain_closed,
+    assert_transition_lineage_valid,
+    evaluate_confirm_transition_persistence_status,
+)
+from .factor_candidate_confirm_transition_repository import (
+    ConfirmTransitionRepository,
+    ConfirmTransitionRepositoryError,
+)
+from .factor_candidate_confirm_transition_persistence_review import (
+    ConfirmTransitionReviewError,
+    submit_confirm_transition_review,
+    summarize_confirm_transition_apply,
+)
+from .factor_candidate_confirm_transition_persistence_export import (
+    ConfirmTransitionExportError,
+    export_stored_confirm_transition_json,
+    render_stored_confirm_transition_markdown,
+)
+
 __all__ = [
     "FixturePortfolioStateProvider",
     "PortfolioStateProviderResult",
@@ -2388,6 +2428,32 @@ __all__ = [
     "read_confirm_transition_apply_manifest",
     "export_confirm_transition_apply_json",
     "render_confirm_transition_apply_markdown",
+    "CARRY_THROUGH_KEYS",
+    "CONFIRM_TRANSITION_PERSISTENCE_SCHEMA_VERSION",
+    "ConfirmTransitionPersistenceReceipt",
+    "ConfirmTransitionPersistenceStatus",
+    "ConfirmTransitionReview",
+    "ConfirmTransitionReviewDecision",
+    "StoredConfirmTransitionApply",
+    "confirm_transition_carry_through",
+    "ConfirmTransitionReviewPolicy",
+    "default_confirm_transition_review_policy",
+    "evaluate_confirm_transition_status",
+    "ConfirmTransitionPersistenceContractError",
+    "assert_authorization_lineage_valid",
+    "assert_carry_through_complete",
+    "assert_confirm_transition_persistable",
+    "assert_rollback_chain_closed",
+    "assert_transition_lineage_valid",
+    "evaluate_confirm_transition_persistence_status",
+    "ConfirmTransitionRepository",
+    "ConfirmTransitionRepositoryError",
+    "ConfirmTransitionReviewError",
+    "submit_confirm_transition_review",
+    "summarize_confirm_transition_apply",
+    "ConfirmTransitionExportError",
+    "export_stored_confirm_transition_json",
+    "render_stored_confirm_transition_markdown",
     "CANDIDATE_ROLLBACK_AUTHORIZATION_SCHEMA_VERSION",
     "DEFAULT_APPROVAL_TTL_HOURS",
     "REQUIRED_APPROVAL_COUNT",
