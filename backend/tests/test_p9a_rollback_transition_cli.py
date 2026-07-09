@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 import json
 from argparse import Namespace
 
@@ -10,8 +12,24 @@ from backend.portfolio.factor_candidate_rollback_authorization_export import (
     export_request_rollback_authorization_json,
 )
 from backend.portfolio.run_factor_candidate_rollback_transition import run_cli
-from backend.tests.p9a_fixtures import activation_transition_count, authorized_context
+from backend.tests.p9a_fixtures import P9A_NOW, activation_transition_count, authorized_context
 
+
+
+class _FrozenDatetime:
+    """Freeze the CLI wall clock so a fixture-dated authorization stays inside its
+    24h TTL regardless of the real date. The ACTIVE/EXPIRED split is covered by the
+    applier unit tests, which pass an explicit ``now``."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return P9A_NOW if tz is None else P9A_NOW.astimezone(tz)
+
+
+@pytest.fixture(autouse=True)
+def _freeze_cli_clock(monkeypatch):
+    import backend.portfolio.run_factor_candidate_rollback_transition as _climod
+    monkeypatch.setattr(_climod, "datetime", _FrozenDatetime)
 
 def _args(**overrides) -> Namespace:
     base = dict(

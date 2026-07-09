@@ -129,6 +129,11 @@ from .kis_rollback_authorization import (
     KisRollbackAuthorizationActionRecord,
     KisRollbackAuthorizationLineageRecord,
 )
+from .kis_confirm_rollback_authorization import (
+    KisConfirmRollbackAuthorizationRecord,
+    KisConfirmRollbackAuthorizationActionRecord,
+    KisConfirmRollbackAuthorizationLineageRecord,
+)
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import (
     AlertOutbox,
@@ -208,6 +213,9 @@ __all__ = [
     "KisRollbackAuthorizationRecord",
     "KisRollbackAuthorizationActionRecord",
     "KisRollbackAuthorizationLineageRecord",
+    "KisConfirmRollbackAuthorizationRecord",
+    "KisConfirmRollbackAuthorizationActionRecord",
+    "KisConfirmRollbackAuthorizationLineageRecord",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "OperatorApproval", "AlertOutbox", "DatabaseRestoreEvent",
     "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"

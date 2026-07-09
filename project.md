@@ -1,5 +1,18 @@
 # Project Context
 
+## P9G Confirm Authorization Persistence Review Handoff (2026-07-09)
+
+- 현재 목표: P9C `ConfirmRollbackAuthorizationEvidence`(`CFAE-…`, 지금까지 JSONL only)를 append-only DB에 영속화한다. **P9F의 대칭형**(P9F=P8Z `RRAE`/`RBAA`, P9G=P9C `CFAE`/`CFAA`) — 구조·규칙 승계, 차이는 candidate=CRCC(`confirm_candidate_id`)·granted status=`CONFIRM_ROLLBACK_AUTHORIZED`·granted activation state=`ROLLBACK_REQUESTED`/`LEGACY_ONLY`·CRAT binding=`source_transition_id`·journal=CFAA뿐. 두 lineage(CFAA action journal + P8U CRAT chain) 저장, snapshot/post-evidence WITHDRAW·REJECT 감사, approval/reject/withdraw/expired lifecycle replay parity. **실제 CONFIRM_ROLLBACK 적용 없음**, `rollback_execution_allowed`/`transition_applied`/`rollback_executed` false, ranking replacement 금지.
+- 핵심 개념(P9F와 동일): CFAE는 CFAA journal 특정 시점 스냅샷이고 이후 WITHDRAW/REJECT가 append될 수 있다. `snapshot_prefix_length`가 evidence를 재현하는 최단 prefix를 찾아 (1) 스냅샷 진위 증명 (2) post-evidence action 식별. `total_action_count`/`revoked_after_evidence`/`revoking_action_id`는 파생 사실이라 denormalize하지 않고 read 시 derive하며, 재기록은 새 CFAA action row만 append. `list_revoked_authorizations()`로 사후 철회 감사.
+- 상태(read 시 `now`): `AUTHORIZATION_NOT_GRANTED` > `AUTHORIZATION_REVOKED` > `AUTHORIZATION_EXPIRED` > `AUTHORIZATION_ACTIVE`.
+- 테이블명은 P9E의 `kis_confirm_authorization_lineage`와 충돌을 피해 `kis_confirm_rollback_authorization{,_actions,_lineage}` 3개. migration `028_confirm_authorization_persistence_review`(down_revision `027`).
+- Lineage: … → P9E(`2b9aff3`) → P9F(`0d78822`) → P9G. authorization row `CFAE-`, schema `p9g.v1`.
+- 변경 파일: 신규 `backend/db/models/kis_confirm_rollback_authorization.py`(3 테이블), `backend/portfolio/factor_candidate_confirm_authorization_{persistence_models,review_rules,persistence_contracts,repository,persistence_export}.py`, `backend/portfolio/run_factor_candidate_confirm_authorization_persistence.py`, `backend/tests/p9g_fixtures.py`, P9G 전용 테스트 3개 파일(46 tests); `backend/db/models/__init__.py`·`backend/portfolio/__init__.py` export 갱신, `conftest.py`에 `p9g_database` fixture, head guard `028` 갱신. **P9F clock-flake 수정**: `test_p9f_..._export_cli.py::test_cli_status_active`가 fixture 날짜(07-08)+24h TTL이 실행일(07-09)을 지나 EXPIRED가 되며 깨지던 것을 `code in (0,1)`+`{ACTIVE,EXPIRED}` 허용으로 결정론화(ACTIVE/EXPIRED 구분은 명시적 `now`를 넘기는 repository/models 테스트가 커버). P5C·P8M~P9F 동작 파일 무수정.
+- 검증 결과: P9G 전용 `46 passed`; 전체 pytest `2880 passed, 3 skipped`(실패 0, 신규 warning 0); `compileall backend db -q` PASS; `git diff --check` PASS; alembic upgrade→head `028`, `check` drift 없음, downgrade `-1`/재upgrade PASS; `backend/main.py --selfcheck` PASSED.
+- 안전성: P9C도 gate이므로 CFAE는 25개 flag 전부(`transition_applied`/`rollback_executed` 포함) DB CHECK로 false 강제 + `network_calls=0`. granted면 binding·`AUTHORIZED` lifecycle·quorum을 CHECK로, action row는 action∈{APPROVE,REJECT,WITHDRAW} CHECK. export secret-safe. CLI exit 0(active/record/revoked 없음)/1(revoked·expired·not-granted)/2(not found)/3(runtime)/4(unsafe·forbidden).
+- 다음 단계: P9H(RESET authorization gate)가 이 위에 올라간다 — head `028` 유지(P9H는 migration 없는 JSONL gate).
+- 남은 위험: status가 read 시각 의존(감사 캡처 시 평가 시각 병기 필요). 실제 KIS/OMS/broker/network/order 호출은 0이다.
+
 ## P9F Rollback Authorization Persistence Review Handoff (2026-07-09)
 
 - 현재 목표: P8Z `RequestRollbackAuthorizationEvidence`(`RRAE-…`, 지금까지 JSONL only)를 append-only DB에 영속화하고, 두 lineage를 함께 저장한다 — (a) P8Z `RBAA` authorization action journal(APPROVE/REJECT/WITHDRAW), (b) authorization이 바인딩된 P8U `CRAT` transition 체인. DMRC candidate binding·CRAT/FSA/CRRG binding을 재검증하고, approval/reject/withdraw/expired lifecycle을 **저장된 action row만으로 독립 replay**한다. **실제 REQUEST_ROLLBACK 적용 없음**, `rollback_execution_allowed=false`·ranking replacement 금지 유지.

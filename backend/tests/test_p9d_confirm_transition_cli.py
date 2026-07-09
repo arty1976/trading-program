@@ -15,11 +15,28 @@ from backend.portfolio.factor_candidate_ranking_activation_manifest import (
 )
 from backend.portfolio.run_factor_candidate_confirm_transition import run_cli
 from backend.tests.p9d_fixtures import (
+    P9D_NOW,
     activation_transition_count,
     authorized_confirm_context,
     dispute_the_apply,
 )
 
+
+
+class _FrozenDatetime:
+    """Freeze the CLI wall clock so a fixture-dated authorization stays inside its
+    24h TTL regardless of the real date. The ACTIVE/EXPIRED split is covered by the
+    applier unit tests, which pass an explicit ``now``."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return P9D_NOW if tz is None else P9D_NOW.astimezone(tz)
+
+
+@pytest.fixture(autouse=True)
+def _freeze_cli_clock(monkeypatch):
+    import backend.portfolio.run_factor_candidate_confirm_transition as _climod
+    monkeypatch.setattr(_climod, "datetime", _FrozenDatetime)
 
 def _args(**overrides) -> Namespace:
     base = dict(

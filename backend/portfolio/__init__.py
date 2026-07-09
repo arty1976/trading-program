@@ -1471,6 +1471,36 @@ from .factor_candidate_rollback_authorization_persistence_export import (
     render_stored_rollback_authorization_markdown,
 )
 
+from .factor_candidate_confirm_authorization_persistence_models import (
+    CONFIRM_AUTHORIZATION_PERSISTENCE_SCHEMA_VERSION,
+    ConfirmAuthorizationPersistenceReceipt,
+    ConfirmAuthorizationPersistenceStatus,
+    ConfirmAuthorizationSnapshot,
+    StoredConfirmAuthorization,
+    build_snapshot as build_confirm_authorization_snapshot,
+    is_confirm_authorization_granted,
+    snapshot_prefix_length as confirm_authorization_snapshot_prefix_length,
+)
+from .factor_candidate_confirm_authorization_review_rules import (
+    evaluate_confirm_authorization_status,
+)
+from .factor_candidate_confirm_authorization_persistence_contracts import (
+    ConfirmAuthorizationPersistenceContractError,
+    assert_confirm_authorization_active,
+    assert_confirm_authorization_bindings,
+    assert_confirm_authorization_persistable,
+    evaluate_confirm_authorization_persistence_status,
+)
+from .factor_candidate_confirm_authorization_repository import (
+    ConfirmAuthorizationRepository,
+    ConfirmAuthorizationRepositoryError,
+)
+from .factor_candidate_confirm_authorization_persistence_export import (
+    ConfirmAuthorizationExportError,
+    export_stored_confirm_authorization_json,
+    render_stored_confirm_authorization_markdown,
+)
+
 __all__ = [
     "FixturePortfolioStateProvider",
     "PortfolioStateProviderResult",
@@ -2513,6 +2543,25 @@ __all__ = [
     "RollbackAuthorizationExportError",
     "export_stored_rollback_authorization_json",
     "render_stored_rollback_authorization_markdown",
+    "CONFIRM_AUTHORIZATION_PERSISTENCE_SCHEMA_VERSION",
+    "ConfirmAuthorizationPersistenceReceipt",
+    "ConfirmAuthorizationPersistenceStatus",
+    "ConfirmAuthorizationSnapshot",
+    "StoredConfirmAuthorization",
+    "build_confirm_authorization_snapshot",
+    "is_confirm_authorization_granted",
+    "confirm_authorization_snapshot_prefix_length",
+    "evaluate_confirm_authorization_status",
+    "ConfirmAuthorizationPersistenceContractError",
+    "assert_confirm_authorization_active",
+    "assert_confirm_authorization_bindings",
+    "assert_confirm_authorization_persistable",
+    "evaluate_confirm_authorization_persistence_status",
+    "ConfirmAuthorizationRepository",
+    "ConfirmAuthorizationRepositoryError",
+    "ConfirmAuthorizationExportError",
+    "export_stored_confirm_authorization_json",
+    "render_stored_confirm_authorization_markdown",
     "CANDIDATE_ROLLBACK_AUTHORIZATION_SCHEMA_VERSION",
     "DEFAULT_APPROVAL_TTL_HOURS",
     "REQUIRED_APPROVAL_COUNT",
