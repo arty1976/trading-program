@@ -1,5 +1,13 @@
 # Project Context
 
+## P9J RESET Transition Persistence Review Handoff (2026-07-09)
+
+- 현재 목표: P9I `ResetTransitionApplyEvidence`(`RSTE-`)를 append-only DB에 저장하고, P8U `CRAT` transition lineage(RESET 적용 head 포함)와 P9H `RSAA` authorization action lineage를 함께 영속화한다. 저장 시 P9E close row를 fresh-read해 `ROLLBACK_CHAIN_CLOSED` 상태와 CTAE/CFAE/CRCC/RTAE/RRAE/DMRC/CDMS carry-through를 재검증한다. 최종 상태는 `RESET_CYCLE_CLOSED` / `RESET_CLOSE_BLOCKED` / `RESET_CLOSE_DISPUTED`.
+- 변경 파일: 신규 `backend/db/models/kis_reset_transition.py`, migration `db/versions/029_reset_transition_persistence_review.py`, 신규 `backend/portfolio/factor_candidate_reset_transition_{persistence_models,persistence_contracts,repository,review_rules,persistence_review,persistence_export}.py`, 신규 CLI `backend/portfolio/run_factor_candidate_reset_transition_review.py`, 신규 `backend/tests/p9j_fixtures.py`, P9J 전용 테스트 3개 파일(30 tests). `backend/db/models/__init__.py`, `backend/portfolio/__init__.py`, `backend/tests/conftest.py`, `backend/tests/test_p8n_safety_and_migration.py` 갱신.
+- 검증 결과: P9J 전용 `30 passed`; 인접 회귀(P9J/P9I/P9H/P9E/P8U/head guard) `201 passed, 1 warning`; 전체 pytest `.venv\Scripts\python.exe -m pytest -q` 결과 `3008 passed, 3 skipped, 23 warnings`; `compileall backend db -q` PASS; `git diff --check` PASS(CRLF 경고만); temp SQLite `alembic upgrade head` -> `029`, `alembic check` drift 없음; temp SQLite head `029`에서 `backend/main.py --selfcheck` PASS.
+- 다음 단계: P9K가 자연스럽다. `RESET_CYCLE_CLOSED` 이후 새 rollout cycle을 시작할 수 있도록 reset-closed evidence를 downstream source로 읽는 gate/readiness 단계를 만들되, `RESET_CLOSE_DISPUTED`와 `RESET_CLOSE_BLOCKED`는 fail-closed로 막아야 한다.
+- 남은 위험: P9J는 P9E close 상태를 저장 시점에 재검증하지만, 이후 P9E에 DISPUTE가 추가되면 이미 저장된 P9J row 자체를 되돌리지는 않는다. downstream은 P9J status와 함께 필요 시 P9E close를 fresh-read하는 정책을 선택해야 한다. 실제 rollback 실행 없음, ranking replacement 금지, order/OMS/KIS/network 호출 0은 DB CHECK, contracts, export, tests로 고정했다.
+
 ## P9I RESET Transition Apply Handoff (2026-07-09)
 
 - 현재 목표: P9H `RESET_AUTHORIZED`(`RSAE-`) evidence를 입력으로 받아 적용 직전 P9H authorization journal(`RSAA-`)을 재replay하고, P9E close status가 여전히 `ROLLBACK_CHAIN_CLOSED`인지 DB에서 fresh-read로 재확인한 뒤, live P8U journal head가 P9D `CONFIRM_ROLLBACK` `CRAT`인 `ROLLED_BACK`/`NONE` 상태인지 검증한다. 모든 조건이 맞을 때만 P8U machine으로 `RESET` transition을 append해 `DISABLED`/`NONE`으로 전이한다.

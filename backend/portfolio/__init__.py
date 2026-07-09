@@ -1576,6 +1576,42 @@ from .factor_candidate_reset_transition_export import (
     export_reset_transition_apply_json,
     render_reset_transition_apply_markdown,
 )
+from .factor_candidate_reset_transition_persistence_models import (
+    RESET_TRANSITION_PERSISTENCE_SCHEMA_VERSION,
+    ResetTransitionPersistenceReceipt,
+    ResetTransitionPersistenceStatus,
+    ResetTransitionReview,
+    ResetTransitionReviewDecision,
+    StoredResetTransitionApply,
+    reset_transition_carry_through,
+)
+from .factor_candidate_reset_transition_review_rules import (
+    ResetTransitionReviewPolicy,
+    default_reset_transition_review_policy,
+    evaluate_reset_transition_status,
+)
+from .factor_candidate_reset_transition_persistence_contracts import (
+    ResetTransitionPersistenceContractError,
+    assert_apply_binding_valid as assert_reset_apply_binding_valid,
+    assert_p9e_close_carry_through_valid,
+    assert_reset_cycle_closed,
+    assert_reset_transition_persistable,
+    evaluate_reset_transition_persistence_status,
+)
+from .factor_candidate_reset_transition_repository import (
+    ResetTransitionRepository,
+    ResetTransitionRepositoryError,
+)
+from .factor_candidate_reset_transition_persistence_review import (
+    ResetTransitionReviewError,
+    submit_reset_transition_review,
+    summarize_reset_transition_apply,
+)
+from .factor_candidate_reset_transition_persistence_export import (
+    ResetTransitionExportError,
+    export_stored_reset_transition_json,
+    render_stored_reset_transition_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -2693,6 +2729,30 @@ __all__ = [
     "preflight_reset_transition_apply",
     "export_reset_transition_apply_json",
     "render_reset_transition_apply_markdown",
+    "RESET_TRANSITION_PERSISTENCE_SCHEMA_VERSION",
+    "ResetTransitionPersistenceReceipt",
+    "ResetTransitionPersistenceStatus",
+    "ResetTransitionReview",
+    "ResetTransitionReviewDecision",
+    "StoredResetTransitionApply",
+    "reset_transition_carry_through",
+    "ResetTransitionReviewPolicy",
+    "default_reset_transition_review_policy",
+    "evaluate_reset_transition_status",
+    "ResetTransitionPersistenceContractError",
+    "assert_reset_apply_binding_valid",
+    "assert_p9e_close_carry_through_valid",
+    "assert_reset_cycle_closed",
+    "assert_reset_transition_persistable",
+    "evaluate_reset_transition_persistence_status",
+    "ResetTransitionRepository",
+    "ResetTransitionRepositoryError",
+    "ResetTransitionReviewError",
+    "submit_reset_transition_review",
+    "summarize_reset_transition_apply",
+    "ResetTransitionExportError",
+    "export_stored_reset_transition_json",
+    "render_stored_reset_transition_markdown",
     "CANDIDATE_ROLLBACK_AUTHORIZATION_SCHEMA_VERSION",
     "DEFAULT_APPROVAL_TTL_HOURS",
     "REQUIRED_APPROVAL_COUNT",
