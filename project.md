@@ -1,5 +1,13 @@
 # Project Context
 
+## P9I RESET Transition Apply Handoff (2026-07-09)
+
+- 현재 목표: P9H `RESET_AUTHORIZED`(`RSAE-`) evidence를 입력으로 받아 적용 직전 P9H authorization journal(`RSAA-`)을 재replay하고, P9E close status가 여전히 `ROLLBACK_CHAIN_CLOSED`인지 DB에서 fresh-read로 재확인한 뒤, live P8U journal head가 P9D `CONFIRM_ROLLBACK` `CRAT`인 `ROLLED_BACK`/`NONE` 상태인지 검증한다. 모든 조건이 맞을 때만 P8U machine으로 `RESET` transition을 append해 `DISABLED`/`NONE`으로 전이한다.
+- 변경 파일: 신규 `backend/portfolio/factor_candidate_reset_transition_{models,contracts,applier,manifest,export}.py`, `backend/portfolio/run_factor_candidate_reset_transition.py`, `backend/tests/p9i_fixtures.py`, P9I 전용 테스트 2개 파일(15 tests). `backend/portfolio/__init__.py` export 갱신. 신규 migration 없음, Alembic head `028` 유지.
+- 검증 결과: P9I 전용 `15 passed`; 인접 회귀(P9I/P9H/P9E/P8U/head guard) `171 passed, 1 warning`; 전체 pytest `.venv\Scripts\python.exe -m pytest -q` 결과 `2978 passed, 3 skipped, 23 warnings`; `compileall backend -q` PASS; `compileall db -q` PASS; `git diff --check` PASS(CRLF 경고만); temp SQLite `alembic upgrade head` 후 `backend/main.py --selfcheck` PASS(기본 unstamped DB는 의도대로 fail-closed).
+- 다음 단계: P9I apply manifest(`RSTE-`, JSONL)는 아직 DB 영속화 전이다. P9A/P9D apply persistence와 대칭으로 P9J에서 RESET apply evidence 및 P8U lineage를 append-only DB에 저장하고 replay parity를 검증하는 persistence-review가 자연스럽다.
+- 남은 위험: P9I는 P8U journal을 실제로 전진시키는 apply phase라 두 번째 실행은 live state가 `DISABLED`가 되어 block된다. 승인 후 적용 사이 P9H journal WITHDRAW/REJECT, P9E DISPUTE, P8U head 변경은 모두 block하도록 테스트했다. 실제 rollback 실행 없음, ranking replacement 금지, order/OMS/KIS/broker/network 호출 0을 contracts/export/tests로 고정한다.
+
 ## P9H RESET Authorization Gate Handoff (2026-07-09)
 
 - 현재 목표: 롤백 체인이 완결(P9E `ROLLBACK_CHAIN_CLOSED`)된 뒤 새 factor-ranking rollout을 준비하는 P8U `RESET`(`ROLLED_BACK`→`DISABLED`)을 **승인만 하고 적용은 하지 않는** 게이트. P8Z(REQUEST_ROLLBACK)·P9C(CONFIRM_ROLLBACK)의 RESET판 대칭형. **P8U machine 미호출, P8U journal append 없음, rollback 실행 없음, ranking replacement·candidate selection·order/OMS/KIS/broker/network 경로 없음.**

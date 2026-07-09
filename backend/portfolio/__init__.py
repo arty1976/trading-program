@@ -1545,6 +1545,37 @@ from .factor_candidate_reset_authorization_export import (
     export_reset_authorization_state_json,
     render_reset_authorization_markdown,
 )
+from .factor_candidate_reset_transition_models import (
+    CANDIDATE_RESET_TRANSITION_SCHEMA_VERSION,
+    ResetTransitionApplyEvidence,
+    ResetTransitionApplyResult,
+    ResetTransitionApplyStatus,
+    reset_transition_apply_fingerprint,
+)
+from .factor_candidate_reset_transition_contracts import (
+    CandidateResetTransitionContractError,
+    assert_reset_transition_applied,
+    assert_reset_transition_apply_safe,
+    assert_reset_transition_payload_safe,
+    reset_transition_authorization_from_document,
+)
+from .factor_candidate_reset_transition_manifest import (
+    CandidateResetTransitionManifestError,
+    append_reset_transition_apply_evidence,
+    read_applied_reset_transition_ids,
+    read_reset_transition_apply_manifest,
+)
+from .factor_candidate_reset_transition_applier import (
+    CandidateResetTransitionApplyError,
+    ResetTransitionPreflight,
+    apply_reset_transition,
+    load_stored_close,
+    preflight_reset_transition_apply,
+)
+from .factor_candidate_reset_transition_export import (
+    export_reset_transition_apply_json,
+    render_reset_transition_apply_markdown,
+)
 
 __all__ = [
     "FixturePortfolioStateProvider",
@@ -2641,6 +2672,27 @@ __all__ = [
     "export_reset_authorization_json",
     "export_reset_authorization_state_json",
     "render_reset_authorization_markdown",
+    "CANDIDATE_RESET_TRANSITION_SCHEMA_VERSION",
+    "ResetTransitionApplyEvidence",
+    "ResetTransitionApplyResult",
+    "ResetTransitionApplyStatus",
+    "reset_transition_apply_fingerprint",
+    "CandidateResetTransitionContractError",
+    "assert_reset_transition_applied",
+    "assert_reset_transition_apply_safe",
+    "assert_reset_transition_payload_safe",
+    "reset_transition_authorization_from_document",
+    "CandidateResetTransitionManifestError",
+    "append_reset_transition_apply_evidence",
+    "read_applied_reset_transition_ids",
+    "read_reset_transition_apply_manifest",
+    "CandidateResetTransitionApplyError",
+    "ResetTransitionPreflight",
+    "apply_reset_transition",
+    "load_stored_close",
+    "preflight_reset_transition_apply",
+    "export_reset_transition_apply_json",
+    "render_reset_transition_apply_markdown",
     "CANDIDATE_ROLLBACK_AUTHORIZATION_SCHEMA_VERSION",
     "DEFAULT_APPROVAL_TTL_HOURS",
     "REQUIRED_APPROVAL_COUNT",
