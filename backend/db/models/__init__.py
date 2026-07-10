@@ -145,6 +145,11 @@ from .kis_reset_authorization import (
     KisResetAuthorizationActionRecord,
     KisResetAuthorizationLineageRecord,
 )
+from .kis_new_rollout_cycle_readiness import (
+    KisNewRolloutCycleReadinessRecord,
+    KisNewRolloutCycleReadinessLineageRecord,
+    KisNewRolloutCycleReadinessReviewRecord,
+)
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import (
     AlertOutbox,
@@ -234,6 +239,9 @@ __all__ = [
     "KisResetAuthorizationRecord",
     "KisResetAuthorizationActionRecord",
     "KisResetAuthorizationLineageRecord",
+    "KisNewRolloutCycleReadinessRecord",
+    "KisNewRolloutCycleReadinessLineageRecord",
+    "KisNewRolloutCycleReadinessReviewRecord",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "OperatorApproval", "AlertOutbox", "DatabaseRestoreEvent",
     "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"
