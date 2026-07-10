@@ -1,5 +1,21 @@
 # Project Context
 
+## P9K Supersession Note (2026-07-10)
+
+P9J handoff initially listed P9K as the new rollout readiness gate.
+This is superseded:
+- P9K is RESET Authorization Persistence Review.
+- P9L is New Rollout Cycle Readiness Gate.
+Reason: P9H RSAE/RSAA JSONL authorization journal must be persisted first to close the audit gap, matching the P9F/P9G authorization persistence pattern.
+
+## P9K RESET Authorization Persistence Review Handoff (2026-07-10)
+
+- 현재 목표: P9H `ResetAuthorizationEvidence`(`RSAE-`)와 `RSAA-` authorization journal을 append-only DB에 영속화하고, P9E close row, optional existing P9J reset rows, P8U P9D `CONFIRM_ROLLBACK` CRAT lineage를 read-time replay로 교차 검증한다. P9K는 gate evidence persistence only이며 `transition_applied=false`, `reset_applied=false`, `rollback_executed=false`, ranking replacement/order/OMS/KIS/broker/network 경로는 0/false로 고정한다.
+- 변경 파일: 신규 `backend/db/models/kis_reset_authorization.py`, migration `db/versions/030_reset_authorization_persistence_review.py`, 신규 `backend/portfolio/factor_candidate_reset_authorization_{persistence_models,persistence_contracts,repository,review_rules,persistence_export}.py`, 신규 CLI `backend/portfolio/run_factor_candidate_reset_authorization_persistence.py`, 신규 `backend/tests/p9k_fixtures.py`, P9K 전용 테스트 3개 파일(50 tests). `backend/db/models/__init__.py`, `backend/portfolio/__init__.py`, `backend/tests/conftest.py`, `backend/tests/test_p8n_safety_and_migration.py`, `project.md` 갱신.
+- 검증 결과: P9K dedicated `50 passed`; 주변 회귀(P9F/P9G/P9H/P9I/P9J/head guard) `192 passed, 1 warning`; 전체 pytest `.venv\Scripts\python.exe -m pytest -q` 결과 `3058 passed, 3 skipped, 23 warnings`; `compileall backend db -q` PASS; temp SQLite `alembic upgrade head` -> head `030_reset_authorization_persistence_review`, `alembic check` drift 없음, `downgrade -1`/`upgrade head` PASS; temp SQLite head 030에서 `backend/main.py --selfcheck` PASS; `git diff --check` whitespace error 없음(CRLF warning only).
+- 다음 단계: P9L New Rollout Cycle Readiness Gate에서 P9J `RESET_CYCLE_CLOSED`를 downstream source로 읽고, `RESET_CLOSE_DISPUTED`/`RESET_CLOSE_BLOCKED`는 fail-closed로 차단한다.
+- 남은 위험: P9J 029가 이미 `kis_reset_authorization_lineage` 테이블명을 P9I reset apply의 RSAA lineage 저장에 사용하므로, P9K의 P8U CRAT lineage table은 충돌 방지를 위해 `kis_reset_authorization_activation_lineage`로 구현했다. 기존 029 migration/table을 재작성하지 않기 위한 호환성 선택이다. P9K는 실제 RESET 적용, ranking replacement, 주문/OMS/KIS/network 호출을 만들지 않는다.
+
 ## P9J RESET Transition Persistence Review Handoff (2026-07-09)
 
 - 현재 목표: P9I `ResetTransitionApplyEvidence`(`RSTE-`)를 append-only DB에 저장하고, P8U `CRAT` transition lineage(RESET 적용 head 포함)와 P9H `RSAA` authorization action lineage를 함께 영속화한다. 저장 시 P9E close row를 fresh-read해 `ROLLBACK_CHAIN_CLOSED` 상태와 CTAE/CFAE/CRCC/RTAE/RRAE/DMRC/CDMS carry-through를 재검증한다. 최종 상태는 `RESET_CYCLE_CLOSED` / `RESET_CLOSE_BLOCKED` / `RESET_CLOSE_DISPUTED`.

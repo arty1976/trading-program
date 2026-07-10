@@ -1545,6 +1545,35 @@ from .factor_candidate_reset_authorization_export import (
     export_reset_authorization_state_json,
     render_reset_authorization_markdown,
 )
+from .factor_candidate_reset_authorization_persistence_models import (
+    RESET_AUTHORIZATION_PERSISTENCE_SCHEMA_VERSION,
+    ResetAuthorizationPersistenceReceipt,
+    ResetAuthorizationPersistenceStatus,
+    ResetAuthorizationSnapshot,
+    StoredResetAuthorization,
+    build_snapshot as build_reset_authorization_snapshot,
+    is_reset_authorization_granted,
+    snapshot_prefix_length as reset_authorization_snapshot_prefix_length,
+)
+from .factor_candidate_reset_authorization_review_rules import (
+    evaluate_reset_authorization_status,
+)
+from .factor_candidate_reset_authorization_persistence_contracts import (
+    ResetAuthorizationPersistenceContractError,
+    assert_reset_authorization_active,
+    assert_reset_authorization_bindings,
+    assert_reset_authorization_persistable,
+    evaluate_reset_authorization_persistence_status,
+)
+from .factor_candidate_reset_authorization_repository import (
+    ResetAuthorizationRepository,
+    ResetAuthorizationRepositoryError,
+)
+from .factor_candidate_reset_authorization_persistence_export import (
+    ResetAuthorizationExportError,
+    export_stored_reset_authorization_json,
+    render_stored_reset_authorization_markdown,
+)
 from .factor_candidate_reset_transition_models import (
     CANDIDATE_RESET_TRANSITION_SCHEMA_VERSION,
     ResetTransitionApplyEvidence,
@@ -2708,6 +2737,25 @@ __all__ = [
     "export_reset_authorization_json",
     "export_reset_authorization_state_json",
     "render_reset_authorization_markdown",
+    "RESET_AUTHORIZATION_PERSISTENCE_SCHEMA_VERSION",
+    "ResetAuthorizationPersistenceReceipt",
+    "ResetAuthorizationPersistenceStatus",
+    "ResetAuthorizationSnapshot",
+    "StoredResetAuthorization",
+    "build_reset_authorization_snapshot",
+    "is_reset_authorization_granted",
+    "reset_authorization_snapshot_prefix_length",
+    "evaluate_reset_authorization_status",
+    "ResetAuthorizationPersistenceContractError",
+    "assert_reset_authorization_active",
+    "assert_reset_authorization_bindings",
+    "assert_reset_authorization_persistable",
+    "evaluate_reset_authorization_persistence_status",
+    "ResetAuthorizationRepository",
+    "ResetAuthorizationRepositoryError",
+    "ResetAuthorizationExportError",
+    "export_stored_reset_authorization_json",
+    "render_stored_reset_authorization_markdown",
     "CANDIDATE_RESET_TRANSITION_SCHEMA_VERSION",
     "ResetTransitionApplyEvidence",
     "ResetTransitionApplyResult",
