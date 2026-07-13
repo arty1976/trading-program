@@ -1657,6 +1657,37 @@ from .factor_candidate_new_rollout_start_authorization_export import (
     export_new_rollout_start_authorization_state_json,
     render_new_rollout_start_authorization_markdown,
 )
+from .factor_candidate_arm_dry_run_transition_models import (
+    ARM_DRY_RUN_TRANSITION_APPLY_SCHEMA_VERSION,
+    ArmDryRunTransitionApplyEvidence,
+    ArmDryRunTransitionApplyResult,
+    ArmDryRunTransitionApplyStatus,
+    arm_dry_run_transition_apply_fingerprint,
+)
+from .factor_candidate_arm_dry_run_transition_contracts import (
+    CandidateArmDryRunTransitionContractError,
+    arm_dry_run_transition_authorization_from_document,
+    assert_arm_dry_run_transition_applied,
+    assert_arm_dry_run_transition_apply_safe,
+    assert_arm_dry_run_transition_payload_safe,
+)
+from .factor_candidate_arm_dry_run_transition_manifest import (
+    CandidateArmDryRunTransitionManifestError,
+    append_arm_dry_run_transition_apply_evidence,
+    read_applied_arm_dry_run_transition_ids,
+    read_arm_dry_run_transition_apply_manifest,
+)
+from .factor_candidate_arm_dry_run_transition_applier import (
+    ArmDryRunTransitionPreflight,
+    CandidateArmDryRunTransitionApplyError,
+    apply_arm_dry_run_transition,
+    load_stored_readiness as load_arm_dry_run_stored_readiness,
+    preflight_arm_dry_run_transition_apply,
+)
+from .factor_candidate_arm_dry_run_transition_export import (
+    export_arm_dry_run_transition_apply_json,
+    render_arm_dry_run_transition_apply_markdown,
+)
 from .factor_candidate_reset_transition_models import (
     CANDIDATE_RESET_TRANSITION_SCHEMA_VERSION,
     ResetTransitionApplyEvidence,
@@ -2902,6 +2933,27 @@ __all__ = [
     "export_new_rollout_start_authorization_json",
     "export_new_rollout_start_authorization_state_json",
     "render_new_rollout_start_authorization_markdown",
+    "ARM_DRY_RUN_TRANSITION_APPLY_SCHEMA_VERSION",
+    "ArmDryRunTransitionApplyEvidence",
+    "ArmDryRunTransitionApplyResult",
+    "ArmDryRunTransitionApplyStatus",
+    "arm_dry_run_transition_apply_fingerprint",
+    "CandidateArmDryRunTransitionContractError",
+    "arm_dry_run_transition_authorization_from_document",
+    "assert_arm_dry_run_transition_applied",
+    "assert_arm_dry_run_transition_apply_safe",
+    "assert_arm_dry_run_transition_payload_safe",
+    "CandidateArmDryRunTransitionManifestError",
+    "append_arm_dry_run_transition_apply_evidence",
+    "read_applied_arm_dry_run_transition_ids",
+    "read_arm_dry_run_transition_apply_manifest",
+    "ArmDryRunTransitionPreflight",
+    "CandidateArmDryRunTransitionApplyError",
+    "apply_arm_dry_run_transition",
+    "load_arm_dry_run_stored_readiness",
+    "preflight_arm_dry_run_transition_apply",
+    "export_arm_dry_run_transition_apply_json",
+    "render_arm_dry_run_transition_apply_markdown",
     "CANDIDATE_RESET_TRANSITION_SCHEMA_VERSION",
     "ResetTransitionApplyEvidence",
     "ResetTransitionApplyResult",
