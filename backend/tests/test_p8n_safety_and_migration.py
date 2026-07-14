@@ -41,11 +41,11 @@ async def test_shadow_path_makes_zero_network_or_submit_calls(
     assert evidence.order_submission_allowed is False
 
 
-def test_p8n_adds_no_named_migration_and_project_head_is_p9p_033():
+def test_p8n_adds_no_named_migration_and_project_head_is_p9q_034():
     config = Config("db/alembic.ini")
     script = ScriptDirectory.from_config(config)
     assert (
         script.get_current_head()
-        == "033_new_rollout_start_authorization_persistence_review"
+        == "034_shadow_activation_readiness_gate"
     )
     assert not list(Path("db/versions").glob("*p8n*"))

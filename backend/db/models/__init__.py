@@ -161,6 +161,11 @@ from .kis_new_rollout_start_authorization import (
     KisNewRolloutStartAuthorizationActionRecord,
     KisNewRolloutStartAuthorizationActivationLineageRecord,
 )
+from .kis_shadow_activation_readiness import (
+    KisShadowActivationReadinessRecord,
+    KisShadowActivationReadinessLineageRecord,
+    KisShadowActivationReadinessReviewRecord,
+)
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import (
     AlertOutbox,
@@ -260,6 +265,9 @@ __all__ = [
     "KisNewRolloutStartAuthorizationRecord",
     "KisNewRolloutStartAuthorizationActionRecord",
     "KisNewRolloutStartAuthorizationActivationLineageRecord",
+    "KisShadowActivationReadinessRecord",
+    "KisShadowActivationReadinessLineageRecord",
+    "KisShadowActivationReadinessReviewRecord",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "OperatorApproval", "AlertOutbox", "DatabaseRestoreEvent",
     "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"
