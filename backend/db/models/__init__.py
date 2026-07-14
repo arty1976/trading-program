@@ -156,6 +156,11 @@ from .kis_arm_dry_run_transition import (
     KisArmDryRunAuthorizationLineageRecord,
     KisArmDryRunTransitionReviewRecord,
 )
+from .kis_new_rollout_start_authorization import (
+    KisNewRolloutStartAuthorizationRecord,
+    KisNewRolloutStartAuthorizationActionRecord,
+    KisNewRolloutStartAuthorizationActivationLineageRecord,
+)
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import (
     AlertOutbox,
@@ -252,6 +257,9 @@ __all__ = [
     "KisArmDryRunTransitionLineageRecord",
     "KisArmDryRunAuthorizationLineageRecord",
     "KisArmDryRunTransitionReviewRecord",
+    "KisNewRolloutStartAuthorizationRecord",
+    "KisNewRolloutStartAuthorizationActionRecord",
+    "KisNewRolloutStartAuthorizationActivationLineageRecord",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "OperatorApproval", "AlertOutbox", "DatabaseRestoreEvent",
     "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"

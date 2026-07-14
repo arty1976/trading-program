@@ -153,9 +153,12 @@ async def test_no_p8u_machine_or_order_symbols_in_modules():
             assert banned not in source
 
 
-async def test_p9m_adds_no_migration_and_project_head_is_p9o_032():
+async def test_p9m_adds_no_migration_and_project_head_is_p9p_033():
     config = Config("db/alembic.ini")
     config.set_main_option("path_separator", "os")
     script = ScriptDirectory.from_config(config)
-    assert script.get_current_head() == "032_arm_dry_run_transition_persistence_review"
+    assert (
+        script.get_current_head()
+        == "033_new_rollout_start_authorization_persistence_review"
+    )
     assert not list(Path("db/versions").glob("*p9m*"))

@@ -1657,6 +1657,37 @@ from .factor_candidate_new_rollout_start_authorization_export import (
     export_new_rollout_start_authorization_state_json,
     render_new_rollout_start_authorization_markdown,
 )
+from .factor_candidate_new_rollout_start_authorization_persistence_models import (
+    NEW_ROLLOUT_START_AUTHORIZATION_PERSISTENCE_SCHEMA_VERSION,
+    NewRolloutStartAuthorizationConsumptionAudit,
+    NewRolloutStartAuthorizationPersistenceReceipt,
+    NewRolloutStartAuthorizationPersistenceStatus,
+    NewRolloutStartAuthorizationSnapshot,
+    StoredNewRolloutStartAuthorization,
+    build_snapshot as build_new_rollout_start_authorization_snapshot,
+    is_new_rollout_start_authorization_granted,
+    snapshot_prefix_length as new_rollout_start_authorization_snapshot_prefix_length,
+)
+from .factor_candidate_new_rollout_start_authorization_review_rules import (
+    evaluate_new_rollout_start_authorization_status,
+)
+from .factor_candidate_new_rollout_start_authorization_persistence_contracts import (
+    NewRolloutStartAuthorizationPersistenceContractError,
+    assert_new_rollout_start_authorization_active,
+    assert_new_rollout_start_authorization_bindings,
+    assert_new_rollout_start_authorization_persistable,
+    assert_new_rollout_start_authorization_valid_at_apply,
+    evaluate_new_rollout_start_authorization_persistence_status,
+)
+from .factor_candidate_new_rollout_start_authorization_repository import (
+    NewRolloutStartAuthorizationRepository,
+    NewRolloutStartAuthorizationRepositoryError,
+)
+from .factor_candidate_new_rollout_start_authorization_persistence_export import (
+    NewRolloutStartAuthorizationPersistenceExportError,
+    export_stored_new_rollout_start_authorization_json,
+    render_stored_new_rollout_start_authorization_markdown,
+)
 from .factor_candidate_arm_dry_run_transition_models import (
     ARM_DRY_RUN_TRANSITION_APPLY_SCHEMA_VERSION,
     ArmDryRunTransitionApplyEvidence,
@@ -2966,6 +2997,27 @@ __all__ = [
     "export_new_rollout_start_authorization_json",
     "export_new_rollout_start_authorization_state_json",
     "render_new_rollout_start_authorization_markdown",
+    "NEW_ROLLOUT_START_AUTHORIZATION_PERSISTENCE_SCHEMA_VERSION",
+    "NewRolloutStartAuthorizationConsumptionAudit",
+    "NewRolloutStartAuthorizationPersistenceReceipt",
+    "NewRolloutStartAuthorizationPersistenceStatus",
+    "NewRolloutStartAuthorizationSnapshot",
+    "StoredNewRolloutStartAuthorization",
+    "build_new_rollout_start_authorization_snapshot",
+    "is_new_rollout_start_authorization_granted",
+    "new_rollout_start_authorization_snapshot_prefix_length",
+    "evaluate_new_rollout_start_authorization_status",
+    "NewRolloutStartAuthorizationPersistenceContractError",
+    "assert_new_rollout_start_authorization_active",
+    "assert_new_rollout_start_authorization_bindings",
+    "assert_new_rollout_start_authorization_persistable",
+    "assert_new_rollout_start_authorization_valid_at_apply",
+    "evaluate_new_rollout_start_authorization_persistence_status",
+    "NewRolloutStartAuthorizationRepository",
+    "NewRolloutStartAuthorizationRepositoryError",
+    "NewRolloutStartAuthorizationPersistenceExportError",
+    "export_stored_new_rollout_start_authorization_json",
+    "render_stored_new_rollout_start_authorization_markdown",
     "ARM_DRY_RUN_TRANSITION_APPLY_SCHEMA_VERSION",
     "ArmDryRunTransitionApplyEvidence",
     "ArmDryRunTransitionApplyResult",
