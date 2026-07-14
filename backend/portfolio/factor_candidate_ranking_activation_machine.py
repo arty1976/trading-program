@@ -20,12 +20,16 @@ from backend.portfolio.factor_candidate_ranking_activation_contracts import (
 from backend.portfolio.factor_candidate_ranking_activation_models import (
     ACTIVATION_OUTPUT_MODES,
     ALLOWED_ACTIVATION_TRANSITIONS,
+    CANDIDATE_RANKING_ACTIVATION_SCHEMA_VERSION,
+    CANDIDATE_RANKING_ACTIVATION_SCHEMA_VERSION_V2,
     DUAL_OPERATOR_ACTIONS,
     GATE_REQUIRED_ACTIONS,
     INITIAL_ACTIVATION_STATE,
     RankingActivationAction,
+    RankingActivationGovernanceMode,
     RankingActivationOperatorAction,
     RankingRolloutActivationTransitionEvidence,
+    SingleOperatorTwoStepActivationProof,
     ranking_activation_operator_fingerprint,
     ranking_activation_transition_fingerprint,
 )
@@ -46,10 +50,23 @@ def build_ranking_activation_transition(
     co_operator_action: RankingActivationOperatorAction | None = None,
     previous_transition: RankingRolloutActivationTransitionEvidence | None = None,
     p8t_gate: CandidateRankingRolloutGateEvidence | None = None,
+    governance_mode: RankingActivationGovernanceMode | None = None,
+    governance_proof: SingleOperatorTwoStepActivationProof | None = None,
     candidate_selection_replacement_requested: bool = False,
     adopted_ranking_authoritative_requested: bool = False,
     rollback_execution_requested: bool = False,
 ) -> RankingRolloutActivationTransitionEvidence:
+    """Build one transition.
+
+    Omitting ``governance_mode`` keeps the historical ``p8u.v1`` behaviour intact,
+    including the distinct co-signing operator required for ``ACTIVATE_SHADOW``.
+
+    Passing ``SINGLE_OPERATOR_TWO_STEP`` selects the ``p8u.v2`` production path:
+    one canonical operator principal, no co-operator, and -- for the final
+    activation -- a ``SingleOperatorTwoStepActivationProof`` showing that the same
+    principal INITIATEd and later CONFIRMed. ``DUAL_OPERATOR_LEGACY`` is a
+    descriptor for historical rows and can never be built.
+    """
     if now.tzinfo is None or now.utcoffset() is None:
         raise CandidateRankingActivationBuildError("P8U_TIME_NOT_AWARE")
     if candidate_selection_replacement_requested or adopted_ranking_authoritative_requested:
@@ -58,6 +75,16 @@ def build_ranking_activation_transition(
         )
     if rollback_execution_requested:
         raise CandidateRankingActivationBuildError("P8U_ROLLBACK_EXECUTION_FORBIDDEN")
+    if governance_mode is RankingActivationGovernanceMode.DUAL_OPERATOR_LEGACY:
+        raise CandidateRankingActivationBuildError(
+            "P8U_DUAL_OPERATOR_LEGACY_NOT_BUILDABLE"
+        )
+
+    single_operator = (
+        governance_mode is RankingActivationGovernanceMode.SINGLE_OPERATOR_TWO_STEP
+    )
+    if governance_proof is not None and not single_operator:
+        raise CandidateRankingActivationBuildError("P8U_GOVERNANCE_MODE_REQUIRED")
 
     from_state = (
         previous_transition.to_state
@@ -71,15 +98,45 @@ def build_ranking_activation_transition(
 
     if operator_action.action is not action:
         raise CandidateRankingActivationBuildError("P8U_OPERATOR_ACTION_MISMATCH")
-    if action in DUAL_OPERATOR_ACTIONS:
-        if co_operator_action is None:
+
+    if single_operator:
+        if co_operator_action is not None:
             raise CandidateRankingActivationBuildError(
-                "P8U_FINAL_ACTIVATION_DUAL_OPERATOR_REQUIRED"
+                "P8U_CO_OPERATOR_FORBIDDEN_IN_SINGLE_OPERATOR_MODE"
             )
-        if co_operator_action.operator_name == operator_action.operator_name:
+        if not operator_action.operator_principal_id:
             raise CandidateRankingActivationBuildError(
-                "P8U_FINAL_ACTIVATION_DUAL_OPERATOR_REQUIRED"
+                "P8U_OPERATOR_PRINCIPAL_REQUIRED"
             )
+        if action in DUAL_OPERATOR_ACTIONS:
+            if governance_proof is None:
+                raise CandidateRankingActivationBuildError(
+                    "P8U_GOVERNANCE_PROOF_REQUIRED"
+                )
+            if (
+                operator_action.operator_principal_id
+                != governance_proof.designated_operator_principal_id
+            ):
+                raise CandidateRankingActivationBuildError(
+                    "P8U_APPLY_PRINCIPAL_MISMATCH"
+                )
+            if previous_transition is None or (
+                governance_proof.observed_activation_head
+                != previous_transition.transition_id
+            ):
+                raise CandidateRankingActivationBuildError(
+                    "P8U_GOVERNANCE_PROOF_HEAD_MISMATCH"
+                )
+    else:
+        if action in DUAL_OPERATOR_ACTIONS:
+            if co_operator_action is None:
+                raise CandidateRankingActivationBuildError(
+                    "P8U_FINAL_ACTIVATION_DUAL_OPERATOR_REQUIRED"
+                )
+            if co_operator_action.operator_name == operator_action.operator_name:
+                raise CandidateRankingActivationBuildError(
+                    "P8U_FINAL_ACTIVATION_DUAL_OPERATOR_REQUIRED"
+                )
     if co_operator_action is not None and co_operator_action.action is not action:
         raise CandidateRankingActivationBuildError("P8U_OPERATOR_ACTION_MISMATCH")
 
@@ -114,7 +171,28 @@ def build_ranking_activation_transition(
         adoption_id = None
         policy_fingerprint = None
 
+    if single_operator and governance_proof is not None:
+        if (
+            governance_proof.adoption_id != adoption_id
+            or governance_proof.source_gate_id != source_gate_id
+            or governance_proof.source_gate_fingerprint != source_gate_fingerprint
+            or governance_proof.policy_fingerprint != policy_fingerprint
+        ):
+            raise CandidateRankingActivationBuildError(
+                "P8U_GOVERNANCE_PROOF_BINDING_MISMATCH"
+            )
+
+    reason_codes = {"P8U_ACTIVATION_TRANSITION_APPLIED", f"P8U_{action.value}"}
+    if single_operator:
+        reason_codes.add("P8U_SINGLE_OPERATOR_TWO_STEP")
+        reason_codes.add("P8U_NO_CO_OPERATOR")
+
     payload = {
+        "schema_version": (
+            CANDIDATE_RANKING_ACTIVATION_SCHEMA_VERSION_V2
+            if single_operator
+            else CANDIDATE_RANKING_ACTIVATION_SCHEMA_VERSION
+        ),
         "sequence_index": (
             previous_transition.sequence_index + 1
             if previous_transition is not None
@@ -131,11 +209,11 @@ def build_ranking_activation_transition(
         "source_gate_fingerprint": source_gate_fingerprint,
         "adoption_id": adoption_id,
         "policy_fingerprint": policy_fingerprint,
+        "governance_mode": governance_mode.value if single_operator else None,
+        "governance_proof": governance_proof if single_operator else None,
         "operator_action": operator_action,
         "co_operator_action": co_operator_action,
-        "reason_codes": sorted(
-            {"P8U_ACTIVATION_TRANSITION_APPLIED", f"P8U_{action.value}"}
-        ),
+        "reason_codes": sorted(reason_codes),
         "missing_inputs": [],
         "network_calls": 0,
         "virtual_execution_allowed": False,
@@ -176,13 +254,17 @@ def make_ranking_activation_operator_action(
     operator_name: str,
     reason: str,
     approved_at: datetime,
+    operator_principal_id: str | None = None,
 ) -> RankingActivationOperatorAction:
-    base = {
+    base: dict[str, object] = {
         "action": action,
         "operator_name": operator_name.strip(),
         "reason": reason.strip(),
         "approved_at": approved_at,
     }
+    principal = (operator_principal_id or "").strip()
+    if principal:
+        base["operator_principal_id"] = principal
     return RankingActivationOperatorAction(
         **base, action_fingerprint=ranking_activation_operator_fingerprint(base)
     )
