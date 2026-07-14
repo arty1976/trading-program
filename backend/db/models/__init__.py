@@ -150,6 +150,12 @@ from .kis_new_rollout_cycle_readiness import (
     KisNewRolloutCycleReadinessLineageRecord,
     KisNewRolloutCycleReadinessReviewRecord,
 )
+from .kis_arm_dry_run_transition import (
+    KisArmDryRunTransitionApplyRecord,
+    KisArmDryRunTransitionLineageRecord,
+    KisArmDryRunAuthorizationLineageRecord,
+    KisArmDryRunTransitionReviewRecord,
+)
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import (
     AlertOutbox,
@@ -242,6 +248,10 @@ __all__ = [
     "KisNewRolloutCycleReadinessRecord",
     "KisNewRolloutCycleReadinessLineageRecord",
     "KisNewRolloutCycleReadinessReviewRecord",
+    "KisArmDryRunTransitionApplyRecord",
+    "KisArmDryRunTransitionLineageRecord",
+    "KisArmDryRunAuthorizationLineageRecord",
+    "KisArmDryRunTransitionReviewRecord",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "OperatorApproval", "AlertOutbox", "DatabaseRestoreEvent",
     "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"

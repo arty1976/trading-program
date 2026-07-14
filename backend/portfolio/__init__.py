@@ -1688,6 +1688,39 @@ from .factor_candidate_arm_dry_run_transition_export import (
     export_arm_dry_run_transition_apply_json,
     render_arm_dry_run_transition_apply_markdown,
 )
+from .factor_candidate_arm_dry_run_transition_persistence_models import (
+    ARM_DRY_RUN_TRANSITION_PERSISTENCE_SCHEMA_VERSION,
+    ArmDryRunTransitionPersistenceReceipt,
+    ArmDryRunTransitionPersistenceStatus,
+    ArmDryRunTransitionReview,
+    ArmDryRunTransitionReviewDecision,
+    StoredArmDryRunTransitionApply,
+)
+from .factor_candidate_arm_dry_run_transition_review_rules import (
+    ArmDryRunTransitionReviewPolicy,
+    default_arm_dry_run_transition_review_policy,
+    evaluate_arm_dry_run_transition_status,
+)
+from .factor_candidate_arm_dry_run_transition_persistence_contracts import (
+    ArmDryRunTransitionPersistenceContractError,
+    assert_arm_dry_run_transition_closed,
+    assert_arm_dry_run_transition_persistable,
+    evaluate_arm_dry_run_transition_persistence_status,
+)
+from .factor_candidate_arm_dry_run_transition_repository import (
+    ArmDryRunTransitionRepository,
+    ArmDryRunTransitionRepositoryError,
+)
+from .factor_candidate_arm_dry_run_transition_persistence_review import (
+    ArmDryRunTransitionReviewError,
+    submit_arm_dry_run_transition_review,
+    summarize_arm_dry_run_transition_apply,
+)
+from .factor_candidate_arm_dry_run_transition_persistence_export import (
+    ArmDryRunTransitionExportError,
+    export_stored_arm_dry_run_transition_json,
+    render_stored_arm_dry_run_transition_markdown,
+)
 from .factor_candidate_reset_transition_models import (
     CANDIDATE_RESET_TRANSITION_SCHEMA_VERSION,
     ResetTransitionApplyEvidence,
@@ -2954,6 +2987,27 @@ __all__ = [
     "preflight_arm_dry_run_transition_apply",
     "export_arm_dry_run_transition_apply_json",
     "render_arm_dry_run_transition_apply_markdown",
+    "ARM_DRY_RUN_TRANSITION_PERSISTENCE_SCHEMA_VERSION",
+    "ArmDryRunTransitionPersistenceReceipt",
+    "ArmDryRunTransitionPersistenceStatus",
+    "ArmDryRunTransitionReview",
+    "ArmDryRunTransitionReviewDecision",
+    "StoredArmDryRunTransitionApply",
+    "ArmDryRunTransitionReviewPolicy",
+    "default_arm_dry_run_transition_review_policy",
+    "evaluate_arm_dry_run_transition_status",
+    "ArmDryRunTransitionPersistenceContractError",
+    "assert_arm_dry_run_transition_closed",
+    "assert_arm_dry_run_transition_persistable",
+    "evaluate_arm_dry_run_transition_persistence_status",
+    "ArmDryRunTransitionRepository",
+    "ArmDryRunTransitionRepositoryError",
+    "ArmDryRunTransitionReviewError",
+    "submit_arm_dry_run_transition_review",
+    "summarize_arm_dry_run_transition_apply",
+    "ArmDryRunTransitionExportError",
+    "export_stored_arm_dry_run_transition_json",
+    "render_stored_arm_dry_run_transition_markdown",
     "CANDIDATE_RESET_TRANSITION_SCHEMA_VERSION",
     "ResetTransitionApplyEvidence",
     "ResetTransitionApplyResult",
