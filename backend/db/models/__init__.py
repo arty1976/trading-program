@@ -166,6 +166,13 @@ from .kis_shadow_activation_readiness import (
     KisShadowActivationReadinessLineageRecord,
     KisShadowActivationReadinessReviewRecord,
 )
+from .kis_shadow_activation_transition import (
+    KisShadowActivationTransitionApplyRecord,
+    KisShadowActivationTransitionLineageRecord,
+    KisShadowActivationAuthorizationLineageRecord,
+    KisShadowActivationGovernanceProofRecord,
+    KisShadowActivationTransitionReviewRecord,
+)
 from .trade import AIDecision, Order, Execution, AuditLog, RiskEvent, OperatorApproval
 from .system import (
     AlertOutbox,
@@ -268,6 +275,11 @@ __all__ = [
     "KisShadowActivationReadinessRecord",
     "KisShadowActivationReadinessLineageRecord",
     "KisShadowActivationReadinessReviewRecord",
+    "KisShadowActivationTransitionApplyRecord",
+    "KisShadowActivationTransitionLineageRecord",
+    "KisShadowActivationAuthorizationLineageRecord",
+    "KisShadowActivationGovernanceProofRecord",
+    "KisShadowActivationTransitionReviewRecord",
     "AIDecision", "Order", "Execution", "AuditLog", "RiskEvent",
     "OperatorApproval", "AlertOutbox", "DatabaseRestoreEvent",
     "ReconciliationCheckpoint", "SystemHealth", "SafetyLatch"
