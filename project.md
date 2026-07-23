@@ -1,5 +1,13 @@
 # Project Context
 
+## P9Y Authorized Dual-Write Capture Closeout Gate (2026-07-24)
+
+- 현재 목표: P9X `VERIFIED` authorized dual-write capture 결과를 authoritative P9X manifest와 P9W/P9V/P9U/P8U/P8V/P8W/P5C upstream artifact에서 다시 fresh replay하고, P9Y 자체 append-only `PREPARED -> CLOSED` closeout journal/manifest/export만 기록한다. P9Y는 capture/apply/recovery/verification export runner, ranking/order/OMS/KIS/network, `live_approval`/`live_auto`, DB row/migration을 열지 않는다.
+- 변경 파일: 신규 `backend/portfolio/factor_candidate_dual_write_capture_closeout_{models,contracts,journal,manifest,export,runner}.py`, 신규 CLI `backend/portfolio/run_factor_candidate_dual_write_capture_closeout.py`, 신규 `backend/tests/p9y_fixtures.py`, 신규 `backend/tests/test_p9y_authorized_dual_write_capture_closeout.py`, 이 기록 `project.md`. DB model/migration 없음, Alembic head는 계속 `036_shadow_active_dual_write_capture_readiness_gate`.
+- 검증 결과: `compileall backend db` PASS, P9Y dedicated `12 passed`, P9Y dedicated `-W error` `12 passed`, P9T+P8V/P8W/P9U/P9V/P9W/P9X/P9Y adjacent `281 passed`, adjacent `-W error` `281 passed`, full pytest `3834 passed, 3 skipped, 23 warnings`, Alembic `upgrade head` PASS/current `036_shadow_active_dual_write_capture_readiness_gate (head)`/`check` no drift, `backend/main.py --selfcheck` `SELFCHECK PASSED`, `git diff --check` clean. Full `-W error`는 기존 SQLAlchemy/Alembic/P7B/P7F warning baseline 때문에 acceptance gate로 사용하지 않는다.
+- 다음 단계: 후속 단계가 필요하면 P9Y `CLOSED` evidence를 fresh-read prerequisite으로 소비하되, P9Y가 증명한 범위는 supplied artifact set과 supplied P9X manifest 범위임을 유지한다. P9Z 명칭/범위는 아직 확정하지 않는다.
+- 남은 위험: authorization 재사용 검사는 supplied P9X manifest 안에서 동일 P9V authorization이 다른 P9W apply/capture/P9X verification에 연결됐는지만 증명한다. 저장소 전역·운영 아카이브 전체 reuse 부재는 주장하지 않으며 evidence의 `authorization_reuse_limitations`에 기록한다. P9Y journal/export/manifest는 검증용 fixture temp 경로에서만 생성됐고, `.env`, 키, 토큰, 계좌, 로컬 DB, 로그, runtime journal/export/capture artifact는 커밋 대상이 아니다.
+
 ## P9X Authorized Dual-Write Capture Verification Gate (2026-07-23)
 
 - 현재 목표: P9W `DUAL_WRITE_CAPTURE_APPLIED` 상태를 macOS/Apple Silicon에서 read/verify/export-only로 재현 검증한다. P9X는 P9W apply journal, P9V authorization journal, P9U readiness, P8U live state, P8V artifacts, P8W capture manifest를 fresh-replay/fingerprint 대조하며 capture/apply/recovery/ranking/order/OMS/KIS/network/live_auto/live_approval 경로를 열지 않는다.
