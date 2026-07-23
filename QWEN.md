@@ -20,6 +20,18 @@
 python qwen_orchestrator.py "P0 기반 구축"
 ```
 
+### macOS / Linux shell
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python qwen_orchestrator.py "P0 기반 구축"
+python qwen_orchestrator.py --resume "P0 기반 구축"
+```
+
+`run-harness.ps1`은 Windows PowerShell 실행기다. macOS에서는 위처럼 Python CLI를 직접 사용한다.
+
 ## 2. 에이전트 및 모델 매핑 정보
 
 본 하네스의 7개 에이전트 역할은 모두 OpenRouter의 `z-ai/glm-5.2` 모델을 사용합니다. 역할별 책임과 파일 소유 경계는 분리하되 모델은 단일 모델로 고정합니다.

@@ -44,9 +44,9 @@
 
 ## Runtime Profile
 
-개발과 검증은 현재 Windows 워크트리 `D:\quant_investing-worktrees\trading-program`에서 수행한다. 소스 설계서의 `D:\quant_investing` 명령 예시는 현재 워크트리 경로로 해석한다.
+개발과 검증은 Windows 워크트리에서 진행되어 왔으며, 2026-07-23부터 Mac mini M4(macOS/Apple Silicon)에서도 이어서 수행할 수 있다. 소스 설계서의 `D:\quant_investing` 명령 예시는 현재 사용하는 프로젝트 루트 경로로 해석한다.
 
-- 개발: Windows 11, Python 3.12, FastAPI, SQLite 또는 PostgreSQL
+- 개발: Windows 11 또는 macOS Apple Silicon, Python 3.12, FastAPI, SQLite 또는 PostgreSQL
 - 실전 권장: Ubuntu Server 또는 안정적인 고정 실행 PC, Python 3.12, PostgreSQL
 - 시간대: `Asia/Seoul`
 - 프로세스 관리: systemd/supervisor 또는 동등한 Windows 서비스 관리자
@@ -54,3 +54,5 @@
 - 운영 원칙: 프로세스는 자동 복구할 수 있지만 주문은 reconciliation 없이 자동 재전송하지 않는다.
 
 실제 키가 담긴 `.env`, 로컬 DB, 로그, 토큰 캐시는 커밋하지 않는다. 저장소에는 마스킹된 `.env.example`만 유지한다.
+
+Mac mini M4로 이관할 때는 `.venv/`, 캐시, 로컬 SQLite DB, 로그, 토큰 캐시를 재사용하지 말고 macOS에서 Python 3.12 가상환경을 새로 만든다. 상세 절차는 `docs/mac_mini_m4_handoff_2026-07-23.md`를 따른다.

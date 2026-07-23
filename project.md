@@ -1,5 +1,13 @@
 # Project Context
 
+## Mac mini M4 Migration Handoff (2026-07-23)
+
+- 현재 목표: Windows 개발 워크트리의 현재 P9U 상태를 Mac mini M4(macOS/Apple Silicon)로 옮겨 이어서 작업할 수 있게 이관 컨텍스트와 검증 절차를 남긴다.
+- 변경 파일: `docs/mac_mini_m4_handoff_2026-07-23.md`, `README.md`, `QWEN.md`, `project.md`.
+- 검증 결과: 이관 준비 전 `git status --short --branch`는 깨끗했고 현재 브랜치는 `codex/p9u-shadow-active-dual-write-capture-readiness-gate`, P9U 커밋은 `a5ca9ee`였다. `git branch -vv` 기준 현재 브랜치에는 upstream이 없으므로 GitHub clone만으로는 Mac에서 브랜치가 누락될 수 있다. 무시된 로컬 산출물로 `.venv/`, `.pytest_cache/`, `__pycache__/`, `db/trading.db`, `state/audit_log.txt`가 확인되었다. Windows 이관 준비 검증은 `compileall backend db` PASS, P9U 전용 테스트 `34 passed`, Alembic current `036_shadow_active_dual_write_capture_readiness_gate (head)`, `backend/main.py --selfcheck` PASS다. `git diff --check`는 Windows git 줄바꿈 변환 경고만 출력했다.
+- 다음 단계: Mac에서는 `.venv`를 새로 만들고 `requirements.txt` 설치 후 `compileall`, P9U 전용 pytest, 전체 pytest, Alembic upgrade, `backend/main.py --selfcheck` 순서로 재검증한다. Mac용 상세 절차와 에이전트 프롬프트는 `docs/mac_mini_m4_handoff_2026-07-23.md`를 따른다.
+- 남은 위험: 현재 P9U 브랜치가 원격에 없으므로 직접 폴더 전체를 복사하거나, 사용자가 명시 승인한 뒤 push/bundle 방식으로 옮겨야 한다. 로컬 DB·감사 로그·키·토큰은 소스가 아니며 실거래 모드는 계속 금지한다.
+
 ## P9U SHADOW_ACTIVE Dual-Write Capture Readiness Gate Handoff (2026-07-15)
 
 - **The production system is operated by one real decision-maker/operator.** P9U does **not** require or simulate a second operator, and an ACK is **not** capture authorization. The persisted evidence carries `governance_mode=SINGLE_OPERATOR_TWO_STEP`, `one_real_operator=true`, and `second_operator_required=false`; the review table binds a single `operator_principal_id`.
