@@ -1,5 +1,13 @@
 # Project Context
 
+## Mac mini M4 P9U Verification (2026-07-23)
+
+- 현재 목표: 공개 전환된 GitHub 원격에서 P9U 브랜치를 Mac mini M4로 새로 clone하고 Python 3.12.13 새 `.venv`에서 Windows P9U 상태를 재현·검증한다.
+- 변경 파일: `requirements.txt`에 macOS 새 환경에서 SQLAlchemy async 실행에 필요한 `greenlet` 추가, `backend/main.py`의 non-Windows `asyncio` shadowing 수정, `backend/tests/test_main.py`의 entrypoint 기대값을 플랫폼별로 정정, `project.md` 검증 기록 추가.
+- 검증 결과: clone 브랜치 `codex/p9u-shadow-active-dual-write-capture-readiness-gate`는 `origin` upstream 연결, HEAD `c644b0f docs: add mac mini migration handoff`. `compileall backend db` PASS, P9U 전용 `34 passed`, 전체 pytest `3773 passed, 3 skipped, 23 warnings`, Alembic `upgrade head` PASS 및 current `036_shadow_active_dual_write_capture_readiness_gate (head)`, `backend/main.py --selfcheck` `SELFCHECK PASSED`, `git diff --check` clean.
+- 다음 단계: P9V Dual-Write Capture Authorization Gate 설계·구현으로 진행하되, P9U READY_CANDIDATE를 소비하는 별도 승인 기록까지만 만들고 P8V/P8W 캡처 실행·랭킹 교체·주문 경로는 계속 금지한다.
+- 남은 위험: 검증 과정에서 생성된 `.venv/`, `.pytest_cache/`, `__pycache__/`, `db/trading.db`, `state/`는 무시된 로컬 산출물이며 커밋 대상이 아니다. 기존 경고 23개는 Windows handoff의 baseline과 일치한다.
+
 ## Mac mini M4 Migration Handoff (2026-07-23)
 
 - 현재 목표: Windows 개발 워크트리의 현재 P9U 상태를 Mac mini M4(macOS/Apple Silicon)로 옮겨 이어서 작업할 수 있게 이관 컨텍스트와 검증 절차를 남긴다.

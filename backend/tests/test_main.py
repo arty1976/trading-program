@@ -120,7 +120,10 @@ def test_main_success():
     with patch('backend.main.async_main', new=MagicMock(return_value="async-main")), \
          patch('asyncio.run') as mock_run:
         main()
-        mock_run.assert_called_once_with("async-main", loop_factory=asyncio.SelectorEventLoop)
+        if sys.platform == "win32":
+            mock_run.assert_called_once_with("async-main", loop_factory=asyncio.SelectorEventLoop)
+        else:
+            mock_run.assert_called_once_with("async-main")
 
 def test_main_keyboard_interrupt():
     from backend.main import main

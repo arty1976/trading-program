@@ -203,7 +203,6 @@ async def async_main() -> None:
 def main() -> None:
     try:
         if sys.platform == "win32":
-            import asyncio
             import selectors
             # Use SelectorEventLoop on Windows to avoid psycopg ProactorEventLoop error
             loop_factory = asyncio.SelectorEventLoop
