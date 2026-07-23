@@ -1,5 +1,13 @@
 # Project Context
 
+## P9W Authorized Dual-Write Capture Apply (2026-07-23)
+
+- 현재 목표: Mac mini M4 브랜치 `codex/p9w-authorized-dual-write-capture-apply`에서 P9V `DUAL_WRITE_CAPTURE_AUTHORIZED`를 fresh-replay/fresh-validate한 뒤, 잠금 아래 P9W PREPARED→P8W capture→P8W manifest→P9W APPLIED JSONL 순서로 정확히 한 번의 local dual-write capture apply를 수행한다. P9W도 ranking 교체, candidate replacement, target/order/OMS/KIS 경로, live_auto/live_approval을 열지 않는다.
+- 변경 파일: 신규 `backend/portfolio/factor_candidate_dual_write_capture_apply_{models,contracts,manifest,export,runner}.py`, 신규 `backend/tests/p9w_fixtures.py`, 신규 `backend/tests/test_p9w_authorized_dual_write_capture_apply.py`. DB model/migration 없음, Alembic head는 계속 `036_shadow_active_dual_write_capture_readiness_gate`.
+- 검증 결과: `compileall backend db` PASS, P9W dedicated `8 passed` (`-W error`), P8V/P8W/P9U/P9V/P9W adjacent `156 passed` (`-W error`), 표준 full pytest `3810 passed, 3 skipped, 23 warnings`, Alembic `upgrade head` PASS, current `036_shadow_active_dual_write_capture_readiness_gate (head)`, `alembic check` no drift, `backend/main.py --selfcheck` `SELFCHECK PASSED`. 추가로 전체 `pytest -W error -q`는 `3793 passed, 3 skipped, 17 failed, 1 error`로 실패했으며 실패 원인은 기존 logging ResourceWarning, SQLAlchemy/Alembic deprecation warning, P7B/P7F pydantic serializer warning의 warning-as-error 승격이다.
+- 다음 단계: 표준 full pytest(경고 승격 없음) 결과를 재확인하고, P9W CLI가 필요하면 현재 runner/manifest 위에 별도 subcommand를 추가한다. 실제 운영 데이터에 P9W apply를 실행하려면 P9V/P9U/P8U/P8V/P8W 입력을 모두 fresh-read로 재공급하고 `require_authorization_policy_match=True` 기본값을 유지해야 한다.
+- 남은 위험: P9W 테스트 fixture는 기존 synthetic P9V policy hash와 실제 P8W `FactorScoringPolicy` 객체 hash가 맞지 않아 fixture에서만 `require_authorization_policy_match=False`를 명시해 P8W 아티팩트 경로를 검증한다. 운영 기본값은 true이며 policy drift는 BLOCKED다. 검증 과정에서 생성된 `db/trading.db`, 로그, pytest temp 파일은 로컬 산출물이며 커밋 대상이 아니다.
+
 ## P9V Dual-Write Capture Authorization Gate (2026-07-23)
 
 - 현재 목표: Mac mini M4 브랜치 `codex/p9v-dual-write-capture-authorization-gate`에서 P9U `DUAL_WRITE_CAPTURE_READY_CANDIDATE`를 fresh-read로 소비하고, 단일 실제 운영자의 INITIATE→cooldown→CONFIRM JSONL 승인만 기록하는 P9V authorization gate를 구현·검증한다. P9V는 미래 P9W capture attempt 허가 증거만 만들며 P8V/P8W 실행, capture artifact 작성, shadow output 소비, ranking 교체, 주문/OMS/KIS 경로를 열지 않는다.
