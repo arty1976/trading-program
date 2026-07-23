@@ -1,5 +1,13 @@
 # Project Context
 
+## P9V Dual-Write Capture Authorization Gate (2026-07-23)
+
+- 현재 목표: Mac mini M4 브랜치 `codex/p9v-dual-write-capture-authorization-gate`에서 P9U `DUAL_WRITE_CAPTURE_READY_CANDIDATE`를 fresh-read로 소비하고, 단일 실제 운영자의 INITIATE→cooldown→CONFIRM JSONL 승인만 기록하는 P9V authorization gate를 구현·검증한다. P9V는 미래 P9W capture attempt 허가 증거만 만들며 P8V/P8W 실행, capture artifact 작성, shadow output 소비, ranking 교체, 주문/OMS/KIS 경로를 열지 않는다.
+- 변경 파일: 신규 `backend/portfolio/factor_candidate_dual_write_capture_authorization_{models,contracts,manifest,gate,export}.py`, 신규 CLI `backend/portfolio/run_factor_candidate_dual_write_capture_authorization.py`, 신규 `backend/tests/p9v_fixtures.py` 및 P9V 테스트 5개 파일. DB model/migration 없음, Alembic head는 계속 `036_shadow_active_dual_write_capture_readiness_gate`.
+- 검증 결과: `compileall backend db` PASS, `git diff --check` clean, P9V dedicated `29 passed` (`-W error`), P9U+P9V adjacent `63 passed` (`-W error`), full pytest `3802 passed, 3 skipped, 23 warnings`, temp SQLite Alembic `upgrade head` PASS 및 current `036_shadow_active_dual_write_capture_readiness_gate (head)`, `alembic check` no drift, temp SQLite `backend/main.py --selfcheck` `SELFCHECK PASSED`. Safety scan은 P9V 구현에서 실행 호출 없이 false-fixed flags/export/test monkeypatch만 확인했고, tracked `.env`/DB/log/jsonl 없음.
+- 다음 단계: P9W에서만 P9V `DUAL_WRITE_CAPTURE_AUTHORIZED`를 fresh-read/fresh-validate 후 capture attempt를 별도 실행하되, P9W도 live P8U head와 P8V/P8W prerequisite snapshot을 다시 비교해야 한다.
+- 남은 위험: P9V authorization은 capture 실행이 아니므로 운영자는 P9V evidence만으로 P8V/P8W를 수동 실행하면 안 된다. P9V CLI는 `--live-activation-journal-path`와 `--prerequisites-json`을 명시 입력으로 받으므로 최신 live journal/prerequisite 공급이 누락되면 안전하게 BLOCKED/오류로 취급해야 한다. `/private/tmp/p9v_dual_write_capture_authorization_gate_20260723.db`는 검증용 임시 DB이며 커밋 대상이 아니다. 이 Mac의 GitHub push는 HTTPS credential 부재 및 SSH publickey 미등록으로 아직 원격 반영되지 않았다.
+
 ## Mac mini M4 P9U Verification (2026-07-23)
 
 - 현재 목표: 공개 전환된 GitHub 원격에서 P9U 브랜치를 Mac mini M4로 새로 clone하고 Python 3.12.13 새 `.venv`에서 Windows P9U 상태를 재현·검증한다.
