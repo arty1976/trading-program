@@ -1,5 +1,13 @@
 # Project Context
 
+## P9X Authorized Dual-Write Capture Verification Gate (2026-07-23)
+
+- 현재 목표: P9W `DUAL_WRITE_CAPTURE_APPLIED` 상태를 macOS/Apple Silicon에서 read/verify/export-only로 재현 검증한다. P9X는 P9W apply journal, P9V authorization journal, P9U readiness, P8U live state, P8V artifacts, P8W capture manifest를 fresh-replay/fingerprint 대조하며 capture/apply/recovery/ranking/order/OMS/KIS/network/live_auto/live_approval 경로를 열지 않는다.
+- 변경 파일: 신규 `backend/portfolio/factor_candidate_dual_write_capture_verification_{models,contracts,manifest,export,runner}.py`, 신규 CLI `backend/portfolio/run_factor_candidate_dual_write_capture_verification.py`, 신규 `backend/tests/p9x_fixtures.py`, 신규 `backend/tests/test_p9x_authorized_dual_write_capture_verification.py`, 이 기록 `project.md`. DB model/migration 없음, Alembic head는 계속 `036_shadow_active_dual_write_capture_readiness_gate`.
+- 검증 결과: `compileall backend` PASS, P9X dedicated `12 passed`, P9X dedicated `-W error` `12 passed`, P8V/P8W/P9U/P9V/P9W/P9X adjacent `-W error` `168 passed`, full pytest `3822 passed, 3 skipped, 23 warnings`, Alembic `upgrade head` PASS/current `036_shadow_active_dual_write_capture_readiness_gate (head)`/`check` no drift, `backend/main.py --selfcheck` `SELFCHECK PASSED`. Safety scan hit는 P9X false flags/export/assertions only.
+- 다음 단계: P9X 결과를 운영 입력 JSONL/manifest에 적용하려면 P9W APPLIED journal과 P9V authorization journal, P9U stored readiness, live P8U state, P8V store/report, P8W capture manifest를 모두 fresh-read로 제공한다. manifest/export는 idempotent/atomic이며 lock 충돌은 fail-closed다.
+- 남은 위험: 표준 full pytest의 23 warnings는 기존 SQLAlchemy/Alembic/Pydantic serializer baseline이다. P9X는 현재 fixtures 기준 synthetic P9W/P9V/P8V/P8W artifact chain을 검증했으며 실제 운영 artifact 경로에서는 입력 누락/변조/만료 applied_at/lineage drift가 모두 fail-closed로 중단된다. `.env`, 키, 토큰, 계좌, 로컬 DB, 로그, runtime journal/export artifact는 커밋 대상이 아니다.
+
 ## P9W Authorized Dual-Write Capture Apply (2026-07-23)
 
 - 현재 목표: Mac mini M4 브랜치 `codex/p9w-authorized-dual-write-capture-apply`에서 P9V `DUAL_WRITE_CAPTURE_AUTHORIZED`를 fresh-replay/fresh-validate한 뒤, 잠금 아래 P9W PREPARED→P8W capture→P8W manifest→P9W APPLIED JSONL 순서로 정확히 한 번의 local dual-write capture apply를 수행한다. P9W도 ranking 교체, candidate replacement, target/order/OMS/KIS 경로, live_auto/live_approval을 열지 않는다.
